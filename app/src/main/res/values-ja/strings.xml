@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_service_description">このシステム権限により、Mika は画面に表示されている内容を読み取って操作できます。Mika は、頼まれたタスクを自分の仮想画面でこなすときにだけ使い、メイン画面で操作するのは、そこでタスクを任されたときだけです。</string>
+    <string name="a11y_service_description">このシステム権限により、Mika は画面に表示されている内容を読み取って操作できます。頼まれたタスクは自分の仮想画面でこなし、メイン画面で操作するのは、そこでタスクを任されたときだけです。スマートフォンのセットアップ中に Mika にサポートを頼むと、この権限を使って対応端末の開発者向けオプションを見つけてオンにし、Android の設定でワイヤレス ペア設定の画面を開いてコードを読み取ります。Android の確認画面が表示されたら、ご自身で確認してください。</string>
     <string name="channel_attention">あなたの対応が必要</string>
     <string name="takeover_title">あなたの対応が必要</string>
     <string name="takeover_title_reason">対応が必要: %1$s</string>

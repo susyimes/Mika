@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_service_description">Este permiso del sistema permite a Mika leer y manejar lo que hay en cualquier pantalla. Mika lo usa solo en su propia pantalla virtual para hacer las tareas que le das, y actúa en tu pantalla principal solo cuando le encargas una tarea allí.</string>
+    <string name="a11y_service_description">Este permiso del sistema permite a Mika leer y manejar lo que hay en cualquier pantalla. Para hacer las tareas que le das, Mika usa su propia pantalla virtual y solo actúa en tu pantalla principal cuando le encargas una tarea allí. Si pides ayuda a Mika al configurar el teléfono, también usa este permiso para encontrar y activar las opciones de desarrollador en teléfonos compatibles, abrir la ventana de vinculación inalámbrica en los ajustes de Android y leer el código. Confirma tú los avisos de Android.</string>
     <string name="channel_attention">Te necesita</string>
     <string name="takeover_title">Te necesita</string>
     <string name="takeover_title_reason">Te necesita: %1$s</string>

@@ -8,6 +8,7 @@ import com.wangzan101.mika.about.DiagnosticsCollector
 import com.wangzan101.mika.about.setupInputs
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -41,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -55,8 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.wangzan101.mika.core.device.shell.BuiltinShellFailure
 import com.wangzan101.mika.core.device.shell.BuiltinShellFix
+import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.core.device.shell.HelperRestart
 import com.wangzan101.mika.core.device.shell.PairingCode
 import com.wangzan101.mika.core.device.shell.PairingNotifyIssue
@@ -67,6 +71,12 @@ import com.wangzan101.mika.core.device.shell.SetupView
 import com.wangzan101.mika.core.device.shell.StepMark
 import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.cap.phone.PhoneServices
+import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
+import com.wangzan101.mika.cap.phone.setup.DeveloperOptionsNavigator
+import com.wangzan101.mika.cap.phone.setup.DeveloperOptionsProfile
+import com.wangzan101.mika.cap.phone.setup.DeveloperOptionsProfiles
+import com.wangzan101.mika.cap.phone.setup.WirelessPairingNavigator
+import com.wangzan101.mika.cap.phone.setup.runAssistedDeveloperSetup
 import com.wangzan101.mika.ui.components.PageBackground
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.TopBar
@@ -84,8 +94,13 @@ import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaRadius
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.wangzan101.mika.chat.ui.StepRow
 import com.wangzan101.mika.settings.ui.models.refresh
 import com.wangzan101.mika.setup.ui.Onboarding
@@ -100,7 +115,7 @@ private val StepSetSaver = Saver<Set<SetupStep>, String>(
 
 /**
  * 「设置手机操作」引导页:接上实时状态。每一步按系统开关自动打勾,读不到或读不准时用户点「我已经打开了,下一步」;
- * 点清单里前面的某一步可以回去重做。停在配对一步时开始找配对窗口:无障碍开着就由 Mika 自己读配对码,否则发带输入框的通知。
+ * 点清单里前面的某一步可以回去重做。无障碍开着时,Mika 可以打开系统配对窗口并读码;否则用带输入框的通知。
  * [repair] 是从设置页「重新配对」进来的。
  */
 @Composable
@@ -125,6 +140,70 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
 
     val inputs = status.setupInputs(discovery, repairing, accessibilitySkipped, confirmed, revisit, stalledMs, usbAsked)
     val view = PhoneSetupFlow.view(inputs)
+    val assistPairing = inputs.accessibility && status.sdkInt >= Build.VERSION_CODES.R &&
+        (view.current == SetupStep.PairingCode || (view.current == SetupStep.WirelessDebugging &&
+            PhoneSetupFlow.effectiveStatus(shell, repairing) == BuiltinShellStatus.NotPaired))
+    val navigationScope = rememberCoroutineScope()
+    var navigation by remember { mutableStateOf<Job?>(null) }
+    val activityState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val profileLookup = remember { CompletableDeferred<DeveloperOptionsProfile?>() }
+    var developerProfile by remember { mutableStateOf<DeveloperOptionsProfile?>(null) }
+    var awaitingAccessibility by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        developerProfile = DeveloperOptionsProfiles.forDevice()
+        profileLookup.complete(developerProfile)
+    }
+    val assistDeveloperOptions = inputs.accessibility && developerProfile != null && !view.revisiting
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        navigation?.cancel()
+        if (awaitingAccessibility) {
+            awaitingAccessibility = false
+            navigation = navigationScope.launch {
+                val profile = profileLookup.await() ?: return@launch
+                val service = withTimeoutOrNull(2_000L) { ScreenAccessibility.instance.filterNotNull().first() } ?: return@launch
+                runAssistedDeveloperSetup(phone, context, service, profile)
+            }
+        }
+    }
+
+    fun openAccessibility() {
+        navigation?.cancel()
+        awaitingAccessibility = status.sdkInt >= Build.VERSION_CODES.R && !view.revisiting && ScreenAccessibility.instance.value == null
+        onFix(Fix.OpenAccessibility)
+        if (awaitingAccessibility) {
+            navigation = navigationScope.launch {
+                val profile = profileLookup.await()
+                if (profile == null) {
+                    awaitingAccessibility = false
+                    return@launch
+                }
+                val service = DeveloperOptionsNavigator.awaitAccessibilitySettings(context.applicationContext) ?: return@launch
+                awaitingAccessibility = false
+                runAssistedDeveloperSetup(phone, service, service, profile)
+            }
+        }
+    }
+
+    fun openDeveloperOptions() {
+        val profile = developerProfile
+        val service = ScreenAccessibility.instance.value
+        if (!assistDeveloperOptions || profile == null || service == null) {
+            onFix(Fix.OpenAboutPhone)
+            return
+        }
+        navigation?.cancel()
+        navigation = navigationScope.launch { runAssistedDeveloperSetup(phone, context, service, profile) }
+    }
+
+    fun openPairing(assist: Boolean) {
+        navigation?.cancel()
+        pairing.begin()
+        onFix(Fix.OpenWirelessDebugging)
+        if (assist) {
+            navigation = navigationScope.launch { WirelessPairingNavigator.openPairing(context.applicationContext) }
+        }
+    }
     // 停在同一处没有进展时计时,换了地方从头算;到了时限就不用再数
     val stallPoint = PhoneSetupFlow.stallPoint(view)
     LaunchedEffect(stallPoint) {
@@ -163,8 +242,8 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         if (view.current == SetupStep.PairingCode) accessibilitySkipped = true
     }
     val notificationsOff = view.notifyIssue == PairingNotifyIssue.NotificationsOff
-    LaunchedEffect(notificationsOff) {
-        if (notificationsOff && !askedNotifications) {
+    LaunchedEffect(notificationsOff, activityState) {
+        if (notificationsOff && !askedNotifications && activityState == Lifecycle.State.RESUMED && navigation?.isActive != true) {
             askedNotifications = true
             onFix(Fix.AllowNotifications)
         }
@@ -181,6 +260,7 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
     // 没配好就不设置了:撤掉配对通知、不再找配对窗口(填码通知一到配对一步就放进通知栏,不撤会挂着;end 也结束重新配对)。
     // 正在配对、连接时让它做完,配好了留着「配对成功」
     val close = {
+        navigation?.cancel()
         if (view.phase == SetupPhase.Guide || view.phase == SetupPhase.Failed) pairing.end() else pairing.cancelRepair()
         onClose()
     }
@@ -189,18 +269,18 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         view = view,
         onStepAction = { step ->
             when (step) {
-                SetupStep.DeveloperOptions -> onFix(Fix.OpenAboutPhone)
+                SetupStep.DeveloperOptions -> openDeveloperOptions()
                 SetupStep.UsbDebugging -> onFix(Fix.OpenUsbDebugging)
-                SetupStep.Accessibility -> onFix(Fix.OpenAccessibility)
-                SetupStep.WirelessDebugging -> onFix(Fix.OpenDeveloperOptions)
-                SetupStep.PairingCode -> { pairing.begin(); onFix(Fix.OpenWirelessDebugging) }
+                SetupStep.Accessibility -> openAccessibility()
+                SetupStep.WirelessDebugging -> if (assistPairing) openPairing(true) else onFix(Fix.OpenDeveloperOptions)
+                SetupStep.PairingCode -> openPairing(assistPairing)
                 SetupStep.Connect -> Unit
             }
         },
         onFailureFix = { fix ->
             when (fix) {
                 BuiltinShellFix.Retry -> onFix(Fix.RetryPhoneHelper)
-                BuiltinShellFix.RePair -> { pairing.begin(); onFix(Fix.OpenWirelessDebugging) }
+                BuiltinShellFix.RePair -> openPairing(assistPairing)
                 BuiltinShellFix.OpenWifi -> onFix(Fix.OpenWifi)
                 BuiltinShellFix.OpenWirelessDebugging -> onFix(Fix.OpenWirelessDebugging)
                 BuiltinShellFix.RunUsbCommand -> copyUsbCommand()
@@ -214,7 +294,7 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         onSubmit = { code, port -> pairing.submit(code, port) },
         onClose = close,
         onAppInfo = { onFix(Fix.OpenAppInfo) },
-        onSkipAccessibility = { accessibilitySkipped = true; revisit = null },
+        onSkipAccessibility = { awaitingAccessibility = false; accessibilitySkipped = true; revisit = null },
         onRevisit = { step -> revisit = step },
         onboarding = onboarding,
         onDiagnostics = { diagnosticsOpen = true },
@@ -228,6 +308,10 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         usbCommand = usbCommand,
         onAskUsb = { usbAsked = true },
         onCopyUsbCommand = copyUsbCommand,
+        assistPairing = assistPairing,
+        assistAccessibility = developerProfile != null && !view.revisiting,
+        assistDeveloperOptions = assistDeveloperOptions,
+        onManualDeveloperOptions = { onFix(Fix.OpenAboutPhone) },
     )
     // 卡在哪一步都能把诊断信息发给作者:用的是引导页此刻的输入,用户确认过的步骤也在里面
     if (diagnosticsOpen) {
@@ -269,6 +353,10 @@ fun PhoneSetupContent(
     usbCommand: String? = null,
     onAskUsb: () -> Unit = {},
     onCopyUsbCommand: () -> Unit = {},
+    assistPairing: Boolean = false,
+    assistAccessibility: Boolean = false,
+    assistDeveloperOptions: Boolean = false,
+    onManualDeveloperOptions: () -> Unit = {},
 ) {
     val canRevisit = view.phase == SetupPhase.Guide || view.phase == SetupPhase.Failed
     fun revisitable(step: SetupStep) = canRevisit && step != view.current && step in PhoneSetupFlow.REVISITABLE &&
@@ -310,6 +398,8 @@ fun PhoneSetupContent(
                                 if (step == view.current) CurrentStepBody(
                                     step, view, onStepAction, onFailureFix, onAllowNotifications, onOpenPairingChannel, headsUpLowered, onOpenHeadsUp,
                                     onConfirmStep, onSubmit, onAppInfo, onSkipAccessibility, onRevisit, onDiagnostics, onConnectPort,
+                                    assistPairing,
+                                    assistAccessibility, assistDeveloperOptions, onManualDeveloperOptions,
                                 )
                                 val working = step == SetupStep.Connect && view.phase == SetupPhase.Working
                                 if (working) WorkingLine(scanning)
@@ -434,9 +524,21 @@ private fun CurrentStepBody(
     onRevisit: (SetupStep?) -> Unit,
     onDiagnostics: (() -> Unit)?,
     onConnectPort: ((Int) -> Unit)?,
+    assistPairing: Boolean,
+    assistAccessibility: Boolean,
+    assistDeveloperOptions: Boolean,
+    onManualDeveloperOptions: () -> Unit,
 ) {
     val copy = PhoneSetupCopy.step(step)
-    Text(copy.body, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = MikaTheme.colors.ink2)
+    val assistedDeveloper = assistDeveloperOptions && step == SetupStep.DeveloperOptions
+    val body = when {
+        assistAccessibility && step == SetupStep.Accessibility -> stringResource(R.string.phone_step_a11y_assisted_body)
+        assistedDeveloper -> stringResource(R.string.phone_step_dev_assisted_body)
+        assistPairing && step == SetupStep.WirelessDebugging -> stringResource(R.string.phone_step_wireless_assisted_body)
+        assistPairing && step == SetupStep.PairingCode -> stringResource(R.string.phone_step_pair_assisted_body)
+        else -> copy.body
+    }
+    Text(body, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = MikaTheme.colors.ink2)
     view.failure?.let { f ->
         val fc = PhoneSetupCopy.failure(f.reason)
         Column(
@@ -499,13 +601,18 @@ private fun CurrentStepBody(
         if (view.autoRead) AutoReadHint() else NotifyGuide()
         if (view.portFound && !view.autoRead) Text(PhoneSetupCopy.PORT_FOUND, Modifier.padding(top = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.ok)
     }
-    // 无障碍一步推荐跳过:配对后 Mika 自己打开,也不会被「受限制的设置」拦住
     val a11y = step == SetupStep.Accessibility
-    if (a11y) PillButton(PhoneSetupCopy.ACCESSIBILITY_SKIP, primary = true, tag = "setup-skip-a11y", onClick = onSkipAccessibility)
     if (view.failure == null && copy.action != null) {
-        PillButton(copy.action, primary = !a11y && !fixNotificationsFirst, tag = "setup-action") { onStepAction(step) }
+        val action = when {
+            assistedDeveloper -> stringResource(R.string.phone_step_dev_assisted_action)
+            assistPairing -> stringResource(R.string.phone_pair_assisted_action)
+            else -> copy.action
+        }
+        PillButton(action, primary = !fixNotificationsFirst, tag = "setup-action") { onStepAction(step) }
+        if (assistedDeveloper) PillButton(copy.action, primary = false, tag = "setup-dev-manual", onClick = onManualDeveloperOptions)
     }
     if (a11y && view.showAppInfo) PillButton(PhoneSetupCopy.APP_INFO, primary = false, tag = "setup-app-info", onClick = onAppInfo)
+    if (a11y) PillButton(PhoneSetupCopy.ACCESSIBILITY_SKIP, primary = false, tag = "setup-skip-a11y", onClick = onSkipAccessibility)
     // 读到的开关只是参考:用户说打开了就往下走,哪一步都不会卡死
     if (step in PhoneSetupFlow.CONFIRMABLE) PillButton(PhoneSetupCopy.TURNED_ON_NEXT, primary = false, tag = "setup-confirm") { onConfirmStep(step) }
     if (step == SetupStep.PairingCode) ManualCode(askPort = !view.portFound, onSubmit = onSubmit)
