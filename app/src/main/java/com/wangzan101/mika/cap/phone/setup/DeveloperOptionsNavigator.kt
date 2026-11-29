@@ -33,7 +33,7 @@ internal object DeveloperOptionsNavigator {
         "关于手机", "关于本机", "关于设备", "关于平板电脑", "關於手機", "關於裝置",
     )
     private val developerTitles = setOf("Developer options", "开发者选项", "开发人员选项", "開發人員選項", "開發者選項")
-    private val accessibilityTitles = setOf("Accessibility", "无障碍", "辅助功能", "無障礙", "輔助使用", "輔助功能")
+    private val usbDebuggingTitles = setOf("USB debugging", "USB 调试", "USB 偵錯", "USB 除錯", "USB 調試")
     private val systemPromptPackages = setOf("android", "com.android.systemui")
     private val modalIds = setOf("alertTitle", "button1", "button2", "password_entry", "pinEntry", "lockPattern", "lockPatternView", "lock_password")
 
@@ -45,24 +45,31 @@ internal object DeveloperOptionsNavigator {
         return pinned.takeIf { resolveSystemPackage(pm, it) == settings }
     }
 
-    /** Wait after opening Accessibility Settings, while Mika's own service is being granted and bound. */
-    suspend fun awaitAccessibilitySettings(context: Context): ScreenAccessibility? {
-        val pm = context.packageManager
-        val settings = settingsPackage(pm) ?: return null
-        val appLabel = runCatching { context.applicationInfo.loadLabel(pm).toString() }.getOrNull()
-        val labels = accessibilityTitles + listOfNotNull(appLabel) + resources(pm, settings).strings(
-            settings, "accessibility_settings", "accessibility_settings_title",
-        )
-        return awaitSettings(context, settings, service = { ScreenAccessibility.instance.value }) { it.matchesHeading(labels) }
-    }
-
-    /** Wait on Developer options after opening the USB debugging row for the user to turn on. */
-    suspend fun awaitUsbDebugging(context: Context, service: ScreenAccessibility): Boolean {
+    /** Turn on the USB debugging switch and wait for the user to confirm any Android dialog. */
+    suspend fun enableUsbDebugging(context: Context, service: ScreenAccessibility, onConfirmation: (Boolean) -> Unit): Boolean {
         val pm = context.packageManager
         val settings = settingsPackage(pm) ?: return false
-        val titles = developerTitles + resources(pm, settings).strings(settings, "development_settings_title")
-        return awaitSettings(context, settings, service = { service }) {
-            it.matchesHeading(titles) && runCatching { DeveloperSettings.usbDebugging(context.contentResolver) }.getOrDefault(false)
+        val settingsResources = resources(pm, settings)
+        val titles = developerTitles + settingsResources.strings(settings, "development_settings_title")
+        val switchLabels = usbDebuggingTitles + settingsResources.strings(settings, "enable_adb")
+        var tapped = false
+        var scrolls = 0
+        return awaitSettings(context, settings, service = { service }, onConfirmation = onConfirmation) { page ->
+            if (!page.matchesHeading(titles)) return@awaitSettings false
+            val enabled = runCatching { DeveloperSettings.usbDebugging(context.contentResolver) }.getOrNull()
+                ?: return@awaitSettings false
+            if (enabled) return@awaitSettings true
+            if (!tapped) {
+                val toggle = page.findOffSwitch(switchLabels, exactLabel = true)
+                if (toggle != null) {
+                    tapped = true
+                    activate(toggle, service, settings)
+                } else if (scrolls < MAX_SCROLLS && page.scrollForward()) {
+                    scrolls++
+                    delay(SCROLL_DELAY_MS)
+                }
+            }
+            false
         } != null
     }
 
@@ -73,8 +80,18 @@ internal object DeveloperOptionsNavigator {
         return frame.settingsPage(settings) != null
     }
 
+    /** 配对成功回调可能先于系统弹窗收起，等设置页恢复焦点再返回 Mika。 */
+    suspend fun awaitSettingsAfterPairing(service: ScreenAccessibility): Boolean {
+        val settings = settingsPackage(service.packageManager) ?: return false
+        return awaitSettings(service, settings, service = { service }, timeoutMs = 2_000L, alreadyInSettings = true) { true } != null
+    }
+
     /** Called after opening the system Settings page specified by [profile]. */
-    suspend fun enable(context: Context, profile: DeveloperOptionsProfile): Boolean = withContext(Dispatchers.Main.immediate) {
+    suspend fun enable(
+        context: Context,
+        profile: DeveloperOptionsProfile,
+        onConfirmation: (Boolean) -> Unit,
+    ): Boolean = withContext(Dispatchers.Main.immediate) {
         val service = ScreenAccessibility.instance.value ?: return@withContext false
         val pm = context.packageManager
         val settings = settingsPackage(pm) ?: return@withContext false
@@ -103,6 +120,7 @@ internal object DeveloperOptionsNavigator {
                 }
                 settingsSeen = settingsSeen || frame?.packageName == settings
                 val page = frame?.settingsPage(settings)
+                onConfirmation(frame?.packageName in systemPromptPackages || frame?.packageName == settings && page == null)
                 if (page == null) {
                     delay(WINDOW_DELAY_MS)
                     continue
@@ -160,11 +178,14 @@ internal object DeveloperOptionsNavigator {
         context: Context,
         settings: String,
         service: () -> ScreenAccessibility?,
-        ready: (SettingsPage) -> Boolean,
+        timeoutMs: Long = TIMEOUT_MS,
+        alreadyInSettings: Boolean = false,
+        onConfirmation: (Boolean) -> Unit = {},
+        ready: suspend (SettingsPage) -> Boolean,
     ): ScreenAccessibility? = withContext(Dispatchers.Main.immediate) {
         val pause = MikaPause.get(context)
-        var settingsSeen = false
-        withTimeoutOrNull(TIMEOUT_MS) {
+        var settingsSeen = alreadyInSettings
+        withTimeoutOrNull(timeoutMs) {
             delay(WINDOW_DELAY_MS)
             while (!pause.paused()) {
                 val connected = service()
@@ -175,7 +196,9 @@ internal object DeveloperOptionsNavigator {
                         return@withTimeoutOrNull null
                     }
                     settingsSeen = settingsSeen || frame?.packageName == settings
-                    if (frame?.settingsPage(settings)?.let(ready) == true) return@withTimeoutOrNull connected
+                    val page = frame?.settingsPage(settings)
+                    onConfirmation(frame?.packageName in systemPromptPackages || frame?.packageName == settings && page == null)
+                    if (page != null && ready(page)) return@withTimeoutOrNull connected
                 }
                 delay(WINDOW_DELAY_MS)
             }
@@ -253,13 +276,13 @@ internal object DeveloperOptionsNavigator {
                 .distinct().take(2).toList().singleOrNull()
         }.getOrNull()
 
-        fun findOffSwitch(labels: Set<String>): AccessibilityNodeInfo? = runCatching {
+        fun findOffSwitch(labels: Set<String>, exactLabel: Boolean = false): AccessibilityNodeInfo? = runCatching {
             val switches = nodes.filter { it.clickableIn(pkg) && it.isCheckable && !it.isChecked && it.className?.endsWith("Switch") == true }
             switches.filter { node ->
                 val relatedLabel = node.parent?.breadthFirst(12)?.any { label ->
                     label.packageName?.toString() == pkg && label.isVisibleToUser && !label.isCheckable && label.matches(labels)
                 } == true
-                node.matches(labels) || relatedLabel || labels.any { node.contentDescription?.contains(it, ignoreCase = true) == true }
+                node.matches(labels) || relatedLabel || !exactLabel && labels.any { node.contentDescription?.contains(it, ignoreCase = true) == true }
             }.singleOrNull()
         }.getOrNull()
 

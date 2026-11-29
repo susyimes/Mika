@@ -49,6 +49,29 @@ class PhoneSetupFlowTest {
     }
 
     @Test
+    fun waitsForAccessibilityConfirmationEvenWhenPairingIsReady() {
+        val waiting = switchesOn.copy(
+            accessibility = false,
+            accessibilitySkipped = true,
+            accessibilityConfirmationPending = true,
+            discovery = PairingDiscovery.Found(37000),
+        )
+        assertEquals(SetupStep.Accessibility, PhoneSetupFlow.view(waiting).current)
+        assertFalse(PhoneSetupFlow.view(waiting).canConfirmAccessibility)
+
+        val serviceConnected = waiting.copy(accessibility = true)
+        val readyToConfirm = PhoneSetupFlow.view(serviceConnected)
+        assertEquals(SetupStep.Accessibility, readyToConfirm.current)
+        assertTrue(readyToConfirm.canConfirmAccessibility)
+        assertFalse(readyToConfirm.autoRead)
+        assertNull(readyToConfirm.notifyIssue)
+
+        val confirmed = PhoneSetupFlow.view(serviceConnected.copy(accessibilityConfirmationPending = false))
+        assertEquals(SetupStep.PairingCode, confirmed.current)
+        assertTrue(confirmed.autoRead)
+    }
+
+    @Test
     fun everyStepCanBePassedByHandWhenDetectionReadsOff() {
         // 这台手机什么都读成关着:用户一步步点「我已经打开了,下一步」,照样走到配对
         var i = fresh

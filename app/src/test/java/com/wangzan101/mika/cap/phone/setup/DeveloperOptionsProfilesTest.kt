@@ -12,28 +12,34 @@ class DeveloperOptionsProfilesTest {
         for (version in 1..4) {
             val profile = requireNotNull(resolve("Xiaomi", "ro.mi.os.version.name" to "OS$version.0.2.0"))
             assertTrue("OS版本" in profile.targetLabels)
+            assertEquals(WirelessSetupLayout.DetailsSwitch, profile.wirelessLayout)
         }
         for (version in 12..14) {
             val profile = requireNotNull(resolve("Redmi", "ro.miui.ui.version.name" to "V$version"))
             assertTrue("MIUI 版本" in profile.targetLabels)
+            assertEquals(if (version == 12) WirelessSetupLayout.DeveloperOptionsSwitch else WirelessSetupLayout.DetailsSwitch, profile.wirelessLayout)
         }
         for (version in 11..17) {
             val profile = requireNotNull(resolve("OnePlus", "ro.build.version.oplusrom" to "V$version.0"))
             assertTrue("版本信息" in profile.intermediateLabels)
+            assertEquals(if (version >= 16) WirelessSetupLayout.DeveloperOptionsSwitch else WirelessSetupLayout.DetailsSwitch, profile.wirelessLayout)
         }
         for (version in 2..7) {
             val profile = requireNotNull(resolve("realme", "ro.build.version.realmeui" to "V$version.0"))
             assertTrue("版本信息" in profile.intermediateLabels)
+            assertEquals(if (version == 7) WirelessSetupLayout.DeveloperOptionsSwitch else WirelessSetupLayout.DetailsSwitch, profile.wirelessLayout)
         }
         for (version in 7..11) {
             val profile = requireNotNull(resolve("HONOR", "ro.build.version.magic" to "MagicOS_$version.0"))
             assertTrue("版本号" in profile.targetLabels)
             assertTrue(profile.intermediateLabels.isEmpty())
+            assertEquals(WirelessSetupLayout.DetailsSwitch, profile.wirelessLayout)
         }
         for (version in 1..7) {
             val profile = requireNotNull(resolve("vivo", "ro.vivo.os.build.display.id" to "OriginOS $version.0"))
             assertEquals(DeveloperOptionsStart.DeveloperOptions, profile.start)
             assertEquals(DeveloperOptionsAction.EnableSwitch, profile.action)
+            assertEquals(WirelessSetupLayout.DetailsSwitch, profile.wirelessLayout)
         }
     }
 
@@ -43,6 +49,7 @@ class DeveloperOptionsProfilesTest {
         assertEquals(DeveloperOptionsStart.AboutPhone, aosp.start)
         assertEquals(setOf("build_number"), aosp.targetResourceNames)
         assertEquals(DeveloperOptionsAction.TapVersion, aosp.action)
+        assertEquals(WirelessSetupLayout.Standard, aosp.wirelessLayout)
 
         assertNotNull(resolve("iQOO", "ro.vivo.os.build.display.id" to "OriginOS Ocean"))
         assertNotNull(resolve("Poco", "ro.miui.ui.version.name" to "V140", incremental = "V14.0.10.0.TMQCNXM"))

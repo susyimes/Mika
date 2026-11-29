@@ -10,6 +10,8 @@ internal enum class DeveloperOptionsStart { AboutPhone, DeveloperOptions }
 
 internal enum class DeveloperOptionsAction { TapVersion, EnableSwitch }
 
+internal enum class WirelessSetupLayout { Standard, DetailsSwitch, DeveloperOptionsSwitch }
+
 internal data class DeveloperOptionsProfile(
     val start: DeveloperOptionsStart,
     val intermediateLabels: Set<String> = emptySet(),
@@ -17,6 +19,7 @@ internal data class DeveloperOptionsProfile(
     val action: DeveloperOptionsAction,
     val targetResourceNames: Set<String> = emptySet(),
     val maxVersionTaps: Int = 9,
+    val wirelessLayout: WirelessSetupLayout = WirelessSetupLayout.DetailsSwitch,
 )
 
 /** 系统提供的开发者选项入口按 ROM 和大版本选择。读不到版本时由用户手动操作。 */
@@ -50,6 +53,7 @@ internal object DeveloperOptionsProfiles {
         action = DeveloperOptionsAction.TapVersion,
         targetResourceNames = setOf("build_number"),
         maxVersionTaps = 7,
+        wirelessLayout = WirelessSetupLayout.Standard,
     )
     private val hyperOs = DeveloperOptionsProfile(
         start = DeveloperOptionsStart.AboutPhone,
@@ -102,14 +106,28 @@ internal object DeveloperOptionsProfiles {
                 if (hyperVersion != null) return hyperOs.takeIf { major(hyperVersion, "HyperOS").isIn(1..4) }
                 val miuiVersion = value(MIUI) ?: display.namedVersion("MIUI") ?: return null
                 val miuiMajor = major(miuiVersion, "MIUI") ?: major(incremental, "MIUI")
-                miui.takeIf { miuiMajor.isIn(12..14) }
+                when (miuiMajor) {
+                    12 -> miui.copy(wirelessLayout = WirelessSetupLayout.DeveloperOptionsSwitch)
+                    13, 14 -> miui
+                    else -> null
+                }
             }
             "oppo", "oneplus", "realme" -> {
                 val realmeVersion = value(REALME_UI) ?: display.namedVersion("RealmeUI")
-                if (realmeVersion != null) return colorOs.takeIf { major(realmeVersion, "RealmeUI").isIn(2..7) }
+                if (realmeVersion != null) {
+                    return when (major(realmeVersion, "RealmeUI") ?: return null) {
+                        in 2..6 -> colorOs
+                        7 -> colorOs.copy(wirelessLayout = WirelessSetupLayout.DeveloperOptionsSwitch)
+                        else -> null
+                    }
+                }
                 if (value(OXYGEN_OS) != null || display.namedVersion("OxygenOS") != null) return null
                 val colorVersion = colorOsProperties.firstNotNullOfOrNull(::value) ?: display.namedVersion("ColorOS")
-                colorOs.takeIf { major(colorVersion, "ColorOS").isIn(11..17) }
+                when (major(colorVersion, "ColorOS") ?: return null) {
+                    in 11..15 -> colorOs
+                    16, 17 -> colorOs.copy(wirelessLayout = WirelessSetupLayout.DeveloperOptionsSwitch)
+                    else -> null
+                }
             }
             "honor" -> {
                 val magicVersion = magicOsProperties.firstNotNullOfOrNull(::value) ?: display.namedVersion("MagicOS")

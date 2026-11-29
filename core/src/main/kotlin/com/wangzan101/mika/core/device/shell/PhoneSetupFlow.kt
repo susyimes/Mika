@@ -39,6 +39,7 @@ enum class PairingNotifyIssue {
  * [repair] 是用户在设置页点了「重新配对」:即便已在运行,也回到配对那一步,直到新的配对开始。
  * [usbDebugging] 开着时,Wi-Fi 断开、无线调试被系统关掉后助手也不会停。
  * [accessibility] 是 Mika 的无障碍服务在运行:配对时由它读出配对码;用户可以跳过([accessibilitySkipped]),退回在通知里填。
+ * [accessibilityConfirmationPending] 表示用户从引导打开了无障碍设置，仍需回到 Mika 确认。
  * [restrictedSettings] 是系统可能拦着不让打开无障碍(没从应用商店装的 App 要先在应用信息里允许受限制的设置)。
  * [notificationsAllowed]、[pairingChannel] 决定配对码能不能填在通知里。
  * 下面三项决定要不要给「改用电脑启动」(见 [SetupView.usbFallback]):
@@ -69,6 +70,7 @@ data class SetupInputs(
     val usbAsked: Boolean = false,
     val restart: HelperRestart = HelperRestart.None,
     val developerSettingsMissing: Boolean = false,
+    val accessibilityConfirmationPending: Boolean = false,
 )
 
 /** 配对或连接没成功时最可能的原因:[step] 这一步读到是关着的;[unreadable] 为真是这台手机根本读不到。 */
@@ -96,6 +98,7 @@ data class SetupView(
     val usbFallback: Boolean = false,
     /** 助手停了以后靠什么再起来(照抄 [SetupInputs.restart]):成功页的提醒、「改用电脑启动」卡片怎么说看它。 */
     val restart: HelperRestart = HelperRestart.None,
+    val canConfirmAccessibility: Boolean = false,
 ) {
     /** 通知发不出来(没允许,或「配对」通知被关):配对码要填在通知里,先修好。 */
     val needsNotifications: Boolean
@@ -184,7 +187,7 @@ object PhoneSetupFlow {
      * 电脑起的助手、能替用户打开无线调试时,都不用用户去开。USB 启动命令起的助手停了,同样不往无线调试引。
      */
     private fun natural(i: SetupInputs, status: BuiltinShellStatus): SetupView {
-        if (blocks(SetupStep.Accessibility, i)) return guide(SetupStep.Accessibility, i)
+        if (i.accessibilityConfirmationPending || blocks(SetupStep.Accessibility, i)) return guide(SetupStep.Accessibility, i)
         if (blocks(SetupStep.DeveloperOptions, i)) return guide(SetupStep.DeveloperOptions, i)
         if (blocks(SetupStep.UsbDebugging, i)) return guide(SetupStep.UsbDebugging, i)
         if (status == BuiltinShellStatus.Connecting) return working(i)
@@ -255,6 +258,7 @@ object PhoneSetupFlow {
         notifyIssue = notifyIssue(step, i),
         autoRead = step == SetupStep.PairingCode && i.accessibility,
         showAppInfo = step == SetupStep.Accessibility && i.restrictedSettings,
+        canConfirmAccessibility = step == SetupStep.Accessibility && i.accessibilityConfirmationPending && i.accessibility,
     )
 
     private fun notifyIssue(step: SetupStep, i: SetupInputs): PairingNotifyIssue? = when {
