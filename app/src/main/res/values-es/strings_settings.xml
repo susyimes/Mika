@@ -42,6 +42,7 @@
     <string name="sandbox_not_prepared">Sin configurar</string>
     <string name="settings_status">Estado</string>
     <string name="settings_a11y">Servicio de accesibilidad</string>
+    <string name="settings_digital_assistant">Asistente digital</string>
     <string name="settings_system_version">Versión del sistema</string>
     <string name="settings_android_focus">Android %1$s · En Android 12–13 el trabajo en segundo plano puede quitarle el foco a tu pantalla; se recomienda Android 14 o posterior</string>
     <string name="settings_android">Android %1$s</string>

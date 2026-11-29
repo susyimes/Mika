@@ -53,6 +53,7 @@
     <string name="sandbox_not_prepared">Not set up</string>
     <string name="settings_status">Status</string>
     <string name="settings_a11y">Accessibility service</string>
+    <string name="settings_digital_assistant">Digital assistant</string>
     <string name="settings_system_version">System version</string>
     <string name="settings_android_focus">Android %1$s · On Android 12–13 background work may steal focus from your screen; Android 14+ recommended</string>
     <string name="settings_android">Android %1$s</string>

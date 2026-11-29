@@ -1,7 +1,11 @@
 package com.wangzan101.mika.settings.ui
 
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import com.wangzan101.mika.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +64,7 @@ fun PhoneOpsScreen(
     onRefreshShizuku: () -> Unit = {},
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefreshShizuku() }
+    val context = LocalContext.current
     val check = Prerequisites.check(status, hasMainModel = true)
     var confirmUnpair by remember { mutableStateOf(false) }
     PageScaffold(stringResource(R.string.settings_phone_ops), onBack) {
@@ -71,6 +76,14 @@ fun PhoneOpsScreen(
                 onClick = check.problems.firstOrNull { it is Problem.Accessibility }?.let { { onProblem(it) } },
                 modifier = Modifier.focusHighlightTarget(SettingsFocusKey.ACCESSIBILITY),
             ) { RowValue(a11yText, a11yTone) }
+            ListRow(
+                MikaIcons.Key, stringResource(R.string.settings_digital_assistant),
+                onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+                        .recoverCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                        .onFailure { Toast.makeText(context, R.string.pill_unsupported, Toast.LENGTH_SHORT).show() }
+                },
+            ) { RowChevron() }
             // 安卓 12 以下手机功能不可用,不列这一行(系统版本那一行已说明)
             if (status.sdkInt >= Prerequisites.MIN_SDK) {
                 val helper = status.builtinShell

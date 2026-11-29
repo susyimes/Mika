@@ -44,6 +44,7 @@
     <string name="sandbox_not_prepared">Не настроено</string>
     <string name="settings_status">Состояние</string>
     <string name="settings_a11y">Служба специальных возможностей</string>
+    <string name="settings_digital_assistant">Цифровой помощник</string>
     <string name="settings_system_version">Версия системы</string>
     <string name="settings_android_focus">Android %1$s · В Android 12–13 фоновая работа может отнимать фокус у вашего экрана; рекомендуется Android 14 и новее</string>
     <string name="settings_android">Android %1$s</string>

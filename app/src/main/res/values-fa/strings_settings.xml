@@ -51,6 +51,7 @@
     <string name="sandbox_not_prepared">راه‌اندازی نشده</string>
     <string name="settings_status">وضعیت</string>
     <string name="settings_a11y">سرویس دسترس‌پذیری</string>
+    <string name="settings_digital_assistant">دستیار دیجیتال</string>
     <string name="settings_system_version">نسخهٔ سیستم</string>
     <string name="settings_android_focus">اندروید %1$s · در اندروید ۱۲ و ۱۳، کار پس‌زمینه ممکن است تمرکز صفحه را تغییر دهد؛ اندروید ۱۴ یا بالاتر توصیه می‌شود</string>
     <string name="settings_android">اندروید %1$s</string>

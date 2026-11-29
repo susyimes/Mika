@@ -38,6 +38,7 @@
     <string name="sandbox_not_prepared">未准备</string>
     <string name="settings_status">状态</string>
     <string name="settings_a11y">无障碍服务</string>
+    <string name="settings_digital_assistant">数字助理应用</string>
     <string name="settings_system_version">系统版本</string>
     <string name="settings_android_focus">安卓 %1$s · 安卓 12、13 上后台操作可能影响主屏焦点,建议安卓 14+</string>
     <string name="settings_android">安卓 %1$s</string>

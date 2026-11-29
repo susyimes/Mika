@@ -48,6 +48,7 @@
     <string name="sandbox_not_prepared">غير مُعدّ</string>
     <string name="settings_status">الحالة</string>
     <string name="settings_a11y">خدمة تسهيل الاستخدام</string>
+    <string name="settings_digital_assistant">المساعد الرقمي</string>
     <string name="settings_system_version">إصدار النظام</string>
     <string name="settings_android_focus">Android %1$s · في Android 12–13 قد تسرق المهام في الخلفية التركيز من شاشتك؛ يُوصى بـ Android 14 أو أحدث</string>
     <string name="settings_android">Android %1$s</string>

@@ -69,13 +69,12 @@ import com.wangzan101.mika.core.device.shell.SetupPhase
 import com.wangzan101.mika.core.device.shell.SetupStep
 import com.wangzan101.mika.core.device.shell.SetupView
 import com.wangzan101.mika.core.device.shell.StepMark
+import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.cap.phone.PhoneServices
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
-import com.wangzan101.mika.cap.phone.setup.DeveloperOptionsNavigator
 import com.wangzan101.mika.cap.phone.setup.DeveloperOptionsProfile
 import com.wangzan101.mika.cap.phone.setup.DeveloperOptionsProfiles
-import com.wangzan101.mika.cap.phone.setup.WirelessPairingNavigator
 import com.wangzan101.mika.cap.phone.setup.runAssistedDeveloperSetup
 import com.wangzan101.mika.ui.components.PageBackground
 import com.wangzan101.mika.ui.components.GroupCard
@@ -97,10 +96,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import com.wangzan101.mika.chat.ui.StepRow
 import com.wangzan101.mika.settings.ui.models.refresh
 import com.wangzan101.mika.setup.ui.Onboarding
@@ -133,76 +129,75 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
     var revisit by rememberSaveable { mutableStateOf<SetupStep?>(null) }
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
     var accessibilitySkipped by rememberSaveable { mutableStateOf(false) }
+    var accessibilityConfirmationPending by rememberSaveable {
+        mutableStateOf(status.accessibility != AccessibilityState.On)
+    }
 
     var diagnosticsOpen by rememberSaveable { mutableStateOf(false) }
     var usbAsked by rememberSaveable { mutableStateOf(false) }
     var stalledMs by remember { mutableLongStateOf(0L) }
 
     val inputs = status.setupInputs(discovery, repairing, accessibilitySkipped, confirmed, revisit, stalledMs, usbAsked)
+        .copy(accessibilityConfirmationPending = accessibilityConfirmationPending)
     val view = PhoneSetupFlow.view(inputs)
-    val assistPairing = inputs.accessibility && status.sdkInt >= Build.VERSION_CODES.R &&
-        (view.current == SetupStep.PairingCode || (view.current == SetupStep.WirelessDebugging &&
-            PhoneSetupFlow.effectiveStatus(shell, repairing) == BuiltinShellStatus.NotPaired))
     val navigationScope = rememberCoroutineScope()
     var navigation by remember { mutableStateOf<Job?>(null) }
-    val activityState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val activityState by lifecycle.currentStateFlow.collectAsState()
     val profileLookup = remember { CompletableDeferred<DeveloperOptionsProfile?>() }
     var developerProfile by remember { mutableStateOf<DeveloperOptionsProfile?>(null) }
-    var awaitingAccessibility by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         developerProfile = DeveloperOptionsProfiles.forDevice()
         profileLookup.complete(developerProfile)
     }
     val assistDeveloperOptions = inputs.accessibility && developerProfile != null && !view.revisiting
+    val assistPairing = assistDeveloperOptions && status.sdkInt >= Build.VERSION_CODES.R &&
+        (view.current == SetupStep.PairingCode || (view.current == SetupStep.WirelessDebugging &&
+            PhoneSetupFlow.effectiveStatus(shell, repairing) == BuiltinShellStatus.NotPaired))
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        navigation?.cancel()
-        if (awaitingAccessibility) {
-            awaitingAccessibility = false
-            navigation = navigationScope.launch {
-                val profile = profileLookup.await() ?: return@launch
-                val service = withTimeoutOrNull(2_000L) { ScreenAccessibility.instance.filterNotNull().first() } ?: return@launch
-                runAssistedDeveloperSetup(phone, context, service, profile)
-            }
-        }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { navigation?.cancel() }
 
     fun openAccessibility() {
         navigation?.cancel()
-        awaitingAccessibility = status.sdkInt >= Build.VERSION_CODES.R && !view.revisiting && ScreenAccessibility.instance.value == null
+        accessibilityConfirmationPending = true
+        pairing.end(keepRepairing = true)
         onFix(Fix.OpenAccessibility)
-        if (awaitingAccessibility) {
-            navigation = navigationScope.launch {
-                val profile = profileLookup.await()
-                if (profile == null) {
-                    awaitingAccessibility = false
-                    return@launch
-                }
-                val service = DeveloperOptionsNavigator.awaitAccessibilitySettings(context.applicationContext) ?: return@launch
-                awaitingAccessibility = false
-                runAssistedDeveloperSetup(phone, service, service, profile)
-            }
+    }
+
+    fun startAssistedSetup(service: ScreenAccessibility) {
+        navigation?.cancel()
+        navigation = navigationScope.launch {
+            val profile = profileLookup.await() ?: return@launch
+            if (lifecycle.currentState == Lifecycle.State.RESUMED) runAssistedDeveloperSetup(phone, context, service, profile)
         }
     }
 
-    fun openDeveloperOptions() {
-        val profile = developerProfile
+    fun confirmAccessibility() {
+        if (!accessibilityConfirmationPending || lifecycle.currentState != Lifecycle.State.RESUMED) return
+        val service = ScreenAccessibility.instance.value ?: return
+        accessibilityConfirmationPending = false
+        revisit = null
+        if (!view.revisiting && status.sdkInt >= Build.VERSION_CODES.R) startAssistedSetup(service)
+    }
+
+    fun openDeveloperSetting(manual: Fix) {
         val service = ScreenAccessibility.instance.value
-        if (!assistDeveloperOptions || profile == null || service == null) {
-            onFix(Fix.OpenAboutPhone)
+        if (!assistDeveloperOptions || service == null) {
+            onFix(manual)
             return
         }
-        navigation?.cancel()
-        navigation = navigationScope.launch { runAssistedDeveloperSetup(phone, context, service, profile) }
+        startAssistedSetup(service)
     }
 
     fun openPairing(assist: Boolean) {
         navigation?.cancel()
+        val service = ScreenAccessibility.instance.value
+        if (assist && service != null) {
+            startAssistedSetup(service)
+            return
+        }
         pairing.begin()
         onFix(Fix.OpenWirelessDebugging)
-        if (assist) {
-            navigation = navigationScope.launch { WirelessPairingNavigator.openPairing(context.applicationContext) }
-        }
     }
     // 停在同一处没有进展时计时,换了地方从头算;到了时限就不用再数
     val stallPoint = PhoneSetupFlow.stallPoint(view)
@@ -217,24 +212,24 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
     }
     // 「改用电脑启动」出现过就留着,不因为又开始连接而收回
     LaunchedEffect(view.usbFallback) { if (view.usbFallback) usbAsked = true }
-    // 回去重做的那一步:读到它从关着变成开着,就自动回到原来的步骤,不用再点
+    // 其他开关检测到开启后可以回到原步骤；无障碍会等用户确认。
     val revisitDetected = revisit?.let { PhoneSetupFlow.detected(it, inputs) }
     var revisitSawOff by rememberSaveable(revisit) { mutableStateOf(false) }
     LaunchedEffect(revisit, revisitDetected) {
         if (revisitDetected == false) revisitSawOff = true
-        else if (revisitDetected == true && revisitSawOff) revisit = null
+        else if (revisitDetected == true && revisitSawOff && !accessibilityConfirmationPending) revisit = null
     }
     // 开始连接或已经成功:以助手为准,不再停在回头的那一步
     LaunchedEffect(view.phase) { if (view.phase == SetupPhase.Working || view.phase == SetupPhase.Success) revisit = null }
     // 到了配对一步:开始找配对窗口;通知没允许就在这时请求(配对码要填在通知里)。
     // 「配对」通知被关掉要去系统设置里开,不自动跳过去,页面上给按钮
     LaunchedEffect(view.current) {
-        if (view.current == SetupStep.PairingCode) pairing.begin()
+        if (!accessibilityConfirmationPending && view.current == SetupStep.PairingCode) pairing.begin()
     }
     // 停在配对一步时离开引导页,多半是自己切去系统设置打开配对窗口(不一定点「去无线调试」):从这时起再看 10 分钟,
     // 免得引导页放久了,读配对码、弹填码通知都已经停了
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (view.current == SetupStep.PairingCode) pairing.begin()
+        if (!accessibilityConfirmationPending && view.current == SetupStep.PairingCode) pairing.begin()
     }
     // 走到配对一步后无障碍被系统断开:不退回无障碍一步,
     // 和跳过一样留在配对一步、改说在通知里填;又连上了照样自己读
@@ -243,7 +238,9 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
     }
     val notificationsOff = view.notifyIssue == PairingNotifyIssue.NotificationsOff
     LaunchedEffect(notificationsOff, activityState) {
-        if (notificationsOff && !askedNotifications && activityState == Lifecycle.State.RESUMED && navigation?.isActive != true) {
+        if (!accessibilityConfirmationPending && notificationsOff && !askedNotifications &&
+            activityState == Lifecycle.State.RESUMED && navigation?.isActive != true
+        ) {
             askedNotifications = true
             onFix(Fix.AllowNotifications)
         }
@@ -269,8 +266,8 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         view = view,
         onStepAction = { step ->
             when (step) {
-                SetupStep.DeveloperOptions -> openDeveloperOptions()
-                SetupStep.UsbDebugging -> onFix(Fix.OpenUsbDebugging)
+                SetupStep.DeveloperOptions -> openDeveloperSetting(Fix.OpenAboutPhone)
+                SetupStep.UsbDebugging -> openDeveloperSetting(Fix.OpenUsbDebugging)
                 SetupStep.Accessibility -> openAccessibility()
                 SetupStep.WirelessDebugging -> if (assistPairing) openPairing(true) else onFix(Fix.OpenDeveloperOptions)
                 SetupStep.PairingCode -> openPairing(assistPairing)
@@ -290,11 +287,14 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         onOpenPairingChannel = { onFix(Fix.OpenPairingChannel) },
         headsUpLowered = status.notificationsAllowed && (status.attentionLowered || status.resultLowered),
         onOpenHeadsUp = { onFix(if (status.attentionLowered) Fix.OpenAttentionChannel else Fix.OpenResultChannel) },
-        onConfirmStep = { step -> confirmed = confirmed + step; revisit = null },
+        onConfirmStep = { step ->
+            if (step == SetupStep.Accessibility) confirmAccessibility()
+            else { confirmed = confirmed + step; revisit = null }
+        },
         onSubmit = { code, port -> pairing.submit(code, port) },
         onClose = close,
         onAppInfo = { onFix(Fix.OpenAppInfo) },
-        onSkipAccessibility = { awaitingAccessibility = false; accessibilitySkipped = true; revisit = null },
+        onSkipAccessibility = { accessibilityConfirmationPending = false; accessibilitySkipped = true; revisit = null },
         onRevisit = { step -> revisit = step },
         onboarding = onboarding,
         onDiagnostics = { diagnosticsOpen = true },
@@ -530,6 +530,14 @@ private fun CurrentStepBody(
     onManualDeveloperOptions: () -> Unit,
 ) {
     val copy = PhoneSetupCopy.step(step)
+    if (view.canConfirmAccessibility && step == SetupStep.Accessibility) {
+        Text(
+            stringResource(R.string.phone_step_a11y_confirm_body), Modifier.padding(top = 2.dp),
+            style = MikaType.Caption, color = MikaTheme.colors.ink2,
+        )
+        PillButton(PhoneSetupCopy.TURNED_ON_NEXT, primary = true, tag = "setup-confirm") { onConfirmStep(step) }
+        return
+    }
     val assistedDeveloper = assistDeveloperOptions && step == SetupStep.DeveloperOptions
     val body = when {
         assistAccessibility && step == SetupStep.Accessibility -> stringResource(R.string.phone_step_a11y_assisted_body)

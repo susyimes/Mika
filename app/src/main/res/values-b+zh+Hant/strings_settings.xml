@@ -38,6 +38,7 @@
     <string name="sandbox_not_prepared">未準備</string>
     <string name="settings_status">狀態</string>
     <string name="settings_a11y">無障礙服務</string>
+    <string name="settings_digital_assistant">數位助理應用程式</string>
     <string name="settings_system_version">系統版本</string>
     <string name="settings_android_focus">Android %1$s · Android 12、13 上背景操作可能影響主螢幕焦點,建議 Android 14+</string>
     <string name="settings_android">Android %1$s</string>

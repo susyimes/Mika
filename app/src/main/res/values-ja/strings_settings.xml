@@ -38,6 +38,7 @@
     <string name="sandbox_not_prepared">未設定</string>
     <string name="settings_status">状態</string>
     <string name="settings_a11y">ユーザー補助サービス</string>
+    <string name="settings_digital_assistant">デジタル アシスタント</string>
     <string name="settings_system_version">システムのバージョン</string>
     <string name="settings_android_focus">Android %1$s · Android 12～13 では、バックグラウンドの作業があなたの画面のフォーカスを奪うことがあります。Android 14 以降をおすすめします</string>
     <string name="settings_android">Android %1$s</string>

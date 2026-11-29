@@ -38,6 +38,7 @@
     <string name="sandbox_not_prepared">설정 안 됨</string>
     <string name="settings_status">상태</string>
     <string name="settings_a11y">접근성 서비스</string>
+    <string name="settings_digital_assistant">디지털 어시스턴트</string>
     <string name="settings_system_version">시스템 버전</string>
     <string name="settings_android_focus">Android %1$s · Android 12~13에서는 백그라운드 작업이 내 화면의 포커스를 가져갈 수 있어요. Android 14 이상을 권장해요</string>
     <string name="settings_android">Android %1$s</string>

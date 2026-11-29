@@ -38,6 +38,7 @@
     <string name="sandbox_not_prepared">Chưa thiết lập</string>
     <string name="settings_status">Trạng thái</string>
     <string name="settings_a11y">Dịch vụ trợ năng</string>
+    <string name="settings_digital_assistant">Trợ lý kỹ thuật số</string>
     <string name="settings_system_version">Phiên bản hệ thống</string>
     <string name="settings_android_focus">Android %1$s · Trên Android 12–13, công việc nền có thể lấy mất tiêu điểm khỏi màn hình của bạn; nên dùng Android 14 trở lên</string>
     <string name="settings_android">Android %1$s</string>

@@ -40,6 +40,7 @@
     <string name="sandbox_not_prepared">Kurulmadı</string>
     <string name="settings_status">Durum</string>
     <string name="settings_a11y">Erişilebilirlik hizmeti</string>
+    <string name="settings_digital_assistant">Dijital asistan</string>
     <string name="settings_system_version">Sistem sürümü</string>
     <string name="settings_android_focus">Android %1$s · Android 12–13\'te arka plan çalışması ekranınızdan odağı çalabilir; Android 14+ önerilir</string>
     <string name="settings_android">Android %1$s</string>
