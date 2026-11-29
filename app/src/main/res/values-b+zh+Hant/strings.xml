@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_service_description">這項系統權限能讓 Mika 讀取和操作螢幕上的任何內容。Mika 只會在自己的虛擬螢幕上使用這項權限來完成你交給它的任務；只有你把主螢幕上的任務交給它時，它才會在主螢幕上操作。</string>
+    <string name="a11y_service_description">這項系統權限能讓 Mika 讀取和操作螢幕上的任何內容。Mika 在自己的虛擬螢幕上完成你交給它的任務，只有你指定在主螢幕上執行任務時才會在那裡操作。設定手機操作時，如果你選擇讓 Mika 協助，它也會用這項權限在支援的手機上尋找並開啟開發人員選項，再開啟 Android 設定中的無線配對視窗並讀取配對碼。Android 顯示提示時，請自行確認。</string>
     <string name="channel_attention">請你處理</string>
     <string name="takeover_title">請你處理</string>
     <string name="takeover_title_reason">請你處理：%1$s</string>

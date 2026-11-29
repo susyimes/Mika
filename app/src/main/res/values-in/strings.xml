@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_service_description">Izin sistem ini memungkinkan Mika membaca dan mengoperasikan isi layar apa pun. Mika hanya memakainya di layar virtualnya sendiri untuk mengerjakan tugas dari Anda, dan baru bertindak di layar utama saat Anda memberinya tugas di sana.</string>
+    <string name="a11y_service_description">Izin sistem ini memungkinkan Mika membaca dan mengoperasikan isi layar apa pun. Mika mengerjakan tugas dari Anda di layar virtualnya sendiri dan hanya bertindak di layar utama saat Anda memberinya tugas di sana. Jika Anda meminta bantuan Mika saat menyiapkan ponsel, izin ini juga dipakai untuk menemukan dan mengaktifkan Opsi developer di ponsel yang didukung, membuka jendela pemasangan nirkabel di Setelan Android, dan membaca kodenya. Konfirmasikan sendiri permintaan dari Android.</string>
     <string name="channel_attention">Perlu Anda</string>
     <string name="takeover_title">Perlu Anda</string>
     <string name="takeover_title_reason">Perlu Anda: %1$s</string>

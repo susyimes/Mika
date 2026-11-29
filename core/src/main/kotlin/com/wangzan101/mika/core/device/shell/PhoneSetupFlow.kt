@@ -1,7 +1,7 @@
 package com.wangzan101.mika.core.device.shell
 
 /** 引导的六步,按顺序。 */
-enum class SetupStep { DeveloperOptions, UsbDebugging, Accessibility, WirelessDebugging, PairingCode, Connect }
+enum class SetupStep { Accessibility, DeveloperOptions, UsbDebugging, WirelessDebugging, PairingCode, Connect }
 
 /** [Skipped]:用户跳过了这一步(只有无障碍能跳过)。 */
 enum class StepMark { Done, Current, Todo, Failed, Skipped }
@@ -184,9 +184,9 @@ object PhoneSetupFlow {
      * 电脑起的助手、能替用户打开无线调试时,都不用用户去开。USB 启动命令起的助手停了,同样不往无线调试引。
      */
     private fun natural(i: SetupInputs, status: BuiltinShellStatus): SetupView {
+        if (blocks(SetupStep.Accessibility, i)) return guide(SetupStep.Accessibility, i)
         if (blocks(SetupStep.DeveloperOptions, i)) return guide(SetupStep.DeveloperOptions, i)
         if (blocks(SetupStep.UsbDebugging, i)) return guide(SetupStep.UsbDebugging, i)
-        if (blocks(SetupStep.Accessibility, i)) return guide(SetupStep.Accessibility, i)
         if (status == BuiltinShellStatus.Connecting) return working(i)
         if (status is BuiltinShellStatus.Failed && status.reason == BuiltinShellFailure.UsbHelperStopped) {
             return SetupView(
