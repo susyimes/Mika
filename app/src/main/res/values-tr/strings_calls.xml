@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">Sistem çeviriciye devredildi</string>
     <string name="calls_result_answer_canceled">Yapay zeka yanıtlama iptal edildi</string>
     <string name="calls_label_value">%1$s: %2$s</string>
+    <string name="calls_prepare_done">Arama yardımcısı modu ayarlandı; bu modelde arama sesi desteğinin yine de ayrıca doğrulanması gerekiyor</string>
+    <string name="calls_turned_off_dialer_works">Yapay zeka aramaları kapatıldı; sistem çeviricisi her zamanki gibi çalışıyor</string>
 </resources>

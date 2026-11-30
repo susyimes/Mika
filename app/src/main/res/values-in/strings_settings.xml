@@ -49,7 +49,7 @@
     <string name="settings_keep_on">Biarkan layar menyala</string>
     <string name="settings_mute">Bisukan aplikasi yang dipakai</string>
     <string name="settings_animations_off">Matikan animasi sistem saat bekerja</string>
-    <string name="settings_animations_off_summary">Layar berpindah tanpa menunggu animasi sistem; pengaturan Anda dipulihkan saat tugas selesai</string>
+    <string name="settings_animations_off_summary">Layar berpindah lebih cepat, tetapi animasi mati di seluruh ponsel selama tugas berjalan, termasuk di aplikasi yang Anda pakai; pengaturan dipulihkan saat tugas selesai</string>
     <string name="settings_pace">Kecepatan pengoperasian</string>
     <string name="settings_pace_fast">Cepat (default)</string>
     <string name="settings_pace_fast_detail">Tanpa jeda antarlangkah; teks langsung diisi sekaligus</string>
@@ -185,6 +185,8 @@
     <string name="mcp_servers_signing_in">Menunggu login di browser…</string>
     <string name="mcp_servers_sign_in_ok">Berhasil masuk. Gunakan Simpan &amp; uji untuk memeriksa alat.</string>
     <string name="mcp_servers_sign_in_failed">Gagal masuk: %1$s</string>
+    <string name="mcp_oauth_page_ok">Berhasil masuk. Anda bisa kembali ke Mika.</string>
+    <string name="mcp_oauth_page_failed">Gagal masuk. Kembali ke Mika dan coba lagi.</string>
     <string name="mcp_servers_run_failed">Server MCP tidak tersedia: %1$s</string>
     <string name="mcp_servers_status_ok">Tersedia · %1$d alat</string>
     <string name="mcp_servers_status_fail">Gagal terhubung: %1$s</string>

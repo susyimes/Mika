@@ -270,7 +270,7 @@
     <string name="chat_example_schedule_title">设置定时提醒</string>
     <string name="chat_example_pdf">把发来的 PDF 整理成一段摘要</string>
     <string name="chat_example_schedule">每天早上 8 点提醒我查今天的天气</string>
-    <string name="chat_empty_value">说一句话，我帮你操作手机</string>
+    <string name="chat_empty_value">说一句话，Mika 帮你把事办成</string>
     <string name="saved_task_save">存为常用任务</string>
     <string name="task_field_add">添加填写项</string>
     <string name="task_field_name">填写项名称</string>

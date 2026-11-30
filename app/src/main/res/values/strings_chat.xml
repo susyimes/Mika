@@ -283,7 +283,7 @@
     <string name="chat_example_schedule_title">Set a daily reminder</string>
     <string name="chat_example_pdf">Summarize the PDF you send into a short digest.</string>
     <string name="chat_example_schedule">Every morning at 8, remind me to check the weather.</string>
-    <string name="chat_empty_value">Say it once, and I\'ll handle it on your phone</string>
+    <string name="chat_empty_value">Just say it, and Mika gets it done</string>
     <string name="saved_task_save">Save as task</string>
     <string name="task_field_add">Add a fill-in field</string>
     <string name="task_field_name">Field name</string>

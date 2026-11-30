@@ -49,7 +49,7 @@
     <string name="settings_keep_on">屏幕保持常亮</string>
     <string name="settings_mute">被操作的 App 静音</string>
     <string name="settings_animations_off">干活时关掉系统动画</string>
-    <string name="settings_animations_off_summary">切换页面不用等动画播完，快一些；任务结束后还原你原来的设置</string>
+    <string name="settings_animations_off_summary">切换页面快一些，但任务进行时整台手机都没有动画，包括你正在用的 App；任务结束后还原你原来的设置</string>
     <string name="settings_pace">操作节奏</string>
     <string name="settings_pace_fast">快（默认）</string>
     <string name="settings_pace_fast_detail">步与步之间不停，文字一次填好</string>
@@ -185,6 +185,8 @@
     <string name="mcp_servers_signing_in">等待浏览器登录…</string>
     <string name="mcp_servers_sign_in_ok">登录成功。用「保存并测试」检查工具。</string>
     <string name="mcp_servers_sign_in_failed">登录失败:%1$s</string>
+    <string name="mcp_oauth_page_ok">登录成功，可以回到 Mika 了。</string>
+    <string name="mcp_oauth_page_failed">登录失败，请回到 Mika 重试。</string>
     <string name="mcp_servers_run_failed">MCP 服务器连接失败:%1$s</string>
     <string name="mcp_servers_status_ok">可用 · %1$d 个工具</string>
     <string name="mcp_servers_status_fail">连接失败:%1$s</string>

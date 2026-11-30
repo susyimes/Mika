@@ -125,6 +125,12 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
             limits = { FeatureFlags.get(service).attachmentLimits() }) // 每次导入现取档位,与聊天附件同一套
     } else null
     val folders = sandbox.folderFiles as? GrantedFolderFiles
+    // 相册里找到的文件复制进工作区:读媒体同一项权限,定时、渠道任务也能用
+    val mediaImports = deviceImports ?: if (!runSpec.readOnly) {
+        DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
+            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId },
+            limits = { FeatureFlags.get(service).attachmentLimits() })
+    } else null
     val tools = toolDispatcher(privatePhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = vision?.let {
             VisionService(it, BitmapImageOps, fallbacks = visionFallbacks, onModelSwitch = { from, to, _ ->
@@ -136,6 +142,15 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
                 accessedPhone, privatePhone) { phone?.screen }.also { smsLogin = it }
         } else null,
         phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck },
+        mediaImporter = mediaImports?.takeIf { !conditionCheck }?.let { imports ->
+            val phoneData = (service.application as MikaApp).phoneData
+            com.wangzan101.mika.core.cap.phonedata.MediaImporter { id, workspace ->
+                val (uri, name) = phoneData.mediaSource(id)
+                imports.fromMedia(uri.toString(), name, workspace) {
+                    service.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(id)
+                }
+            }
+        },
         phoneCalls = (service.application as MikaApp).callPort.takeIf {
             !conditionCheck && (service.application as MikaApp).calls.settings.state.value.enabled
         },

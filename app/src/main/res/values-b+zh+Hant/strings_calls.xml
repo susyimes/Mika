@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">已停止 AI，通話交給系統撥號器</string>
     <string name="calls_result_answer_canceled">已取消本次 AI 接聽</string>
     <string name="calls_label_value">%1$s：%2$s</string>
+    <string name="calls_prepare_done">電話伴侶已設定；機型的通話音訊能力仍需單獨驗證</string>
+    <string name="calls_turned_off_dialer_works">AI 電話已關閉，系統撥號器照常運作</string>
 </resources>

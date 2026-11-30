@@ -49,7 +49,7 @@
     <string name="settings_keep_on">画面をオンのままにする</string>
     <string name="settings_mute">使用中のアプリをミュート</string>
     <string name="settings_animations_off">作業中はシステムのアニメーションをオフにする</string>
-    <string name="settings_animations_off_summary">画面切り替えでアニメーションを待たずに済みます。タスク終了後に元の設定へ戻します</string>
+    <string name="settings_animations_off_summary">画面切り替えが速くなりますが、タスク中はスマホ全体（使用中のアプリも含む）でアニメーションが止まります。タスク終了後に元の設定へ戻します</string>
     <string name="settings_pace">操作のペース</string>
     <string name="settings_pace_fast">速い(デフォルト)</string>
     <string name="settings_pace_fast_detail">ステップの間に間を置かず、テキストは一度に入力します</string>
@@ -185,6 +185,8 @@
     <string name="mcp_servers_signing_in">ブラウザでのサインインを待っています…</string>
     <string name="mcp_servers_sign_in_ok">サインインしました。「保存してテスト」でツールを確認してください。</string>
     <string name="mcp_servers_sign_in_failed">サインインに失敗:%1$s</string>
+    <string name="mcp_oauth_page_ok">サインインが完了しました。Mika に戻れます。</string>
+    <string name="mcp_oauth_page_failed">サインインに失敗しました。Mika に戻ってもう一度お試しください。</string>
     <string name="mcp_servers_run_failed">MCP サーバーに接続できません:%1$s</string>
     <string name="mcp_servers_status_ok">利用可能 · %1$d 個のツール</string>
     <string name="mcp_servers_status_fail">接続に失敗:%1$s</string>

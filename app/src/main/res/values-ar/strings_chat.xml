@@ -335,7 +335,7 @@
     <string name="chat_example_schedule_title">اضبط تذكيرًا يوميًا</string>
     <string name="chat_example_pdf">لخّص ملف PDF الذي سأرسله في ملخص قصير</string>
     <string name="chat_example_schedule">كل صباح في الثامنة، ذكّرني بمراجعة الطقس</string>
-    <string name="chat_empty_value">قل جملة واحدة وسأتولى الأمر على هاتفك</string>
+    <string name="chat_empty_value">قل جملة واحدة، وMika ينجز الأمر</string>
     <string name="saved_task_save">حفظ كمهمة</string>
     <string name="task_field_add">إضافة حقل</string>
     <string name="task_field_name">اسم الحقل</string>

@@ -22,6 +22,7 @@
     <string name="tool_phone_run">Beberapa tindakan ponsel</string>
     <string name="tool_list_device_files">Jelajahi berkas perangkat</string>
     <string name="tool_copy_device_file">Salin berkas perangkat</string>
+    <string name="tool_copy_media">Salin foto dan berkas</string>
     <string name="tool_process_files">Olah berkas</string>
     <string name="tool_run_script">Jalankan skrip bawaan</string>
     <string name="tool_read_file">Baca berkas</string>

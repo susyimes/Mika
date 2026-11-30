@@ -270,7 +270,7 @@
     <string name="chat_example_schedule_title">매일 알림 설정</string>
     <string name="chat_example_pdf">보내드린 PDF를 짧은 요약으로 정리해 줘</string>
     <string name="chat_example_schedule">매일 아침 8시에 오늘 날씨 확인하라고 알림해 줘</string>
-    <string name="chat_empty_value">한마디면 휴대폰 조작은 제가 할게요</string>
+    <string name="chat_empty_value">한마디면 Mika가 해결해 드려요</string>
     <string name="saved_task_save">작업으로 저장</string>
     <string name="task_field_add">입력 항목 추가</string>
     <string name="task_field_name">항목 이름</string>

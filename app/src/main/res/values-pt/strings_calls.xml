@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">Transferida para o discador</string>
     <string name="calls_result_answer_canceled">Atendimento por IA cancelado</string>
     <string name="calls_label_value">%1$s: %2$s</string>
+    <string name="calls_prepare_done">O modo acompanhante de chamadas está configurado; o áudio de chamadas neste modelo ainda precisa ser verificado separadamente</string>
+    <string name="calls_turned_off_dialer_works">As chamadas com IA estão desativadas; o discador do sistema funciona normalmente</string>
 </resources>

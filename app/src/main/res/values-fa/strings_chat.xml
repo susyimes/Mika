@@ -283,7 +283,7 @@
     <string name="chat_example_schedule_title">تنظیم یادآور روزانه</string>
     <string name="chat_example_pdf">PDFای که میفرستم را در یک خلاصه کوتاه جمعبندی کن</string>
     <string name="chat_example_schedule">هر روز صبح ساعت ۸ یادم بینداز هوا را چک کنم</string>
-    <string name="chat_empty_value">یک جمله بگو، بقیه‌اش با من روی گوشی</string>
+    <string name="chat_empty_value">یک جمله بگو، Mika کار را تمام می‌کند</string>
     <string name="saved_task_save">ذخیره به‌عنوان کار</string>
     <string name="task_field_add">افزودن فیلد</string>
     <string name="task_field_name">نام فیلد</string>

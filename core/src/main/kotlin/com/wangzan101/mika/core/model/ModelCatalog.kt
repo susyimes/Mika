@@ -194,7 +194,7 @@ class ModelCatalog(private val http: OkHttpClient) {
     }
 
     suspend fun gemini(baseUrl: String, apiKey: String, headers: Map<String, String> = emptyMap()): ModelListResult = run {
-        val base = endpoint(baseUrl, "/v1beta/models") ?: return@run badUrl()
+        val base = endpoint(baseUrl.trim().trimEnd('/').removeSuffix("/v1beta"), "/v1beta/models") ?: return@run badUrl()
         val all = mutableListOf<ListedModel>()
         var token: String? = null
         repeat(MAX_PAGES) {
@@ -399,7 +399,11 @@ class ModelCatalog(private val http: OkHttpClient) {
         status == 404 || status == 405 || status == 501 -> ModelListResult.Failed(ListFailure.NotSupported)
         status in 500..599 -> ModelListResult.Failed(ListFailure.Server, "HTTP $status")
         status == 403 -> ModelListResult.Failed(ListFailure.Auth)
-        else -> ModelListResult.Failed(ListFailure.BadResponse, "HTTP $status")
+        // 归不进上面任何一种:带上服务端 JSON 里的原话;不是 JSON 的(反向代理的 HTML 页)只留状态码
+        else -> ModelListResult.Failed(
+            ListFailure.BadResponse,
+            "HTTP $status" + ModelAccessErrors.jsonDetail(body).let { if (it.isEmpty()) "" else ": $it" },
+        )
     }
 
     private fun badUrl() = ModelListResult.Failed(ListFailure.BadUrl)

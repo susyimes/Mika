@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">AI を停止し、標準の電話アプリへ引き継ぎました</string>
     <string name="calls_result_answer_canceled">AI 応答をキャンセルしました</string>
     <string name="calls_label_value">%1$s：%2$s</string>
+    <string name="calls_prepare_done">通話コンパニオンを設定しました。この機種の通話音声への対応は別途確認が必要です</string>
+    <string name="calls_turned_off_dialer_works">AI 電話をオフにしました。標準の電話アプリは通常どおり使えます</string>
 </resources>

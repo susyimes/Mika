@@ -345,7 +345,7 @@ class CallRuntime(internal val app: MikaApp) {
                 readSims()
                 if (error != null) return@withLock report(error)
                 probeAudio()
-                detail = "电话伴侣已配置；机型的通话音频能力仍需单独验证"
+                detail = app.getString(R.string.calls_prepare_done)
                 ok(detail.orEmpty())
             } finally {
                 configuring = false
@@ -386,7 +386,7 @@ class CallRuntime(internal val app: MikaApp) {
             if (!saved || !restored || !audioRestored) {
                 report("AI 已停止；系统配置或音频尚未确认还原，请连接内置助手后重试关闭")
             } else {
-                detail = "AI 电话已关闭，系统拨号器照常工作"
+                detail = app.getString(R.string.calls_turned_off_dialer_works)
                 publish()
                 ok(detail.orEmpty())
             }

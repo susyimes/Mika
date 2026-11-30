@@ -296,7 +296,7 @@
     <string name="chat_example_schedule_title">Defina um lembrete diário</string>
     <string name="chat_example_pdf">Resuma o PDF que eu enviar em um resumo curto.</string>
     <string name="chat_example_schedule">Toda manhã às 8h, lembre-me de ver o tempo.</string>
-    <string name="chat_empty_value">Diga uma vez e eu resolvo no seu celular</string>
+    <string name="chat_empty_value">Diga uma vez e Mika resolve</string>
     <string name="saved_task_save">Salvar como tarefa</string>
     <string name="task_field_add">Adicionar campo</string>
     <string name="task_field_name">Nome do campo</string>

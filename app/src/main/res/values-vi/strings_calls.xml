@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">Đã chuyển sang trình quay số</string>
     <string name="calls_result_answer_canceled">Đã hủy AI trả lời</string>
     <string name="calls_label_value">%1$s: %2$s</string>
+    <string name="calls_prepare_done">Đã thiết lập chế độ đồng hành cuộc gọi; khả năng âm thanh cuộc gọi trên mẫu máy này vẫn cần kiểm tra riêng</string>
+    <string name="calls_turned_off_dialer_works">Đã tắt cuộc gọi AI; trình quay số hệ thống vẫn hoạt động bình thường</string>
 </resources>

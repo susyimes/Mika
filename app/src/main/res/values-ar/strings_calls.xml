@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">تم تسليم المكالمة إلى تطبيق الهاتف</string>
     <string name="calls_result_answer_canceled">تم إلغاء الرد بالذكاء الاصطناعي</string>
     <string name="calls_label_value">%1$s: %2$s</string>
+    <string name="calls_prepare_done">تم إعداد وضع مرافق المكالمات؛ لا يزال دعم صوت المكالمات على هذا الطراز يحتاج إلى تحقق منفصل</string>
+    <string name="calls_turned_off_dialer_works">تم إيقاف مكالمات الذكاء الاصطناعي؛ يعمل تطبيق الهاتف كالمعتاد</string>
 </resources>

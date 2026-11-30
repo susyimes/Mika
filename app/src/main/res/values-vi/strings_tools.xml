@@ -22,6 +22,7 @@
     <string name="tool_phone_run">Nhiều hành động trên điện thoại</string>
     <string name="tool_list_device_files">Duyệt tệp trên thiết bị</string>
     <string name="tool_copy_device_file">Sao chép tệp trên thiết bị</string>
+    <string name="tool_copy_media">Sao chép ảnh và tệp</string>
     <string name="tool_process_files">Làm việc với tệp</string>
     <string name="tool_run_script">Chạy tập lệnh tích hợp sẵn</string>
     <string name="tool_read_file">Đọc tệp</string>

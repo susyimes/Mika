@@ -66,6 +66,25 @@ class CascadeVoiceSessionTest {
         }
     }
 
+    /** Recognizes the utterance as [text], but only when [deliver] is called after it was released. */
+    private class LateListen(private val text: String) : (FeedRecorder) -> SpeechSession {
+        private val out = Channel<SpeechEvent>(Channel.UNLIMITED)
+        override fun invoke(feed: FeedRecorder): SpeechSession {
+            feed.start()
+            return object : SpeechSession {
+                override val events: Flow<SpeechEvent> = out.receiveAsFlow()
+                override val live = false
+                override fun release() { feed.stop() }
+                override fun cancel() { feed.cancel(); out.close() }
+            }
+        }
+
+        fun deliver() {
+            out.trySend(SpeechEvent.Final(text))
+            out.close()
+        }
+    }
+
     private class ScriptBrain(val onReply: suspend (String, ReplyContext) -> Unit) : DeskBrain {
         val late = mutableListOf<JsonObject>()
         val remembered = mutableListOf<String>()
@@ -237,6 +256,51 @@ class CascadeVoiceSessionTest {
         val said = events.filterIsInstance<VolcRealtimeEvent.AssistantTranscript>().map { it.delta }
         // 开场白照常说完,回复排在后面
         assertEquals(listOf("Hello, this is Mika.", "Reply."), said)
+        session.close()
+    }
+
+    @Test
+    fun `a reply that is ready while the greeting is still playing does not cut it off`() = runTest {
+        val brain = ScriptBrain { _, ctx -> ctx.say("Reply.") }
+        val listen = LateListen("喂")
+        val (session, events) = session(brain, listen, secondsPerPiece = 4, synthMs = 1_000)
+        assertTrue(session.sendGreeting("Hello, this is Mika."))
+        runCurrent()
+        session.talk(400)
+        advanceTimeBy(1_500)
+        // 开场白 4 秒的声音已经全部送出,才播了半秒;这时才听出对方那句话
+        assertTrue(events.any { it is VolcRealtimeEvent.AssistantAudioEnded })
+        listen.deliver()
+        advanceUntilIdle()
+        assertEquals("喂", events.filterIsInstance<VolcRealtimeEvent.UserTranscript>().single().text)
+        assertFalse(
+            "the reply must not interrupt the greeting that is still playing",
+            events.any { it is VolcRealtimeEvent.AssistantInterrupted },
+        )
+        val said = events.filterIsInstance<VolcRealtimeEvent.AssistantTranscript>().map { it.delta }
+        assertEquals(listOf("Hello, this is Mika.", "Reply."), said)
+        // 对方这时再插话,照旧停下
+        events.clear()
+        session.talk(600)
+        runCurrent()
+        assertEquals("AssistantInterrupted", events.kinds().first())
+        session.close()
+    }
+
+    @Test
+    fun `talking over the greeting interrupts it`() = runTest {
+        val brain = ScriptBrain { _, ctx -> ctx.say("Reply.") }
+        val (session, events) = session(brain, FakeListen("等一下"), secondsPerPiece = 4)
+        assertTrue(session.sendGreeting("Hello, this is Mika."))
+        advanceTimeBy(1_000)
+        assertTrue(events.any { it is VolcRealtimeEvent.AssistantAudioEnded })
+        events.clear()
+        session.talk(600)
+        advanceUntilIdle()
+        val kinds = events.kinds()
+        assertEquals("AssistantInterrupted", kinds.first())
+        assertTrue(kinds.indexOf("UserSpeaking") > 0)
+        assertEquals("等一下", events.filterIsInstance<VolcRealtimeEvent.UserTranscript>().single().text)
         session.close()
     }
 

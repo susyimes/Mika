@@ -55,7 +55,7 @@
     <string name="settings_keep_on">Не выключать экран</string>
     <string name="settings_mute">Отключать звук используемого приложения</string>
     <string name="settings_animations_off">Отключать анимации во время работы</string>
-    <string name="settings_animations_off_summary">Экраны переключаются без ожидания системных анимаций; ваши настройки восстанавливаются после задачи</string>
+    <string name="settings_animations_off_summary">Экраны переключаются быстрее, но пока идёт задача, анимации выключены на всём телефоне, в том числе в приложениях, которыми вы пользуетесь; настройки восстанавливаются после задачи</string>
     <string name="settings_pace">Темп работы</string>
     <string name="settings_pace_fast">Быстрый (по умолчанию)</string>
     <string name="settings_pace_fast_detail">Без пауз между шагами; текст вводится сразу</string>
@@ -197,6 +197,8 @@
     <string name="mcp_servers_signing_in">Ожидание входа в браузере…</string>
     <string name="mcp_servers_sign_in_ok">Вход выполнен. Нажмите «Сохранить и проверить», чтобы проверить инструменты.</string>
     <string name="mcp_servers_sign_in_failed">Не удалось войти: %1$s</string>
+    <string name="mcp_oauth_page_ok">Вход выполнен. Можно вернуться в Mika.</string>
+    <string name="mcp_oauth_page_failed">Не удалось войти. Вернитесь в Mika и повторите попытку.</string>
     <string name="mcp_servers_run_failed">Серверы MCP недоступны: %1$s</string>
     <string name="mcp_servers_status_ok">Доступно · инструментов: %1$d</string>
     <string name="mcp_servers_status_fail">Ошибка подключения: %1$s</string>

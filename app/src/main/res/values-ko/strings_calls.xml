@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">AI 중지, 기본 전화 앱으로 전환됨</string>
     <string name="calls_result_answer_canceled">AI 응대 취소됨</string>
     <string name="calls_label_value">%1$s: %2$s</string>
+    <string name="calls_prepare_done">통화 컴패니언을 설정했습니다. 이 기기의 통화 오디오 지원은 따로 확인해야 합니다</string>
+    <string name="calls_turned_off_dialer_works">AI 전화를 껐습니다. 기본 전화 앱은 평소처럼 작동합니다</string>
 </resources>

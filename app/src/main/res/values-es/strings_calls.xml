@@ -152,4 +152,6 @@
     <string name="calls_result_handed_off_to_dialer">Transferida al marcador</string>
     <string name="calls_result_answer_canceled">Respuesta de IA cancelada</string>
     <string name="calls_label_value">%1$s: %2$s</string>
+    <string name="calls_prepare_done">El modo acompañante de llamadas está configurado; el audio de llamadas en este modelo aún debe verificarse por separado</string>
+    <string name="calls_turned_off_dialer_works">Las llamadas con IA están desactivadas; el marcador del sistema funciona como siempre</string>
 </resources>

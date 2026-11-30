@@ -62,7 +62,7 @@
     <string name="settings_keep_on">روشن نگه داشتن صفحه</string>
     <string name="settings_mute">بی‌صدا کردن برنامهٔ در حال استفاده</string>
     <string name="settings_animations_off">خاموش کردن پویانمایی‌ها هنگام کار</string>
-    <string name="settings_animations_off_summary">صفحه‌ها بدون انتظار برای پویانمایی سیستم عوض می‌شوند؛ تنظیمات شما پس از پایان کار برمی‌گردد</string>
+    <string name="settings_animations_off_summary">صفحه‌ها سریع‌تر عوض می‌شوند، اما در حین کار پویانمایی در کل گوشی خاموش است، حتی در برنامه‌هایی که خودتان استفاده می‌کنید؛ تنظیمات شما پس از پایان کار برمی‌گردد</string>
     <string name="settings_pace">سرعت انجام کار</string>
     <string name="settings_pace_fast">سریع (پیش‌فرض)</string>
     <string name="settings_pace_fast_detail">بدون مکث بین مراحل؛ متن یک‌جا وارد می‌شود</string>
@@ -200,6 +200,8 @@
     <string name="mcp_servers_signing_in">در انتظار ورود در مرورگر…</string>
     <string name="mcp_servers_sign_in_ok">ورود انجام شد. برای بررسی ابزارها از «ذخیره و آزمون» استفاده کنید.</string>
     <string name="mcp_servers_sign_in_failed">ورود ناموفق بود: %1$s</string>
+    <string name="mcp_oauth_page_ok">ورود انجام شد. می‌توانید به میکا برگردید.</string>
+    <string name="mcp_oauth_page_failed">ورود ناموفق بود. به میکا برگردید و دوباره تلاش کنید.</string>
     <string name="mcp_servers_run_failed">سرورهای MCP در دسترس نیستند: %1$s</string>
     <string name="mcp_servers_status_ok">در دسترس · %1$d ابزار</string>
     <string name="mcp_servers_status_fail">اتصال ناموفق بود: %1$s</string>
