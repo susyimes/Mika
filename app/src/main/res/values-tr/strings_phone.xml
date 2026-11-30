@@ -19,13 +19,14 @@
     <string name="phone_open_dev_options">Geliştirici seçeneklerini aç</string>
     <string name="phone_step_usb_brief">Wi-Fi olmadan da çalışmaya devam eder</string>
     <string name="phone_step_a11y">Mika\'nın erişilebilirliğini aç</string>
-    <string name="phone_step_a11y_body">Android Erişilebilirlik ayarlarında Mika’yı bulup etkinleştirin. Devam etmek için Mika’ya dönüp «Açtım, ileri» düğmesine dokunun. Böylece Mika kablosuz eşleştirme penceresini açabilir ve kodu okuyabilir. Bu adımı atlarsanız kodu bildirimden veya Mika’da girin. Başka bir uygulama izin isteğini kapatıyorsa yüzen pencereleri veya baloncukları kapatıp tekrar deneyin.</string>
+    <string name="phone_step_a11y_body">Sisteminizin \“Erişilebilirlik\” ayarlarında Mika\'yı bulun ve açın. Böylece Mika eşleştirirken eşleştirme kodunu kendisi okur — yazmaya gerek kalmaz. Bunu da atlayabilirsiniz (önerilir): eşleştirmeden sonra Mika, Android\'in \“kısıtlı ayar\” engeline takılmadan kendisi açar ve bu sefer kodu bildirimden siz girersiniz. Sistem \“Bir uygulama bir izin isteğini kapatıyor\” derse, diğer uygulamaların yüzen pencerelerini veya baloncuklarını kapatıp tekrar deneyin.</string>
     <string name="phone_step_a11y_assisted_body">Android Erişilebilirlik ayarlarında Mika’yı bulup etkinleştirin. Devam etmek için Mika’ya dönüp «Açtım, ileri» düğmesine dokunun. Mika ardından Geliştirici seçenekleri ve kablosuz eşleştirmeyle devam eder. Android isteklerini kendiniz onaylayın. Bu adımı atlayıp elle de eşleştirebilirsiniz.</string>
     <string name="phone_step_a11y_confirm_body">Mika’nın erişilebilirlik hizmeti açık. Telefon kontrolünü kurmaya devam etmek için onaylayın.</string>
     <string name="phone_setup_mika_working">Mika işlem yapıyor…</string>
     <string name="phone_setup_confirm_prompt">Android istemini onaylayın</string>
+    <string name="phone_assist_failed">Mika bu adımı otomatik olarak tamamlayamadı. Aşağıdaki adımları izleyerek kendiniz yapın.</string>
     <string name="phone_step_a11y_action">Erişilebilirlik ayarlarını aç</string>
-    <string name="phone_step_a11y_brief">Mika eşleştirme penceresini açar ve kodu okur</string>
+    <string name="phone_step_a11y_brief">Mika eşleştirme kodunu kendisi okur</string>
     <string name="phone_step_wireless">Kablosuz hata ayıklamayı aç</string>
     <string name="phone_step_wireless_body">\“Geliştirici seçenekleri\”nde \“Kablosuz hata ayıklama\”yı bulun ve açın. Sorulduğunda \“İzin ver\”i seçin ve bir daha sorulmaması için \“Bu ağda her zaman izin ver\”i işaretleyin. Wi-Fi\'da olmanız gerekir (internet erişimi gerekmez).</string>
     <string name="phone_step_wireless_assisted_body">Wi-Fi ağına bağlanın. Mika kablosuz hata ayıklamayı etkinleştirip eşleştirme penceresini açmayı deneyecek. Android istemlerini onaylayın. İşlem durursa kablosuz hata ayıklamayı açın ve «Eşleştirme koduyla cihaz eşleştir» seçeneğine dokunun.</string>
@@ -36,7 +37,7 @@
     <string name="phone_step_pair_assisted_body">Mika eşleştirme penceresini açar. Pencere açılmazsa «Kablosuz hata ayıklama» ayarına gidip «Cihazı eşleştirme koduyla eşleştir» seçeneğine dokunun.</string>
     <string name="phone_pair_assisted_action">Kablosuz eşleştirmeyi aç</string>
     <string name="phone_paired">Eşleştirildi</string>
-    <string name="phone_step_pair_brief">Bir kez eşleştirin</string>
+    <string name="phone_step_pair_brief">6 haneli kodu yalnızca bir kez girin</string>
     <string name="phone_step_connect">Otomatik bağlan</string>
     <string name="phone_step_connect_body">Eşleştirildikten sonra Mika birkaç saniye içinde bağlanır ve hazır olur.</string>
     <string name="phone_connected">Bağlandı</string>

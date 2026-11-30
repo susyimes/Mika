@@ -19,13 +19,14 @@
     <string name="phone_open_dev_options">Mở Tùy chọn nhà phát triển</string>
     <string name="phone_step_usb_brief">Vẫn hoạt động khi không có Wi-Fi</string>
     <string name="phone_step_a11y">Bật tính năng hỗ trợ tiếp cận của Mika</string>
-    <string name="phone_step_a11y_body">Tìm Mika trong phần Cài đặt hỗ trợ tiếp cận của Android rồi bật dịch vụ. Quay lại Mika và chạm vào «Tôi đã bật rồi, tiếp theo» để tiếp tục. Sau đó, Mika có thể mở cửa sổ ghép nối không dây và đọc mã. Nếu bỏ qua bước này, hãy nhập mã từ thông báo hoặc trong Mika. Nếu ứng dụng khác che yêu cầu cấp quyền, hãy đóng cửa sổ nổi hoặc bong bóng rồi thử lại.</string>
+    <string name="phone_step_a11y_body">Tìm Mika trong phần “Hỗ trợ tiếp cận” trong cài đặt hệ thống của bạn và bật nó lên. Sau đó Mika tự đọc mã ghép nối khi ghép nối — không cần nhập. Bạn cũng có thể bỏ qua bước này (khuyến nghị): sau khi ghép nối, Mika tự bật tính năng này mà không bị Android chặn bởi “cài đặt bị hạn chế”, và lần này bạn nhập mã từ thông báo. Nếu hệ thống báo “Một ứng dụng đang che khuất yêu cầu cấp quyền”, hãy đóng cửa sổ nổi hoặc bong bóng của các ứng dụng khác rồi thử lại.</string>
     <string name="phone_step_a11y_assisted_body">Tìm Mika trong phần Cài đặt hỗ trợ tiếp cận của Android rồi bật dịch vụ. Quay lại Mika và chạm vào «Tôi đã bật rồi, tiếp theo» để tiếp tục. Sau đó, Mika sẽ tiếp tục với Tùy chọn nhà phát triển và ghép nối không dây. Hãy tự xác nhận khi Android nhắc. Bạn cũng có thể bỏ qua bước này và ghép nối thủ công.</string>
     <string name="phone_step_a11y_confirm_body">Dịch vụ hỗ trợ tiếp cận của Mika đã bật. Hãy xác nhận để tiếp tục thiết lập điều khiển điện thoại.</string>
     <string name="phone_setup_mika_working">Mika đang thao tác…</string>
     <string name="phone_setup_confirm_prompt">Xác nhận lời nhắc của Android</string>
+    <string name="phone_assist_failed">Mika không thể tự động hoàn tất bước này. Hãy làm theo hướng dẫn bên dưới để tự thực hiện.</string>
     <string name="phone_step_a11y_action">Mở cài đặt Hỗ trợ tiếp cận</string>
-    <string name="phone_step_a11y_brief">Mika mở cửa sổ ghép nối và đọc mã</string>
+    <string name="phone_step_a11y_brief">Mika tự đọc mã ghép nối</string>
     <string name="phone_step_wireless">Bật Gỡ lỗi qua Wi-Fi</string>
     <string name="phone_step_wireless_body">Trong “Tùy chọn nhà phát triển”, tìm “Gỡ lỗi qua Wi-Fi” và bật nó lên. Khi được hỏi, chọn “Cho phép” và đánh dấu “Luôn cho phép trên mạng này” để bạn không bị hỏi lại. Bạn cần đang kết nối Wi-Fi (không cần truy cập internet).</string>
     <string name="phone_step_wireless_assisted_body">Kết nối với Wi-Fi. Mika sẽ thử bật gỡ lỗi không dây và mở cửa sổ ghép đôi. Xác nhận các lời nhắc của Android. Nếu quy trình dừng lại, hãy bật gỡ lỗi không dây và nhấn «Ghép đôi thiết bị bằng mã ghép đôi».</string>
@@ -36,7 +37,7 @@
     <string name="phone_step_pair_assisted_body">Mika mở cửa sổ ghép nối. Nếu cửa sổ không mở, hãy vào phần «Gỡ lỗi qua Wi-Fi» và chạm vào «Ghép nối thiết bị bằng mã ghép nối».</string>
     <string name="phone_pair_assisted_action">Mở ghép nối không dây</string>
     <string name="phone_paired">Đã ghép nối</string>
-    <string name="phone_step_pair_brief">Chỉ cần ghép nối một lần</string>
+    <string name="phone_step_pair_brief">Nhập mã 6 chữ số, chỉ một lần</string>
     <string name="phone_step_connect">Tự động kết nối</string>
     <string name="phone_step_connect_body">Sau khi ghép nối, Mika tự kết nối và sẵn sàng trong vài giây.</string>
     <string name="phone_connected">Đã kết nối</string>

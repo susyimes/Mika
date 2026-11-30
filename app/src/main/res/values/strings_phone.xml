@@ -19,13 +19,14 @@
     <string name="phone_open_dev_options">Open Developer options</string>
     <string name="phone_step_usb_brief">Keeps working without Wi-Fi</string>
     <string name="phone_step_a11y">Turn on Mika’s accessibility</string>
-    <string name="phone_step_a11y_body">Find Mika in Android’s Accessibility settings and turn it on. Return to Mika and tap “I’ve turned it on, next” to continue. Mika can then open the wireless pairing window and read the code. If you skip this step, enter the code from the notification or in Mika. If Android says an app is obscuring the permission request, close floating windows or bubbles and try again.</string>
+    <string name="phone_step_a11y_body">Find Mika in your system’s “Accessibility” settings and turn it on. Then Mika reads the pairing code by itself when pairing — no typing needed. You can also skip this (recommended): after pairing, Mika turns it on by itself without being blocked by Android’s “restricted setting”, and this time you enter the code from the notification. If the system says “An app is obscuring a permission request”, close other apps’ floating windows or bubbles and try again.</string>
     <string name="phone_step_a11y_assisted_body">Find Mika in Android’s Accessibility settings and turn it on. Return to Mika and tap “I’ve turned it on, next” to continue. Mika will then continue to Developer options and wireless pairing. Confirm any Android prompts yourself. You can also skip this step and pair manually.</string>
     <string name="phone_step_a11y_confirm_body">Mika’s accessibility service is on. Confirm to continue setting up phone control.</string>
     <string name="phone_setup_mika_working">Mika is working…</string>
     <string name="phone_setup_confirm_prompt">Confirm the Android prompt</string>
+    <string name="phone_assist_failed">Mika couldn\'t finish this automatically. Follow the steps below to do it yourself.</string>
     <string name="phone_step_a11y_action">Open Accessibility settings</string>
-    <string name="phone_step_a11y_brief">Mika opens the pairing window and reads the code</string>
+    <string name="phone_step_a11y_brief">Mika reads the pairing code itself</string>
     <string name="phone_step_wireless">Turn on Wireless debugging</string>
     <string name="phone_step_wireless_body">In “Developer options”, find “Wireless debugging” and turn it on. When asked, choose “Allow” and tick “Always allow on this network” so you won’t be asked again. You need to be on Wi-Fi (internet access not required).</string>
     <string name="phone_step_wireless_assisted_body">Connect to Wi-Fi. Mika will try to turn on Wireless debugging and open the pairing window. Confirm any Android prompt. If this stops, turn on Wireless debugging and tap “Pair device with pairing code”.</string>
@@ -36,7 +37,7 @@
     <string name="phone_step_pair_assisted_body">Mika opens the pairing window. If it doesn’t open, go to “Wireless debugging” and tap “Pair device with pairing code”.</string>
     <string name="phone_pair_assisted_action">Open wireless pairing</string>
     <string name="phone_paired">Paired</string>
-    <string name="phone_step_pair_brief">Pair once</string>
+    <string name="phone_step_pair_brief">Enter the 6-digit code, only once</string>
     <string name="phone_step_connect">Connect automatically</string>
     <string name="phone_step_connect_body">Once paired, Mika connects and gets ready by itself in a few seconds.</string>
     <string name="phone_connected">Connected</string>

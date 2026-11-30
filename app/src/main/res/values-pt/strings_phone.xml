@@ -19,13 +19,14 @@
     <string name="phone_open_dev_options">Abrir Opções do desenvolvedor</string>
     <string name="phone_step_usb_brief">Continua funcionando sem Wi-Fi</string>
     <string name="phone_step_a11y">Ativar a acessibilidade do Mika</string>
-    <string name="phone_step_a11y_body">Encontre o Mika nas configurações de acessibilidade do Android e ative o serviço. Volte ao Mika e toque em «Já ativei, próximo» para continuar. Assim, o Mika pode abrir a janela de pareamento sem fio e ler o código. Se pular esta etapa, digite o código pela notificação ou no Mika. Se outro app ocultar o pedido de permissão, feche as janelas flutuantes ou os balões e tente de novo.</string>
+    <string name="phone_step_a11y_body">Encontre o Mika nas configurações de “Acessibilidade” do sistema e ative. Assim o Mika lê o código de pareamento sozinho ao parear — sem precisar digitar. Você também pode pular isso (recomendado): depois do pareamento, o Mika a ativa sozinho, sem ser barrado pela “configuração restrita” do Android, e dessa vez você digita o código pela notificação. Se o sistema disser “Um app está ocultando uma solicitação de permissão”, feche janelas flutuantes ou balões de outros apps e tente de novo.</string>
     <string name="phone_step_a11y_assisted_body">Encontre o Mika nas configurações de acessibilidade do Android e ative o serviço. Volte ao Mika e toque em «Já ativei, próximo» para continuar. Em seguida, o Mika continuará com as opções do desenvolvedor e o pareamento sem fio. Confirme pessoalmente qualquer solicitação do Android. Você também pode pular esta etapa e parear manualmente.</string>
     <string name="phone_step_a11y_confirm_body">O serviço de acessibilidade do Mika está ativo. Confirme para continuar a configuração do controle do telefone.</string>
     <string name="phone_setup_mika_working">Mika está trabalhando…</string>
     <string name="phone_setup_confirm_prompt">Confirme o aviso do Android</string>
+    <string name="phone_assist_failed">O Mika não conseguiu concluir esta etapa automaticamente. Siga as instruções abaixo para fazer manualmente.</string>
     <string name="phone_step_a11y_action">Abrir configurações de Acessibilidade</string>
-    <string name="phone_step_a11y_brief">O Mika abre a janela de pareamento e lê o código</string>
+    <string name="phone_step_a11y_brief">O Mika lê o código de pareamento sozinho</string>
     <string name="phone_step_wireless">Ativar a Depuração wireless</string>
     <string name="phone_step_wireless_body">Em “Opções do desenvolvedor”, encontre “Depuração wireless” e ative. Quando perguntar, escolha “Permitir” e marque “Sempre permitir nesta rede” para não ser perguntado de novo. Você precisa estar em uma rede Wi-Fi (não precisa ter acesso à internet).</string>
     <string name="phone_step_wireless_assisted_body">Conecte-se ao Wi-Fi. Mika tentará ativar a depuração sem fio e abrir a janela de pareamento. Confirme os avisos do Android. Se o processo parar, ative a depuração sem fio e toque em «Parear dispositivo com código de pareamento».</string>
@@ -36,7 +37,7 @@
     <string name="phone_step_pair_assisted_body">O Mika abre a janela de pareamento. Se ela não abrir, vá até «Depuração wireless» e toque em «Parear dispositivo com código de pareamento».</string>
     <string name="phone_pair_assisted_action">Abrir pareamento sem fio</string>
     <string name="phone_paired">Pareado</string>
-    <string name="phone_step_pair_brief">Pareie uma só vez</string>
+    <string name="phone_step_pair_brief">Digite o código de 6 dígitos, só uma vez</string>
     <string name="phone_step_connect">Conectar automaticamente</string>
     <string name="phone_step_connect_body">Depois do pareamento, o Mika se conecta e se prepara sozinho em alguns segundos.</string>
     <string name="phone_connected">Conectado</string>

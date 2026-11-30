@@ -44,6 +44,8 @@ class PhoneSetupScreenTest {
         scanning: Boolean = false,
         assistPairing: Boolean = false,
         assistDeveloperOptions: Boolean = false,
+        assistAccessibility: Boolean = false,
+        assistFailed: Boolean = false,
     ) = compose.setContent {
         PhoneSetupContent(
             view = PhoneSetupFlow.view(inputs),
@@ -65,6 +67,8 @@ class PhoneSetupScreenTest {
             assistPairing = assistPairing,
             assistDeveloperOptions = assistDeveloperOptions,
             onManualDeveloperOptions = { calls += "manual developer" },
+            assistAccessibility = assistAccessibility,
+            assistFailed = assistFailed,
         )
     }
 
@@ -133,7 +137,7 @@ class PhoneSetupScreenTest {
     }
 
     @Test
-    fun developerStepOpensAboutPhoneAfterAccessibility() {
+    fun firstStepOpensAboutPhone() {
         show(SetupInputs(false, false, BuiltinShellStatus.NotPaired))
         compose.onNodeWithText(PhoneSetupCopy.step(SetupStep.DeveloperOptions).title).assertIsDisplayed()
         compose.onNodeWithTag("setup-action").performClick()
@@ -153,7 +157,7 @@ class PhoneSetupScreenTest {
 
     @Test
     fun accessibilityStepOpensSettingsOffersAppInfoAndCanBeSkipped() {
-        show(SetupInputs(false, false, BuiltinShellStatus.NotPaired, accessibility = false, restrictedSettings = true))
+        show(SetupInputs(true, true, BuiltinShellStatus.NotPaired, accessibility = false, restrictedSettings = true))
         compose.onNodeWithText(PhoneSetupCopy.step(SetupStep.Accessibility).title).assertIsDisplayed()
         compose.onNodeWithText(PhoneSetupCopy.ACCESSIBILITY_SKIP).assertIsDisplayed()
         compose.onNodeWithTag("setup-action").performClick()
@@ -162,6 +166,27 @@ class PhoneSetupScreenTest {
         assertEquals(listOf("step Accessibility", "appInfo", "skipA11y"), calls)
         // 无障碍靠跳过往下走,不另给「已打开」
         compose.onNodeWithTag("setup-confirm").assertDoesNotExist()
+    }
+
+    @Test
+    fun assistedAccessibilityComesFirstAndCanStillBeSkipped() {
+        show(
+            SetupInputs(false, false, BuiltinShellStatus.NotPaired, accessibility = false, accessibilityFirst = true, accessibilityConfirmationPending = true),
+            assistAccessibility = true,
+        )
+        compose.onNodeWithTag("setup-step-Accessibility").assertIsDisplayed()
+        compose.onNodeWithTag("setup-action").performScrollTo().performClick()
+        compose.onNodeWithTag("setup-skip-a11y").performScrollTo().performClick()
+        assertEquals(listOf("step Accessibility", "skipA11y"), calls)
+    }
+
+    @Test
+    fun failedAssistFallsBackToTheManualStep() {
+        show(SetupInputs(false, false, BuiltinShellStatus.NotPaired), assistFailed = true)
+        compose.onNodeWithTag("setup-assist-failed").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(PhoneSetupCopy.step(SetupStep.DeveloperOptions).action!!).performScrollTo().performClick()
+        compose.onNodeWithTag("setup-confirm").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf("step DeveloperOptions"), calls)
     }
 
     @Test

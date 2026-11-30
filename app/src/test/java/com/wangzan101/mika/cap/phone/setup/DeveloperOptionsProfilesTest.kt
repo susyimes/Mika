@@ -57,15 +57,23 @@ class DeveloperOptionsProfilesTest {
     }
 
     @Test
+    fun unknownBrandsTryTheAospSettingsPages() {
+        val unknown = requireNotNull(resolve("HUAWEI", "hw_sc.build.platform.version" to "4.0"))
+        assertEquals(DeveloperOptionsStart.AboutPhone, unknown.start)
+        assertEquals(WirelessSetupLayout.Standard, unknown.wirelessLayout)
+        assertTrue(unknown.intermediateLabels.isEmpty())
+        // 三星的「版本号」在「软件信息」里
+        assertTrue("Software information" in requireNotNull(resolve("Samsung", display = "One UI 7")).intermediateLabels)
+    }
+
+    @Test
     fun unsupportedOrConflictingEvidenceKeepsManualSetup() {
-        assertNull(resolve("HUAWEI", "hw_sc.build.platform.version" to "4.0"))
         assertNull(resolve("vivo", "ro.vivo.os.version" to "15"))
         assertNull(resolve("HONOR", "ro.build.version.magic" to "6.0"))
         assertNull(resolve("OnePlus", "ro.oxygen.version" to "15.0", "ro.build.version.oplusrom" to "V15.0"))
         assertNull(resolve("Xiaomi", "ro.mi.os.version.name" to "OS5.0", "ro.miui.ui.version.name" to "V14"))
         assertNull(resolve("OPPO", "ro.product.version" to "CPH2950"))
         assertNull(resolve("OPPO", "ro.product.version" to "V18.0", "ro.build.version.oplusrom" to "V16.0"))
-        assertNull(resolve("Samsung", display = "One UI 7"))
     }
 
     private fun resolve(

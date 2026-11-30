@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_service_description">Esta permissão do sistema permite que o Mika leia e opere o que aparece em qualquer tela. O Mika usa a própria tela virtual para fazer as tarefas que você pedir e só age na sua tela principal quando você pede uma tarefa nessa tela. Se você pedir ajuda ao Mika durante a configuração do telefone, ele também usa essa permissão para encontrar e ativar as opções do desenvolvedor em telefones compatíveis, abrir a janela de pareamento sem fio nas configurações do Android e ler o código. Confirme pessoalmente qualquer solicitação do Android.</string>
+    <string name="a11y_service_description">Esta permissão do sistema permite que o Mika leia e opere o que aparece em qualquer tela. O Mika a usa apenas na tela virtual dele para fazer as tarefas que você pedir, e só age na sua tela principal quando você entrega uma tarefa lá.</string>
     <string name="channel_attention">Precisa de você</string>
     <string name="takeover_title">Precisa de você</string>
     <string name="takeover_title_reason">Precisa de você: %1$s</string>

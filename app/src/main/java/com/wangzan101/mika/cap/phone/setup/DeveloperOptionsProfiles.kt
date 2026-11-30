@@ -22,7 +22,10 @@ internal data class DeveloperOptionsProfile(
     val wirelessLayout: WirelessSetupLayout = WirelessSetupLayout.DetailsSwitch,
 )
 
-/** 系统提供的开发者选项入口按 ROM 和大版本选择。读不到版本时由用户手动操作。 */
+/**
+ * 系统提供的开发者选项入口按 ROM 和大版本选择。认得的 ROM 只在核对过的大版本上协助,其他版本返回 null,由用户手动操作;
+ * 认不出的品牌按原生安卓(AOSP)的设置页试,点不到时引导页退回手动步骤。
+ */
 internal object DeveloperOptionsProfiles {
     private const val HYPER_OS = "ro.mi.os.version.name"
     private const val MIUI = "ro.miui.ui.version.name"
@@ -55,6 +58,8 @@ internal object DeveloperOptionsProfiles {
         maxVersionTaps = 7,
         wirelessLayout = WirelessSetupLayout.Standard,
     )
+    // 三星 One UI:「版本号」在「关于手机」下的「软件信息」里
+    private val oneUi = aosp.copy(intermediateLabels = setOf("Software information", "软件信息", "軟體資訊", "軟件資訊"))
     private val hyperOs = DeveloperOptionsProfile(
         start = DeveloperOptionsStart.AboutPhone,
         targetLabels = setOf("OS version", "OS版本", "OS 版本"),
@@ -139,7 +144,8 @@ internal object DeveloperOptionsProfiles {
                     else major(originVersion, "OriginOS")
                 originOs.takeIf { originMajor.isIn(1..7) }
             }
-            else -> null
+            "samsung" -> oneUi
+            else -> aosp
         }
     }
 

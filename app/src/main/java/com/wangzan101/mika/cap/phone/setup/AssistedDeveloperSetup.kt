@@ -8,14 +8,34 @@ import com.wangzan101.mika.core.device.shell.BuiltinShellFix
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.core.device.shell.PhoneSetupFlow
 import com.wangzan101.mika.settings.MikaPause
+import com.wangzan101.mika.ui.MainActivity
 
-/** A single user-initiated setup session. The user confirms USB and WLAN prompts in Android Settings. */
+/** 自动协助的结果:[Done] 做完或不用做;[Stopped] 用户暂停、离开了设置或无障碍断了,没去点;[Failed] 点到一半没找到要点的地方。 */
+internal enum class AssistOutcome { Done, Stopped, Failed }
+
+/**
+ * 用户点了一次自动协助:替用户点开开发者选项、USB 调试和配对窗口,系统弹出的确认仍由用户自己点。
+ * 中途没成([AssistOutcome.Failed])时,如果还停在系统设置里,就把 Mika 叫回前台,引导页退回手动步骤。
+ */
 internal suspend fun runAssistedDeveloperSetup(
     phone: PhoneServices,
     source: Context,
     service: ScreenAccessibility,
     profile: DeveloperOptionsProfile,
-) {
+): AssistOutcome {
+    val outcome = assist(phone, source, service, profile)
+    if (outcome == AssistOutcome.Failed && DeveloperOptionsNavigator.hasForegroundSettings(service)) {
+        runCatching { service.startActivity(Intent(service, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    return outcome
+}
+
+private suspend fun assist(
+    phone: PhoneServices,
+    source: Context,
+    service: ScreenAccessibility,
+    profile: DeveloperOptionsProfile,
+): AssistOutcome {
     val app = service.applicationContext
     val resolver = app.contentResolver
     val pause = MikaPause.get(app)
@@ -23,7 +43,7 @@ internal suspend fun runAssistedDeveloperSetup(
         (from !== service || DeveloperOptionsNavigator.hasForegroundSettings(service))
 
     var from = source
-    if (!canContinue(from)) return
+    if (!canContinue(from)) return AssistOutcome.Stopped
     val progress = PhoneSetupProgress(service)
     try {
         if (!runCatching { DeveloperSettings.developerOptions(resolver) }.getOrDefault(false)) {
@@ -31,7 +51,7 @@ internal suspend fun runAssistedDeveloperSetup(
                 DeveloperOptionsStart.AboutPhone -> DeveloperSettings.aboutPhone().take(1)
                 DeveloperOptionsStart.DeveloperOptions -> DeveloperSettings.developerOptionsPage().take(1)
             }
-            if (!openSetupSettings(from, entry) || !DeveloperOptionsNavigator.enable(app, profile, progress::waitingForConfirmation)) return
+            if (!openSetupSettings(from, entry) || !DeveloperOptionsNavigator.enable(app, profile, progress::waitingForConfirmation)) return AssistOutcome.Failed
             from = service
         }
 
@@ -40,16 +60,20 @@ internal suspend fun runAssistedDeveloperSetup(
             is BuiltinShellStatus.Failed -> status.reason.duringPairing || status.fix == BuiltinShellFix.RePair
             else -> false
         }
-        if (!needsPairing() || !canContinue(from)) return
+        if (!needsPairing()) return AssistOutcome.Done
+        if (!canContinue(from)) return AssistOutcome.Stopped
         if (!runCatching { DeveloperSettings.usbDebugging(resolver) }.getOrDefault(false)) {
             if (!openSetupSettings(from, DeveloperSettings.usbDebuggingPage()) ||
                 !DeveloperOptionsNavigator.enableUsbDebugging(app, service, progress::waitingForConfirmation)
-            ) return
+            ) return AssistOutcome.Failed
             from = service
         }
-        if (!needsPairing() || !canContinue(from) || !openSetupSettings(from, DeveloperSettings.wirelessDebuggingPage())) return
+        if (!needsPairing()) return AssistOutcome.Done
+        if (!canContinue(from)) return AssistOutcome.Stopped
+        if (!openSetupSettings(from, DeveloperSettings.wirelessDebuggingPage())) return AssistOutcome.Failed
         phone.pairing.begin()
-        WirelessPairingNavigator.openPairing(app, profile.wirelessLayout, progress::waitingForConfirmation)
+        return if (WirelessPairingNavigator.openPairing(app, profile.wirelessLayout, progress::waitingForConfirmation)) AssistOutcome.Done
+            else AssistOutcome.Failed
     } finally {
         progress.close()
     }

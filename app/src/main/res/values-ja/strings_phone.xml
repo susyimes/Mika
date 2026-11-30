@@ -19,13 +19,14 @@
     <string name="phone_open_dev_options">開発者向けオプションを開く</string>
     <string name="phone_step_usb_brief">Wi-Fi がなくても動き続けます</string>
     <string name="phone_step_a11y">Mika のユーザー補助をオンにする</string>
-    <string name="phone_step_a11y_body">Android の「ユーザー補助」設定で Mika を探してオンにします。オンにしたら Mika に戻り、「オンにしました。次へ」をタップしてください。Mika がワイヤレス ペア設定の画面を開き、コードを読み取れるようになります。この手順をスキップする場合は、通知または Mika でコードを入力してください。別のアプリが許可リクエストを隠していると表示されたら、フローティング ウィンドウやバブルを閉じてからもう一度お試しください。</string>
+    <string name="phone_step_a11y_body">システムの「ユーザー補助」設定で Mika を探し、オンにします。すると、ペア設定のときに Mika がペア設定コードを自動で読み取るので、入力は不要です。スキップしてもかまいません(おすすめ)。その場合は、ペア設定のあとに Mika が自分でオンにします。Android の「制限付き設定」に邪魔されることもなく、このときはコードを通知から入力します。「アプリが許可リクエストを隠しています」と表示された場合は、ほかのアプリのフローティングウィンドウやバブルを閉じて、もう一度お試しください。</string>
     <string name="phone_step_a11y_assisted_body">Android の「ユーザー補助」設定で Mika を探してオンにします。オンにしたら Mika に戻り、「オンにしました。次へ」をタップしてください。その後、Mika は開発者向けオプションとワイヤレス ペア設定に進みます。Android の確認画面が表示されたら、ご自身で確認してください。この手順をスキップして手動でペア設定することもできます。</string>
     <string name="phone_step_a11y_confirm_body">Mika のユーザー補助サービスがオンになっています。確認して、スマートフォン操作の設定を続けます。</string>
     <string name="phone_setup_mika_working">Mika が操作中…</string>
     <string name="phone_setup_confirm_prompt">Android の確認を承認してください</string>
+    <string name="phone_assist_failed">Mika はこの手順を自動で完了できませんでした。下の説明に沿って手動で設定してください。</string>
     <string name="phone_step_a11y_action">ユーザー補助の設定を開く</string>
-    <string name="phone_step_a11y_brief">Mika がペア設定の画面を開いてコードを読み取ります</string>
+    <string name="phone_step_a11y_brief">Mika がペア設定コードを自分で読み取ります</string>
     <string name="phone_step_wireless">ワイヤレス デバッグをオンにする</string>
     <string name="phone_step_wireless_body">「開発者向けオプション」で「ワイヤレス デバッグ」を探してオンにします。確認が出たら「許可」を選び、「このネットワークで常に許可」にチェックを入れると、次回から確認されません。Wi-Fi に接続している必要があります(インターネットにつながっていなくてもかまいません)。</string>
     <string name="phone_step_wireless_assisted_body">Wi-Fi に接続してください。Mika がワイヤレス デバッグをオンにしてペア設定画面を開きます。Android の確認が表示されたら承認してください。途中で止まったら、ワイヤレス デバッグをオンにし、「ペア設定コードによるデバイスのペア設定」をタップしてください。</string>
@@ -36,7 +37,7 @@
     <string name="phone_step_pair_assisted_body">Mika がペア設定の画面を開きます。開かない場合は「ワイヤレス デバッグ」に移動し、「ペア設定コードによるデバイスのペア設定」をタップしてください。</string>
     <string name="phone_pair_assisted_action">ワイヤレス ペア設定を開く</string>
     <string name="phone_paired">ペア設定済み</string>
-    <string name="phone_step_pair_brief">ペア設定は一度だけ</string>
+    <string name="phone_step_pair_brief">6 桁のコードを入力するだけ。一度だけです</string>
     <string name="phone_step_connect">自動で接続する</string>
     <string name="phone_step_connect_body">ペア設定が終わると、Mika が数秒で自動的に接続して準備します。</string>
     <string name="phone_connected">接続済み</string>

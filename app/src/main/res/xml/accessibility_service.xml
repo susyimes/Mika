@@ -7,5 +7,4 @@
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:description="@string/a11y_service_description"
-    android:isAccessibilityTool="true"
     android:notificationTimeout="50" />

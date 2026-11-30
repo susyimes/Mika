@@ -27,6 +27,8 @@ internal object DeveloperOptionsNavigator {
     private const val SCROLL_DELAY_MS = 600L
     private const val MAX_NODES = 400
     private const val MAX_SCROLLS = 6
+    /** 翻到底还找不到要点的那一项,再看这么几次就算没成,交回手动,不干等到超时。 */
+    private const val MAX_IDLE_CHECKS = 4
 
     private val aboutTitles = setOf(
         "About phone", "About device", "About tablet", "About emulated device",
@@ -107,6 +109,7 @@ internal object DeveloperOptionsNavigator {
         var openedIntermediate = false
         var targetActions = 0
         var scrolls = 0
+        var idleChecks = 0
         var settingsSeen = false
 
         withTimeoutOrNull(TIMEOUT_MS) {
@@ -167,6 +170,7 @@ internal object DeveloperOptionsNavigator {
                     scrolls++
                     delay(SCROLL_DELAY_MS)
                 } else {
+                    if (targetActions == 0 && ++idleChecks >= MAX_IDLE_CHECKS) return@withTimeoutOrNull false
                     delay(WINDOW_DELAY_MS)
                 }
             }

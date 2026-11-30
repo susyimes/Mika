@@ -19,13 +19,14 @@
     <string name="phone_open_dev_options">Buka Opsi developer</string>
     <string name="phone_step_usb_brief">Tetap bekerja tanpa Wi-Fi</string>
     <string name="phone_step_a11y">Aktifkan aksesibilitas Mika</string>
-    <string name="phone_step_a11y_body">Cari Mika di setelan Aksesibilitas Android, lalu aktifkan layanannya. Kembali ke Mika dan ketuk «Sudah saya aktifkan, lanjut» untuk melanjutkan. Setelah itu, Mika dapat membuka jendela pemasangan nirkabel dan membaca kodenya. Jika melewati langkah ini, masukkan kode dari notifikasi atau di Mika. Jika aplikasi lain menutupi permintaan izin, tutup jendela mengambang atau gelembung, lalu coba lagi.</string>
+    <string name="phone_step_a11y_body">Cari Mika di pengaturan “Aksesibilitas” sistem dan aktifkan. Dengan begitu Mika membaca kode pemasangan sendiri saat memasangkan — tanpa perlu mengetik. Anda juga bisa melewatinya (disarankan): setelah dipasangkan, Mika mengaktifkannya sendiri tanpa terhalang “setelan terbatas” Android, dan kali ini Anda memasukkan kode dari notifikasi. Jika sistem menampilkan “Aplikasi menghalangi permintaan izin”, tutup jendela mengambang atau gelembung aplikasi lain lalu coba lagi.</string>
     <string name="phone_step_a11y_assisted_body">Cari Mika di setelan Aksesibilitas Android, lalu aktifkan layanannya. Kembali ke Mika dan ketuk «Sudah saya aktifkan, lanjut» untuk melanjutkan. Mika akan melanjutkan ke Opsi developer dan pemasangan nirkabel. Konfirmasikan sendiri permintaan dari Android. Anda juga dapat melewati langkah ini dan memasangkan perangkat secara manual.</string>
     <string name="phone_step_a11y_confirm_body">Layanan aksesibilitas Mika sudah aktif. Konfirmasikan untuk melanjutkan penyiapan kontrol ponsel.</string>
     <string name="phone_setup_mika_working">Mika sedang bekerja…</string>
     <string name="phone_setup_confirm_prompt">Konfirmasi permintaan Android</string>
+    <string name="phone_assist_failed">Mika tidak dapat menyelesaikan langkah ini secara otomatis. Ikuti petunjuk di bawah untuk melakukannya sendiri.</string>
     <string name="phone_step_a11y_action">Buka setelan Aksesibilitas</string>
-    <string name="phone_step_a11y_brief">Mika membuka jendela pemasangan dan membaca kode</string>
+    <string name="phone_step_a11y_brief">Mika membaca kode pemasangan sendiri</string>
     <string name="phone_step_wireless">Aktifkan Proses debug nirkabel</string>
     <string name="phone_step_wireless_body">Di “Opsi developer”, cari “Proses debug nirkabel” dan aktifkan. Saat diminta, pilih “Izinkan” dan centang “Selalu izinkan di jaringan ini” agar tidak ditanya lagi. Anda harus terhubung ke Wi-Fi (akses internet tidak diperlukan).</string>
     <string name="phone_step_wireless_assisted_body">Sambungkan ke Wi-Fi. Mika akan mencoba mengaktifkan proses debug nirkabel dan membuka jendela pemasangan. Konfirmasikan permintaan Android. Jika proses berhenti, aktifkan proses debug nirkabel dan ketuk «Pasangkan perangkat dengan kode pemasangan».</string>
@@ -36,7 +37,7 @@
     <string name="phone_step_pair_assisted_body">Mika akan membuka jendela pemasangan. Jika jendela tidak terbuka, buka «Proses debug nirkabel» dan ketuk «Pasangkan perangkat dengan kode pemasangan».</string>
     <string name="phone_pair_assisted_action">Buka pemasangan nirkabel</string>
     <string name="phone_paired">Terpasang</string>
-    <string name="phone_step_pair_brief">Cukup pasangkan sekali</string>
+    <string name="phone_step_pair_brief">Masukkan kode 6 digit, cukup sekali</string>
     <string name="phone_step_connect">Sambungkan otomatis</string>
     <string name="phone_step_connect_body">Setelah dipasangkan, Mika menyambung dan bersiap sendiri dalam beberapa detik.</string>
     <string name="phone_connected">Tersambung</string>

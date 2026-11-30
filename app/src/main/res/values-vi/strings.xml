@@ -17,7 +17,7 @@
     <string name="calls_summary_pending">Đang chờ</string>
     <string name="calls_summary_done">Xong</string>
     <string name="calls_summary_unknown">Không rõ</string>
-    <string name="a11y_service_description">Quyền hệ thống này cho phép Mika đọc và thao tác những gì hiển thị trên bất kỳ màn hình nào. Mika làm các tác vụ bạn giao trên màn hình ảo của riêng mình và chỉ thao tác trên màn hình chính khi bạn giao một tác vụ ở đó. Nếu bạn nhờ Mika hỗ trợ trong lúc thiết lập điện thoại, Mika cũng dùng quyền này để tìm và bật Tùy chọn nhà phát triển trên điện thoại được hỗ trợ, mở cửa sổ ghép nối không dây trong Cài đặt Android và đọc mã. Hãy tự xác nhận khi Android nhắc.</string>
+    <string name="a11y_service_description">Quyền hệ thống này cho phép Mika đọc và thao tác những gì hiển thị trên bất kỳ màn hình nào. Mika chỉ dùng quyền này trên màn hình ảo của riêng mình để làm các tác vụ bạn giao, và chỉ thao tác trên màn hình chính của bạn khi bạn giao một tác vụ ở đó.</string>
     <string name="channel_attention">Cần bạn</string>
     <string name="takeover_title">Cần bạn</string>
     <string name="takeover_title_reason">Cần bạn: %1$s</string>

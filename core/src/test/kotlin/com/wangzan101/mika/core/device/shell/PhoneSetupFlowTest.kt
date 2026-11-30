@@ -17,15 +17,15 @@ class PhoneSetupFlowTest {
     fun walksTheStepsInOrderAsSettingsChange() {
         val v1 = PhoneSetupFlow.view(fresh)
         assertEquals(SetupPhase.Guide, v1.phase)
-        assertEquals(SetupStep.Accessibility, v1.current)
+        assertEquals(SetupStep.DeveloperOptions, v1.current)
         assertEquals(listOf(StepMark.Current, StepMark.Todo, StepMark.Todo, StepMark.Todo, StepMark.Todo, StepMark.Todo), v1.markList())
 
-        val v2 = PhoneSetupFlow.view(fresh.copy(accessibility = true))
-        assertEquals(SetupStep.DeveloperOptions, v2.current)
+        val v2 = PhoneSetupFlow.view(fresh.copy(developerOptions = true))
+        assertEquals(SetupStep.UsbDebugging, v2.current)
         assertEquals(listOf(StepMark.Done, StepMark.Current, StepMark.Todo, StepMark.Todo, StepMark.Todo, StepMark.Todo), v2.markList())
 
-        val v2a = PhoneSetupFlow.view(fresh.copy(accessibility = true, developerOptions = true))
-        assertEquals(SetupStep.UsbDebugging, v2a.current)
+        val v2a = PhoneSetupFlow.view(fresh.copy(developerOptions = true, usbDebugging = true))
+        assertEquals(SetupStep.Accessibility, v2a.current)
         assertEquals(listOf(StepMark.Done, StepMark.Done, StepMark.Current, StepMark.Todo, StepMark.Todo, StepMark.Todo), v2a.markList())
 
         val v2b = PhoneSetupFlow.view(fresh.copy(developerOptions = true, usbDebugging = true, accessibility = true))
@@ -49,44 +49,47 @@ class PhoneSetupFlowTest {
     }
 
     @Test
-    fun waitsForAccessibilityConfirmationEvenWhenPairingIsReady() {
-        val waiting = switchesOn.copy(
-            accessibility = false,
-            accessibilitySkipped = true,
-            accessibilityConfirmationPending = true,
-            discovery = PairingDiscovery.Found(37000),
-        )
-        assertEquals(SetupStep.Accessibility, PhoneSetupFlow.view(waiting).current)
-        assertFalse(PhoneSetupFlow.view(waiting).canConfirmAccessibility)
+    fun accessibilityComesFirstOnlyWhenMikaCanHelp() {
+        // 不能替用户点设置:和原来一样,无障碍在第三步
+        assertEquals(SetupStep.entries, PhoneSetupFlow.view(fresh).order)
+        assertEquals(SetupStep.DeveloperOptions, PhoneSetupFlow.view(fresh.copy(accessibilityConfirmationPending = true)).current)
 
-        val serviceConnected = waiting.copy(accessibility = true)
-        val readyToConfirm = PhoneSetupFlow.view(serviceConnected)
-        assertEquals(SetupStep.Accessibility, readyToConfirm.current)
-        assertTrue(readyToConfirm.canConfirmAccessibility)
-        assertFalse(readyToConfirm.autoRead)
-        assertNull(readyToConfirm.notifyIssue)
+        // 能替用户点:无障碍挪到最前面,开了还要回到 Mika 确认
+        val assist = fresh.copy(accessibilityFirst = true, accessibilityConfirmationPending = true)
+        val first = PhoneSetupFlow.view(assist)
+        assertEquals(SetupStep.Accessibility, first.order.first())
+        assertEquals(SetupStep.Accessibility, first.current)
+        assertFalse(first.canConfirmAccessibility)
+        val on = PhoneSetupFlow.view(assist.copy(accessibility = true))
+        assertEquals(SetupStep.Accessibility, on.current)
+        assertTrue(on.canConfirmAccessibility)
+        val confirmed = PhoneSetupFlow.view(assist.copy(accessibility = true, accessibilityConfirmationPending = false))
+        assertEquals(SetupStep.DeveloperOptions, confirmed.current)
+        assertEquals(StepMark.Done, confirmed.marks.getValue(SetupStep.Accessibility))
+        assertEquals(StepMark.Todo, confirmed.marks.getValue(SetupStep.UsbDebugging))
 
-        val confirmed = PhoneSetupFlow.view(serviceConnected.copy(accessibilityConfirmationPending = false))
-        assertEquals(SetupStep.PairingCode, confirmed.current)
-        assertTrue(confirmed.autoRead)
+        // 跳过无障碍:退回手动,照常往下走,无障碍记成跳过
+        val skipped = PhoneSetupFlow.view(assist.copy(accessibilityConfirmationPending = false, accessibilitySkipped = true))
+        assertEquals(SetupStep.DeveloperOptions, skipped.current)
+        assertEquals(StepMark.Skipped, skipped.marks.getValue(SetupStep.Accessibility))
     }
 
     @Test
     fun everyStepCanBePassedByHandWhenDetectionReadsOff() {
         // 这台手机什么都读成关着:用户一步步点「我已经打开了,下一步」,照样走到配对
         var i = fresh
-        assertEquals(SetupStep.Accessibility, PhoneSetupFlow.view(i).current)
-        i = i.copy(accessibilitySkipped = true)
         assertEquals(SetupStep.DeveloperOptions, PhoneSetupFlow.view(i).current)
         i = i.copy(confirmed = i.confirmed + SetupStep.DeveloperOptions)
         assertEquals(SetupStep.UsbDebugging, PhoneSetupFlow.view(i).current)
         i = i.copy(confirmed = i.confirmed + SetupStep.UsbDebugging)
+        assertEquals(SetupStep.Accessibility, PhoneSetupFlow.view(i).current)
+        i = i.copy(accessibilitySkipped = true)
         assertEquals(SetupStep.WirelessDebugging, PhoneSetupFlow.view(i).current)
         i = i.copy(confirmed = i.confirmed + SetupStep.WirelessDebugging)
         val pairing = PhoneSetupFlow.view(i)
         assertEquals(SetupStep.PairingCode, pairing.current)
         assertEquals(SetupPhase.Guide, pairing.phase)
-        assertEquals(listOf(StepMark.Skipped, StepMark.Done, StepMark.Done, StepMark.Done, StepMark.Current, StepMark.Todo), pairing.markList())
+        assertEquals(listOf(StepMark.Done, StepMark.Done, StepMark.Skipped, StepMark.Done, StepMark.Current, StepMark.Todo), pairing.markList())
         // 连上了就算成功,不管前面读到什么
         assertEquals(SetupPhase.Success, PhoneSetupFlow.view(i.copy(status = BuiltinShellStatus.Running)).phase)
         assertEquals(SetupPhase.Working, PhoneSetupFlow.view(i.copy(status = BuiltinShellStatus.Connecting)).phase)
@@ -149,7 +152,7 @@ class PhoneSetupFlowTest {
         assertEquals(SetupPhase.Guide, back.phase)
         assertEquals(SetupStep.UsbDebugging, back.current)
         assertTrue(back.revisiting)
-        assertEquals(listOf(StepMark.Done, StepMark.Done, StepMark.Current, StepMark.Done, StepMark.Todo, StepMark.Todo), back.markList())
+        assertEquals(listOf(StepMark.Done, StepMark.Current, StepMark.Done, StepMark.Done, StepMark.Todo, StepMark.Todo), back.markList())
         assertFalse(PhoneSetupFlow.view(atPairing).revisiting)
         // 失败后也能回去,失败的那一步仍标着
         val failed = PhoneSetupFlow.view(atPairing.copy(status = BuiltinShellStatus.Failed(BuiltinShellFailure.HelperStartFailed), revisit = SetupStep.WirelessDebugging))
@@ -164,7 +167,6 @@ class PhoneSetupFlowTest {
         assertEquals(SetupPhase.Success, PhoneSetupFlow.view(atPairing.copy(status = BuiltinShellStatus.Running, revisit = SetupStep.DeveloperOptions)).phase)
         // 读到更前面的一步被关掉:先回那一步
         assertEquals(SetupStep.DeveloperOptions, PhoneSetupFlow.view(atPairing.copy(developerOptions = false, revisit = SetupStep.WirelessDebugging)).current)
-        assertEquals(SetupStep.Accessibility, PhoneSetupFlow.view(atPairing.copy(accessibility = false, revisit = SetupStep.WirelessDebugging)).current)
     }
 
     @Test
@@ -189,8 +191,7 @@ class PhoneSetupFlowTest {
         assertTrue(PhoneSetupFlow.view(off).showAppInfo)
         assertFalse(PhoneSetupFlow.view(off.copy(restrictedSettings = false)).showAppInfo)
         assertFalse(PhoneSetupFlow.view(off.copy(accessibility = true)).showAppInfo)
-        assertTrue(PhoneSetupFlow.view(off.copy(developerOptions = false)).showAppInfo)
-        assertFalse(PhoneSetupFlow.view(off.copy(developerOptions = false, accessibilitySkipped = true)).showAppInfo)
+        assertFalse(PhoneSetupFlow.view(off.copy(developerOptions = false)).showAppInfo)
     }
 
     @Test
@@ -208,7 +209,7 @@ class PhoneSetupFlowTest {
         // 配对过、无线调试被关掉:回到那一步,不要求重新配对
         val v = PhoneSetupFlow.view(SetupInputs(true, false, BuiltinShellStatus.WirelessDebuggingOff))
         assertEquals(SetupStep.WirelessDebugging, v.current)
-        // 开发者选项被关:哪怕之前失败过,也回到开发者选项
+        // 开发者选项被关:哪怕之前失败过,也先回第一步
         val f = PhoneSetupFlow.view(SetupInputs(false, true, BuiltinShellStatus.Failed(BuiltinShellFailure.ConnectFailed)))
         assertEquals(SetupStep.DeveloperOptions, f.current)
         assertEquals(SetupPhase.Guide, f.phase)
@@ -333,7 +334,7 @@ class PhoneSetupFlowTest {
     fun usbFallbackIsHiddenInTheNormalFlow() {
         // 正常一路走下来:每一步、正在连接、成功,都不给
         listOf(
-            fresh, fresh.copy(accessibility = true), fresh.copy(accessibility = true, developerOptions = true), atWireless, switchesOn,
+            fresh, fresh.copy(developerOptions = true), atWireless, switchesOn,
             switchesOn.copy(discovery = PairingDiscovery.Found(37000)),
             switchesOn.copy(status = BuiltinShellStatus.Connecting),
             switchesOn.copy(status = BuiltinShellStatus.Running),
@@ -347,7 +348,7 @@ class PhoneSetupFlowTest {
     @Test
     fun usbFallbackWhenTheSystemHasNoWirelessDebugging() {
         assertTrue(PhoneSetupFlow.view(atWireless.copy(wirelessMissing = true)).usbFallback)
-        // 电脑启动也要用开发者选项和 USB 调试,没做完时先不给
+        // 前两步(开发者选项、USB 调试)电脑启动也要用,没做完时先不给
         assertFalse(PhoneSetupFlow.view(fresh.copy(wirelessMissing = true)).usbFallback)
         // 成功了就不给
         assertFalse(PhoneSetupFlow.view(switchesOn.copy(wirelessMissing = true, status = BuiltinShellStatus.Running)).usbFallback)
@@ -358,7 +359,7 @@ class PhoneSetupFlowTest {
         assertTrue(PhoneSetupFlow.view(atWireless.copy(usbAsked = true)).usbFallback)
         // 出现过就留着:之后开始连接也还在
         assertTrue(PhoneSetupFlow.view(switchesOn.copy(usbAsked = true, status = BuiltinShellStatus.Connecting)).usbFallback)
-        // 点回开发者选项重做时不给
+        // 点回第一步重做时不给
         assertFalse(PhoneSetupFlow.view(atWireless.copy(usbAsked = true, revisit = SetupStep.DeveloperOptions)).usbFallback)
     }
 
