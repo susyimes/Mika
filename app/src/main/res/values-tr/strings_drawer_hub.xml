@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">Uygulama oluştur</string>
+    <string name="drawer_hub_create_app_draft">Mika içinde açabileceğim bir mini uygulama oluşturmak istiyorum. Amacı…</string>
+    <string name="drawer_hub_create_app_help">Yapmak istediğiniz mini uygulamayı ana sohbette anlatın. Hazır olduğunda kenar çubuğundan açabilirsiniz.</string>
+</resources>

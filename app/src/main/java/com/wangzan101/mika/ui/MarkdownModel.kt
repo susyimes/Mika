@@ -64,7 +64,7 @@ sealed interface MdBlock {
 object MarkdownModel {
     /** 嵌套再深的引用、列表就按纯文字显示,免得递归太深。 */
     private const val MAX_DEPTH = 12
-    private val LINK_SCHEMES = setOf("http", "https", "mailto", "tel")
+    private val LINK_SCHEMES = setOf("http", "https", "mailto", "tel", "mika")
 
     /** 行内代码和链接的样式;颜色跟着深浅色,由显示的地方按当前配色给。 */
     class Styles(

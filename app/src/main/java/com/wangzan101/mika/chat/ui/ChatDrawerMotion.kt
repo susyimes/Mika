@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +72,8 @@ internal class ChatDrawerState(initial: DrawerValue, density: Density) {
     val currentOffset get() = drag.offset
     val targetValue get() = drag.targetValue
     val isOpen get() = drag.settledValue == DrawerValue.Open
+    val reveal get() = if (currentOffset.isFinite()) (widthPx + currentOffset).coerceIn(0f, widthPx.toFloat()) else 0f
+    val visible get() = targetValue == DrawerValue.Open || isOpen || reveal > 0.5f
     private var gestureStartOffset = 0f
 
     // 拖动仍使用同一份锚点状态和互斥锁,抓住正在播放的动画时可以原地接手。
@@ -137,22 +140,27 @@ internal fun ChatNavigationDrawer(
     gesturesEnabled: Boolean,
     contentOffset: () -> Float,
     onDismiss: () -> Unit,
+    atEnd: Boolean = false,
+    title: String = stringResource(R.string.chat_menu),
     content: @Composable () -> Unit,
 ) {
-    val title = stringResource(R.string.chat_menu)
     val collapse = stringResource(R.string.collapse)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Box(modifier.fillMaxSize().draggable(
+    val direction = if (atEnd) -1 else 1
+    // 收起的右侧宿主横跨聊天区。移除它的触摸节点，露出的左栏才能收到点击。
+    val gesture = if (gesturesEnabled) Modifier.draggable(
         state = drawerState.touch,
         orientation = Orientation.Horizontal,
-        enabled = gesturesEnabled,
-        reverseDirection = rtl,
+        reverseDirection = rtl != atEnd,
         startDragImmediately = drawerState.drag.isAnimationRunning,
         onDragStopped = { drawerState.settle(it) },
-    )) {
-        Box(Modifier.onSizeChanged { drawerState.resize(it.width) }.offset {
+    ) else Modifier
+    Box(modifier.fillMaxSize().then(gesture)) {
+        Box(Modifier.align(if (atEnd) Alignment.TopEnd else Alignment.TopStart)
+            .onSizeChanged { drawerState.resize(it.width) }.offset {
             val offset = drawerState.currentOffset
-            IntOffset(if (offset.isFinite()) offset.roundToInt() else if (drawerState.isOpen) 0 else -drawerState.widthPx, 0)
+            val position = if (offset.isFinite()) offset.roundToInt() else if (drawerState.isOpen) 0 else -drawerState.widthPx
+            IntOffset(direction * position, 0)
         }.semantics {
             paneTitle = title
             if (drawerState.isOpen) dismiss {

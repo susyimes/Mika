@@ -21,6 +21,7 @@ import com.wangzan101.mika.core.proactive.ListenerGrant
 import com.wangzan101.mika.core.proactive.LiveUpdates
 import com.wangzan101.mika.core.proactive.NoticeDedup
 import com.wangzan101.mika.core.proactive.NoticeFilter
+import com.wangzan101.mika.core.proactive.NoticeHint
 import com.wangzan101.mika.core.proactive.NoticeHints
 import com.wangzan101.mika.core.proactive.NoticeInbox
 import com.wangzan101.mika.core.proactive.LearnLevel
@@ -631,17 +632,25 @@ class ProactiveRuntime(
     private val hintBoard = NoticeHints()
     /** 判为值得提醒、还在收件箱里的几条,和还没看过的条数。 */
     val hints: StateFlow<NoticeHints.State> = hintBoard.state
+    /** 授权变更时先从工作台隐藏，收件箱再按自己的规则清理。 */
+    internal val workbenchHints: Flow<List<NoticeHint>> = combine(hints, accessChanges, allowed.state) { board, gate, packages ->
+        board.list.filter { !it.seen && BlockedApps.readable(it.packageName, packages, gate) }
+    }
 
     private val talks = NoticeTalks(com.wangzan101.mika.chat.ConversationStore.shared(app), prefs)
 
     /**
      * 用户点开了提醒(悬浮窗上的数字,或主动能力页那一行):把还没看的几条写成 Mika 的一条消息,放进今天的提醒对话,
      * 设为当前对话,这几条记为看过(见 [NoticeTalks.open])。返回那个对话的 id;没有可开的、写不进去为 null。不调模型。
+     * 所有入口都再次检查当前开关和来源授权。工作台传 [hint] 时只写用户点开的那条。
      */
-    suspend fun openHintTalk(): String? {
+    suspend fun openHintTalk(hint: NoticeHint? = null): String? {
+        if (!wanted()) return null
         val now = System.currentTimeMillis()
         return try {
-            talks.open(hintBoard, now) { fresh ->
+            talks.open(hintBoard, now, hint, readable = {
+                wanted() && BlockedApps.readable(it.packageName, allowed.current(), access())
+            }) { fresh ->
                 NoticeTalk.compose(fresh.map { talkItem(it, now) }, talkCopy())?.let {
                     NoticeTalks.Draft(
                         it.text, tr(R.string.notice_talk_title, DateUtils.formatDateTime(app, now, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR)),
@@ -658,7 +667,7 @@ class ProactiveRuntime(
     }
 
     /** App 名按包名从系统读(不用通知里的字);时间是当天的只写几点几分。 */
-    private fun talkItem(h: com.wangzan101.mika.core.proactive.NoticeHint, now: Long) = NoticeTalk.Item(
+    private fun talkItem(h: NoticeHint, now: Long) = NoticeTalk.Item(
         app = com.wangzan101.mika.task.ConfirmationNotifier.appLabel(app, h.packageName),
         time = DateUtils.formatSameDayTime(h.postedAtMs, now, java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).toString(),
         title = h.title, text = h.text, reason = h.reason,

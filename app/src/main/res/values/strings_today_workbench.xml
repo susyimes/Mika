@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">Workbench</string>
+    <string name="today_workbench_records">Run history</string>
+    <string name="today_workbench_pending">Needs you</string>
+    <string name="today_workbench_due_plans">Plans due today</string>
+    <string name="today_workbench_important_results">Important results</string>
+    <string name="today_workbench_no_pending">No tasks need your attention</string>
+    <string name="today_workbench_no_records">No run history yet</string>
+    <string name="today_workbench_discoveries">New discoveries</string>
+</resources>

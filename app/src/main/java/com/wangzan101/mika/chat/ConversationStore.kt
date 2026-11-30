@@ -1,6 +1,7 @@
 package com.wangzan101.mika.chat
 
 import android.content.Context
+import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.run.record.RunMetricsStore
 import com.wangzan101.mika.core.model.usage.ConversationMeter
@@ -53,6 +54,34 @@ class ConversationStore(
     constructor(context: Context) : this(File(context.filesDir, "conversations"))
 
     fun newConversation(): String = UUID.randomUUID().toString()
+
+    /** 新建旁聊并写入 Mika 的第一句话，可绑定项目，保留用户当前打开的会话。 */
+    @Synchronized
+    fun startSideChat(title: String?, message: String, projectId: String? = null): String? {
+        val text = message.trim().takeIf(String::isNotEmpty) ?: return null
+        if (projectId != null && !ProjectStore.isValidId(projectId)) return null
+        val id = newConversation()
+        val heading = title?.trim()?.takeIf(String::isNotEmpty)
+            ?: ConversationTitler.clean(text) ?: text.lineSequence().first().take(40)
+        val headingFile = titleFile(id)
+        val membership = projectFile(id)
+        val transcript = file(id)
+        val turn = Turn("", text, DeskTurn.REPORT_STATUS, runId = DeskTurn.SIDE_CHAT_RUN_PREFIX + id, atMs = clock())
+        dir.mkdirs()
+        try {
+            // 标题与项目归属准备好后再发布正文。列表和 changes 只会看到完整的对话。
+            writeAtomically(headingFile, heading)
+            if (projectId != null) writeAtomically(membership, projectId)
+            write(id, listOf(turn to emptyList()), atomicOnly = true)
+        } catch (_: IOException) {
+            listOf(headingFile, membership, transcript).forEach { target ->
+                target.delete()
+                AtomicFiles.tempFor(target).delete()
+            }
+            return null
+        }
+        return id
+    }
 
     // Separate invalidation: model requests must not reload the transcript, reorder chats or reset auto-archive.
     private val usageRevision = MutableStateFlow(0L)
@@ -241,6 +270,7 @@ class ConversationStore(
      */
     @Synchronized
     fun delete(conversationId: String) {
+        require(safe(conversationId) != MAIN_ID) { "Cannot delete the main chat" }
         bumpArchiveVersion(conversationId)
         val main = file(conversationId).name
         val metadata = setOf(titleFile(conversationId).name, pinFile(conversationId).name,
@@ -326,7 +356,8 @@ class ConversationStore(
     /** 归档([archived] 为真,记下时间 [at])或取消归档。取消归档时另记下恢复时间,见 [restoredAt]。删掉的对话不动。改了返回 true。 */
     @Synchronized
     fun setArchived(conversationId: String, archived: Boolean, at: Long = System.currentTimeMillis()): Boolean {
-        if (safe(conversationId) in deleted) return false
+        val id = safe(conversationId)
+        if (id in deleted || archived && id == MAIN_ID) return false
         bumpArchiveVersion(conversationId)
         val f = archiveFile(conversationId)
         val ok = if (archived) {
@@ -353,9 +384,9 @@ class ConversationStore(
     /** 仅快照文件名和版本，不持锁读取所有对话正文。 */
     @Synchronized
     internal fun autoArchiveCandidates(): List<ArchiveCandidate> =
-        dir.listFiles { f -> f.isFile && f.name.endsWith(".json") && !f.name.endsWith(SETTINGS_SUFFIX) }.orEmpty().map { f ->
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".json") && !f.name.endsWith(SETTINGS_SUFFIX) }.orEmpty().mapNotNull { f ->
             val id = f.nameWithoutExtension
-            ArchiveCandidate(id, archiveVersions[id] ?: 0L)
+            if (id == MAIN_ID) null else ArchiveCandidate(id, archiveVersions[id] ?: 0L)
         }
 
     /** 正文在锁外读取，写入前再次检查状态和文件是否变化。 */
@@ -509,7 +540,8 @@ class ConversationStore(
     /** 绑定对话所属的项目;null 表示解除绑定(删掉旁文件)。删掉的对话或非法项目编号不动。写进去了返回 true。 */
     @Synchronized
     fun setProject(conversationId: String, projectId: String?): Boolean {
-        if (safe(conversationId) in deleted) return false
+        val id = safe(conversationId)
+        if (id in deleted || projectId != null && id == MAIN_ID) return false
         val f = projectFile(conversationId)
         if (projectId == null) {
             val existed = f.exists()
@@ -651,6 +683,7 @@ class ConversationStore(
 
     /** [branch] 和 [branchBefore] 共用:复制 [sourceId] 的前 [turn] 轮([includeTurn] 时连这一轮),再写标题、网页来源、分支来源。 */
     private fun copyBranch(sourceId: String, targetId: String, turn: Int, includeTurn: Boolean, title: String?, origin: BranchOrigin?): Boolean {
+        if (safe(targetId) == MAIN_ID) return false
         val source = file(sourceId)
         if (!source.isFile) return false
         val records = read(source) ?: return false
@@ -877,7 +910,7 @@ class ConversationStore(
         }
     }
 
-    private fun write(conversationId: String, all: List<Pair<Turn, List<SharedFile>>>) {
+    private fun write(conversationId: String, all: List<Pair<Turn, List<SharedFile>>>, atomicOnly: Boolean = false) {
         bumpArchiveVersion(conversationId)
         messageTimes.remove(file(conversationId).name)
         dir.mkdirs()
@@ -937,16 +970,26 @@ class ConversationStore(
             }
         })
         // 先写临时文件再改名,写到一半被杀不会留下半个文件
-        AtomicFiles.write(file(conversationId), json.toString(), durable = false,
+        val target = file(conversationId)
+        if (atomicOnly) writeAtomically(target, json.toString())
+        else AtomicFiles.write(target, json.toString(), durable = false,
             move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
-        firstMessages.remove(file(conversationId).name)
+        firstMessages.remove(target.name)
         _changes.tryEmit(conversationId)
+    }
+
+    private fun writeAtomically(target: File, text: String) {
+        if (!AtomicFiles.write(target, text, durable = false, move = AtomicFiles.Move.AtomicThenRename)) {
+            throw IOException("Cannot publish ${target.name}")
+        }
     }
 
     private fun objects(o: JsonObject, k: String) = (o[k] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
     private fun str(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
 
     companion object {
+        const val MAIN_ID = "main"
+
         /** App 进程里共用的那一份(读写都在它的锁里串行)。 */
         fun shared(context: Context): ConversationStore = (context.applicationContext as com.wangzan101.mika.MikaApp).conversations
 

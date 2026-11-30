@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">ワークスペース</string>
+    <string name="today_workbench_records">実行履歴</string>
+    <string name="today_workbench_pending">要対応</string>
+    <string name="today_workbench_due_plans">今日が期限の予定</string>
+    <string name="today_workbench_important_results">重要な結果</string>
+    <string name="today_workbench_no_pending">対応が必要なタスクはありません</string>
+    <string name="today_workbench_no_records">実行履歴はまだありません</string>
+    <string name="today_workbench_discoveries">新しい発見</string>
+</resources>

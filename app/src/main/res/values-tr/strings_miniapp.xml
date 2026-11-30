@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">Mini uygulamalar</string>
+    <string name="miniapp_library_empty">Henüz mini uygulama yok. Sohbette Mika’dan bir tane oluşturmasını isteyin.</string>
+    <string name="miniapp_not_found">Bu mini uygulama bulunamadı.</string>
+    <string name="miniapp_delete_title">Bu mini uygulama silinsin mi?</string>
+    <string name="miniapp_delete_body">“%1$s” Dosyalar ve kenar çubuğundan kaldırılacak. Bu işlem geri alınamaz.</string>
+    <string name="miniapp_delete_conflict">Bu mini uygulama güncellendi. Onaylamak için yeniden dokunup basılı tutun.</string>
+    <string name="miniapp_delete_failed">Bu mini uygulama silinemedi. Tekrar deneyin.</string>
+</resources>

@@ -100,8 +100,11 @@ class ToolRiskTest {
 
     @Test fun readCallsRefuseWhatTheOldListsRefused() = runTest {
         val refused = oldWriting + oldSandbox + WEB_SCRIPT_TOOL +
-            setOf("phone_find", "phone_collect", "phone_dialog", "phone_run", "do_each", "phone_system_command", "phone_calendar_bulk_insert", "schedule_task", "spawn_agent", "settings_set", "root_run_command", "web_search",
+            setOf("phone_find", "phone_collect", "phone_dialog", "phone_run", "do_each", "phone_system_command", "phone_calendar_bulk_insert", "schedule_task", "spawn_agent", "start_side_chat", "settings_set", "root_run_command", "web_search",
                 "mika_open_screen", "mika_open_file", "mika_notify", "mika_copy",
+                "mika_capabilities", "mika_attention", "mika_find_runs", "mika_find_files", "mika_list_plans", "mika_pause_plan", "mika_resume_plan",
+                "mika_list_projects", "mika_create_project", "mika_rename_project", "mika_start_project_chat",
+                "mika_list_apps", "mika_create_app", "mika_read_app", "mika_test_app", "mika_update_app", "mika_delete_app",
                 "mika_open_in_browser", "mika_search_in_browser", "mika_login_site", "mika_confirm_login", "mika_favorites",
                 "phone_call_state", "phone_call_dial", "phone_call_answer", "phone_call_hangup", "phone_call_takeover",
                 "list_device_files", "copy_device_file", "search_device_files", "list_device_directory_hints", "update_device_directory_description",

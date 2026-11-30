@@ -3,7 +3,6 @@ package com.wangzan101.mika.chat.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -13,18 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,8 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.frontdesk.DeskTaskView
-import com.wangzan101.mika.ui.components.GlassBackdrop
-import com.wangzan101.mika.ui.components.GlassSurface
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
@@ -42,42 +33,9 @@ import com.wangzan101.mika.ui.theme.MikaSize
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 
-/** 聊天页右上角 ⋯:新对话、通话记录、这个对话里的事、通话设置。 */
-@Composable
-internal fun ChatMoreMenu(
-    backdrop: GlassBackdrop?,
-    onNew: () -> Unit,
-    onRecords: () -> Unit,
-    onTasks: () -> Unit,
-    onCallSettings: () -> Unit,
-    /** 放在顶栏共用的玻璃块里:只画图标,不自带底。 */
-    bare: Boolean = false,
-) {
-    val c = MikaTheme.colors
-    var open by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.more)
-    Box {
-        if (bare) {
-            TopBarIcon(MikaIcons.More, label, "chat-more") { open = true }
-        } else GlassSurface(modifier = Modifier.size(MikaSize.IconButton), backdrop = backdrop, shape = CircleShape) {
-            Box(
-                Modifier.fillMaxSize().clip(CircleShape).clickable(onClickLabel = label) { open = true }.testTag("chat-more"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(MikaIcons.More, label, Modifier.size(MikaSize.Icon), tint = c.ink)
-            }
-        }
-        DropdownMenu(open, { open = false }) {
-            MenuRow(R.string.chat_new, MikaIcons.New, "chat-menu-new") { open = false; onNew() }
-            MenuRow(R.string.voicecall_records, MikaIcons.Clock, "chat-menu-records") { open = false; onRecords() }
-            MenuRow(R.string.chat_menu_tasks, MikaIcons.ListChecks, "chat-menu-tasks") { open = false; onTasks() }
-            MenuRow(R.string.voicecall_settings, MikaIcons.Handset, "chat-menu-call-settings") { open = false; onCallSettings() }
-        }
-    }
-}
-
 /** 顶栏三块玻璃的形状:圆角收一点,不做成胶囊。 */
 internal val TopBarShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+internal val TopBarIconWidth = 44.dp
 
 /** 顶栏玻璃块里的一个图标:没有自己的底,按下只有水波。 */
 @Composable
@@ -90,7 +48,7 @@ internal fun TopBarIcon(
 ) {
     val c = MikaTheme.colors
     Box(
-        Modifier.size(width = 44.dp, height = MikaSize.IconButton + 4.dp).clip(TopBarShape)
+        Modifier.size(width = TopBarIconWidth, height = MikaSize.IconButton + 4.dp).clip(TopBarShape)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = label, onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center,
@@ -103,16 +61,6 @@ internal fun TopBarIcon(
             )
         }
     }
-}
-
-@Composable
-private fun MenuRow(text: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(text)) },
-        leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
-        onClick = onClick,
-        modifier = Modifier.testTag(tag),
-    )
 }
 
 /** 前台在这个对话里派过的一件事:[goal] 是交给后台的原话,[view] 是它此刻还在前台名单上时的样子。 */

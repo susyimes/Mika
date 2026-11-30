@@ -227,12 +227,13 @@ class VoiceCallPageTest {
         onOpenTask: (String) -> Unit = {},
         calls: List<com.wangzan101.mika.chat.ConversationCall> = emptyList(),
         onOpenRecord: (String) -> Unit = {},
+        onOpenCallSettings: (() -> Unit)? = null,
     ) {
         val audioRoute = VoiceCallAudioRoute(InstrumentationRegistry.getInstrumentation().targetContext)
         val holder = VoiceCallHolder(call.session, call.busy, audioRoute, call.transcript, call.feed, screens, frames)
         compose.setContent {
             StillTheme {
-                VoiceCallPage(holder, onCollapse, { onOpenTask(it.taskId) }, calls, onOpenRecord)
+                VoiceCallPage(holder, onCollapse, { onOpenTask(it.taskId) }, calls, onOpenRecord, onOpenCallSettings)
             }
         }
     }
@@ -437,16 +438,21 @@ class VoiceCallPageTest {
         call.session.end(EndReason.Hangup)
     }
 
-    @Test fun theLastCallLinkJumpsToItAndThePageHasNoMenu() {
+    @Test fun lastCallHistoryAndSettingsAreAccessibleFromTheCallPage() {
         val picked = mutableListOf<String>()
+        val openedSettings = AtomicInteger(0)
         val earlier = com.wangzan101.mika.chat.ConversationCall("old", 1_000L, 61_000L, spoke = true)
         val call = Call(connect = { rt })
-        show(call, calls = listOf(earlier), onOpenRecord = { picked += it })
+        show(call, calls = listOf(earlier), onOpenRecord = { picked += it }, onOpenCallSettings = { openedSettings.incrementAndGet() })
         reachActive(call)
         compose.onNodeWithTag("voicecall-last-call").performClick()
         assertEquals(listOf("old"), picked)
-        // 通话记录和通话设置从聊天页右上角的 ⋯ 进,通话页不再放 ⋯
-        compose.onNodeWithTag("voicecall-more").assertDoesNotExist()
+        compose.onNodeWithTag("voicecall-open-records").performClick()
+        compose.onNodeWithTag("voicecall-records-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("voicecall-record").performClick()
+        assertEquals(listOf("old", "old"), picked)
+        compose.onNodeWithTag("voicecall-open-settings").performClick()
+        assertEquals(1, openedSettings.get())
         call.session.end(EndReason.Hangup)
     }
 

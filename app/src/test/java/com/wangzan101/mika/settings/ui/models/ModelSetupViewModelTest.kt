@@ -111,6 +111,12 @@ class ModelSetupViewModelTest {
     private val deepseek = ModelListResult.Ok(
         listOf(ListedModel("deepseek-chat"), ListedModel("deepseek-reasoner"), ListedModel("deepseek-coder", toolCalls = false)),
     )
+    private val openCodeGo = ProviderPresets.all.single { it.label == "OpenCode Go" }
+    private val openCodeGoModels = listOf(
+        ListedModel("kimi-k3", toolCalls = true),
+        ListedModel("deepseek-v4.1-flash-free", toolCalls = true),
+        ListedModel("deepseek-v4.1-flash", toolCalls = true),
+    )
 
     @Test fun migratedSpeechSelectionWritesCatalogWithoutLegacyDetection() = runTest {
         val catalog = VoiceCatalogStore(MemoryVoiceCatalogBackend(), migrated = true)
@@ -517,6 +523,57 @@ class ModelSetupViewModelTest {
         assertEquals(ListState.Idle, s.form.test)
         assertNull(s.probeNote)
         assertTrue(s.canNext)
+    }
+
+    @Test fun openCodeGoProbesTheExactFlashDefaultForTheFirstMain() = runTest {
+        listing[openCodeGo.baseUrl] = ModelListResult.Ok(openCodeGoModels)
+        val store = store()
+        val vm = vm(store)
+        vm.selectPreset(openCodeGo.label)
+        vm.setApiKey("key")
+        vm.testAndSave()
+        runCurrent()
+
+        assertEquals(listOf("deepseek-v4.1-flash"), built.map { it.first })
+        assertEquals("deepseek-v4.1-flash", store.configFor(ModelRole.Main)?.model)
+        assertEquals(setOf("deepseek-v4.1-flash"), store.providers.value.single().verifiedModels)
+    }
+
+    @Test fun openCodeGoProbesTheManuallyChosenModelForTheFirstMain() = runTest {
+        listing[openCodeGo.baseUrl] = ModelListResult.Ok(openCodeGoModels)
+        val store = store()
+        val vm = vm(store)
+        vm.selectPreset(openCodeGo.label)
+        vm.setApiKey("key")
+        vm.setManual(true)
+        vm.setModel("kimi-k3")
+        vm.testAndSave()
+        runCurrent()
+
+        assertEquals(listOf("kimi-k3"), built.map { it.first })
+        assertEquals("kimi-k3", store.configFor(ModelRole.Main)?.model)
+    }
+
+    @Test fun addingOpenCodeGoKeepsTheExistingMainUntilTheProviderIsSelected() = runTest {
+        listing[openCodeGo.baseUrl] = ModelListResult.Ok(openCodeGoModels)
+        val store = store()
+        val relay = store.connect("Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.test/v1", "key", listOf(ListedModel("current-model")))
+        assertTrue(store.use(ModelRole.Main, relay.id, "current-model", ProviderPresets.custom.capabilities))
+        val vm = vm(store)
+        vm.selectPreset(openCodeGo.label)
+        vm.setApiKey("key")
+        vm.testAndSave()
+        runCurrent()
+
+        assertTrue(built.isEmpty())
+        assertEquals("current-model", store.configFor(ModelRole.Main)?.model)
+
+        val go = store.providers.value.single { it.name == openCodeGo.label }
+        vm.useAsMain(go.id)
+        runCurrent()
+
+        assertEquals(listOf("deepseek-v4.1-flash"), built.map { it.first })
+        assertEquals("deepseek-v4.1-flash", store.configFor(ModelRole.Main)?.model)
     }
 
     @Test fun failedTestShowsReasonAndSavesNothing() = runTest {

@@ -69,6 +69,27 @@ class ChatViewModelTest {
 
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun restoresMainAsDefaultAndKeepsAnExistingSideChatSelection() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val main = ConversationStore.MAIN_ID
+        val side = store.newConversation()
+        store.append(main, com.wangzan101.mika.core.agent.Turn("main question", "main answer", "succeeded"))
+        store.append(side, com.wangzan101.mika.core.agent.Turn("side question", "side answer", "succeeded"))
+
+        val first = ChatViewModel(backgroundScope, state, stage, actions, store)
+        first.restoreSelectedConversation()
+        assertEquals(main, first.ui.value.conversationId)
+        assertEquals("main question", first.ui.value.exchanges.single().goal)
+        first.openConversation(side)
+
+        val restarted = ChatViewModel(backgroundScope, state, stage, actions, store)
+        restarted.restoreSelectedConversation()
+        assertEquals(side, restarted.ui.value.conversationId)
+        assertEquals("side question", restarted.ui.value.exchanges.single().goal)
+        restarted.openMainConversation()
+        assertEquals("main question", restarted.ui.value.exchanges.single().goal)
+    }
+
     @Test fun readAloudReportsFailureAndAllowsRetry() = runTest {
         val errors = mutableListOf<String>()
         var attempts = 0

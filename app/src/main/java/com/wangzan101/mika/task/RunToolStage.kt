@@ -13,6 +13,8 @@ import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.phone.setup.RootShell
 import com.wangzan101.mika.cap.root.RootCommands
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.agent.appToolPort
+import com.wangzan101.mika.chat.sideChatPort
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.TaskState
@@ -125,6 +127,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
             limits = { FeatureFlags.get(service).attachmentLimits() }) // 每次导入现取档位,与聊天附件同一套
     } else null
     val folders = sandbox.folderFiles as? GrantedFolderFiles
+    val localMikaTools = provenance.origin == RunOrigin.Ui && provenance.attendance != Attendance.Unattended &&
+        !conditionCheck && !noticeTainted
     val tools = toolDispatcher(privatePhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = vision?.let {
             VisionService(it, BitmapImageOps, fallbacks = visionFallbacks, onModelSwitch = { from, to, _ ->
@@ -214,6 +218,10 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         // 看/操作 Mika 自己;开关关着时只给只读状态
         self = selfPort,
         selfOperate = selfPort?.takeIf { FeatureFlags.get(service).selfOperate() },
+        sideChats = if (provenance.origin == RunOrigin.Ui && provenance.attendance != Attendance.Unattended &&
+            !conditionCheck && !runSpec.readOnly) (service.application as MikaApp).conversations.sideChatPort() else null,
+        mikaAppTools = if (localMikaTools) (service.application as MikaApp).appToolPort(conversationId, !runSpec.readOnly) else null,
+        mikaAppWrites = localMikaTools && !runSpec.readOnly,
         pluginTools = pluginTools, pluginScriptRunner = pluginRunner,
         pluginArgsDir = java.io.File(service.cacheDir, "plugin-args"))
     dispatcher = tools

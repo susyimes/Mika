@@ -4,6 +4,7 @@ import android.view.Choreographer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.chat.CurrentChat
 import kotlinx.coroutines.withContext
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.task.ConfirmationNotifier
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import com.wangzan101.mika.capsule.CapsuleController.Companion.IME_SHRINK_JUMP_DP
+import com.wangzan101.mika.R
+import com.wangzan101.mika.i18n.tr
 
 // 胶囊:空闲对话的加载、翻历史与定时淡出
 /** 点开空闲图标:先读用户此刻在哪个对话([loadIdle]),再展开(来回由 [updateThread] 读)。 */
@@ -28,16 +31,14 @@ internal fun CapsuleController.openIdle() {
 }
 
 /**
- * 空闲卡片接着的那段对话:用户在 App 里所在的那个,没有记录时接着最近那个(见 [CapsuleIdle]);一个都没有时开新对话。
- * 不按对话文件的时间猜:新开的对话还没有文件,猜到的是上一个。
+ * 空闲卡片接着 App 里选中的对话;没有选择时回到主会话。
  */
 internal suspend fun CapsuleController.loadIdle(): CardView.Chat = withContext(Dispatchers.IO) {
     runCatching {
         val store = ConversationStore.shared(context)
-        val recent = store.list().firstOrNull()?.let { CardView.Chat(it.id, title = it.title?.let(ScreenCopy::plain)) }
-        CapsuleIdle.chat(store.currentChat(), recent) { id ->
-            // 和侧栏一样:用户起的名字或第一句话
-            (store.title(id) ?: store.turns(id).firstOrNull()?.userText)?.let(ScreenCopy::plain)
+        CapsuleIdle.chat(store.currentChat() ?: CurrentChat.Open(ConversationStore.MAIN_ID), recent = null) { id ->
+            if (id == ConversationStore.MAIN_ID) tr(R.string.chat_main_conversation)
+            else (store.title(id) ?: store.turns(id).firstOrNull()?.userText)?.let(ScreenCopy::plain)
         }
     }.getOrElse { CardView.Chat(null) }
 }

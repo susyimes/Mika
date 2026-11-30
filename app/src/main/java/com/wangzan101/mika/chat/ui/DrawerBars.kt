@@ -4,6 +4,7 @@ package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.ui.components.DirectionalIcon
+import com.wangzan101.mika.ui.components.EmojiIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,12 +32,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.annotation.StringRes
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -207,35 +211,51 @@ internal fun DeleteStatusBar(batch: DeleteBatch) {
 @Composable
 internal fun NavEntry(
     icon: ImageVector, text: String, modifier: Modifier = Modifier.fillMaxWidth(),
-    enabled: Boolean = true, dot: Boolean = false, onClick: () -> Unit,
+    dot: Boolean = false, current: Boolean? = null, emoji: String? = null, onClick: () -> Unit,
 ) {
     val c = MikaTheme.colors
     Row(
-        modifier.height(46.dp).clip(NavShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.4f)
+        modifier.heightIn(min = 48.dp).clip(NavShape)
+            .background(if (current == true) c.fill else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (current != null) Modifier.semantics { selected = current } else Modifier)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, null, Modifier.size(MikaSize.Icon), tint = c.ink2)
+        if (emoji != null) EmojiIcon(emoji, Modifier.size(MikaSize.Icon))
+        else Icon(icon, null, Modifier.size(MikaSize.Icon), tint = c.ink)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(text, style = MikaType.Body, color = c.ink, maxLines = 1, softWrap = false)
+            Text(
+                text, style = if (current == true) MikaType.BodyStrong else MikaType.Body,
+                color = c.ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            )
             if (dot) UpdateDot()
         }
     }
 }
 
-/** 侧栏搜索框右边的新对话按钮:中性圆底 + 深色加号,和顶栏 ✚ 一个样子。 */
+@Composable
+internal fun DrawerHubEntry(
+    icon: ImageVector, @StringRes label: Int, tag: String, current: Boolean? = null, onClick: () -> Unit,
+) {
+    NavEntry(
+        icon, stringResource(label), Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag(tag),
+        current = current, onClick = onClick,
+    )
+}
+
+/** 侧栏标题右边的新建旁聊按钮。 */
 @Composable
 internal fun NewConversationButton(onClick: () -> Unit) {
     val c = MikaTheme.colors
+    val label = stringResource(R.string.chat_new_side_conversation)
     Box(
         Modifier.size(38.dp).clip(CircleShape).background(c.fill)
-            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_new), onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MikaIcons.New, stringResource(R.string.chat_new), Modifier.size(18.dp), tint = c.ink)
+        Icon(MikaIcons.New, label, Modifier.size(18.dp), tint = c.ink)
     }
 }
 
@@ -259,9 +279,9 @@ internal fun RunningLabel(onScreens: () -> Unit) {
 }
 
 @Composable
-internal fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text, Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
+        text, modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
         style = SectionText, color = MikaTheme.colors.ink3,
     )
 }

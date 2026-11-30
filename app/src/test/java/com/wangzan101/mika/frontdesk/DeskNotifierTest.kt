@@ -34,6 +34,7 @@ class DeskNotifierTest {
         assertEquals("订好了明早 8 点的票", last.outcome)
         val notice = notices.single()
         assertEquals("p", notice.conversationId)
+        assertEquals("c1", notice.taskId)
         assertEquals("订票", notice.title)
         assertFalse(notice.needsYou)
     }

@@ -49,7 +49,7 @@ internal fun LazyListScope.deskExchange(
 }
 
 /**
- * 前台回的话:浅灰块,短的贴字宽、长的铺满;在想时块里三个点加「在想」,边说边长(末尾带光标);
+ * 前台回的话:浅灰块,短的贴字宽、长的铺满;回话还在进行时，三个点和「在想」留在气泡开头。
  * 没说出话就收尾的那一轮(只派了单)整行不画。
  */
 @Composable
@@ -66,9 +66,14 @@ private fun DeskReply(ex: Exchange, key: String, reduceMotion: Boolean, joinedAb
             )
         }
         when {
-            text.isNotBlank() && working -> MarkdownText(text, AnswerText.copy(color = c.ink), Modifier.answerSurface(joinedAbove), streaming = true)
+            working -> Column(
+                Modifier.answerSurface(joinedAbove),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Thinking(reduceMotion)
+                if (text.isNotBlank()) MarkdownText(text, AnswerText.copy(color = c.ink), streaming = true)
+            }
             text.isNotBlank() -> AnswerArea(key, text, Modifier.answerSurface(joinedAbove)) { MarkdownText(text, AnswerText.copy(color = c.ink)) }
-            working -> Thinking(reduceMotion)
         }
         if (ex.status is ExchangeStatus.Failed) {
             Text(stringResource(R.string.desk_reply_failed), Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink3)
@@ -76,11 +81,15 @@ private fun DeskReply(ex: Exchange, key: String, reduceMotion: Boolean, joinedAb
     }
 }
 
-/** 还没开口:灰块里三个起伏的点加一句「在想」。 */
+/** 这轮还在进行时，显示三个起伏的点和「在想」。 */
 @Composable
 private fun Thinking(reduceMotion: Boolean) {
     val c = MikaTheme.colors
-    Row(Modifier.answerSurface(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        Modifier.testTag("desk-thinking"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         ThinkingDots(reduceMotion)
         Text(stringResource(R.string.desk_thinking), style = MikaType.Caption, color = c.ink3, maxLines = 1)
     }

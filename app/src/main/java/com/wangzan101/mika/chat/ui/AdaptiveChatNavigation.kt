@@ -90,10 +90,10 @@ internal fun AdaptiveChatNavigation(
                     Box(Modifier.widthIn(max = 840.dp).fillMaxSize()) { chat() }
                 }
             }
-        } else if (!drawerGesturesEnabled) {
-            chat()
         } else if (compactContent != null) {
             compactContent(navigation, chat)
+        } else if (!drawerGesturesEnabled) {
+            chat()
         } else {
             ModalNavigationDrawer(
                 drawerContent = { navigation() },

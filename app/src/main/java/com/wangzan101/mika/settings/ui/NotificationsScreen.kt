@@ -43,9 +43,14 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
     val context = LocalContext.current
     val flags = remember(context) { FeatureFlags.get(context) }
     var quietHours by remember(flags) { mutableStateOf(flags.scheduledQuietHours()) }
+    var resultAlerts by remember(flags) { mutableStateOf(flags.taskResultAlerts()) }
     fun updateQuietHours(hours: ScheduledQuietHours) {
         flags.setScheduledQuietHours(hours)
         quietHours = hours
+    }
+    fun updateResultAlerts(enabled: Boolean) {
+        flags.setTaskResultAlerts(enabled)
+        resultAlerts = enabled
     }
     PageScaffold(StatusCopy.NOTIFICATIONS, onBack) {
         GroupCard {
@@ -73,9 +78,12 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
         }
         FooterNote(StatusCopy.NOTIF_FOOTER)
         GroupCard {
+            ListRow(MikaIcons.Bell, stringResource(R.string.notif_task_result_alerts),
+                first = true, onClick = { updateResultAlerts(!resultAlerts) }) {
+                MikaSwitch(resultAlerts, ::updateResultAlerts, Modifier.testTag("task-result-alerts-switch"))
+            }
             ListRow(
                 MikaIcons.Mute, stringResource(R.string.settings_scheduled_quiet),
-                first = true,
                 onClick = { updateQuietHours(quietHours.copy(enabled = !quietHours.enabled)) },
                 modifier = Modifier.focusHighlightTarget(SettingsFocusKey.SCHEDULED_QUIET),
             ) {

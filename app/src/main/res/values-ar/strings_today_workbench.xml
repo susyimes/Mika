@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">مساحة العمل</string>
+    <string name="today_workbench_records">سجل التشغيل</string>
+    <string name="today_workbench_pending">بحاجة إلى تدخلك</string>
+    <string name="today_workbench_due_plans">الخطط المستحقة اليوم</string>
+    <string name="today_workbench_important_results">النتائج المهمة</string>
+    <string name="today_workbench_no_pending">لا توجد مهام تتطلب تدخلك</string>
+    <string name="today_workbench_no_records">لا يوجد سجل تشغيل بعد</string>
+    <string name="today_workbench_discoveries">اكتشافات جديدة</string>
+</resources>

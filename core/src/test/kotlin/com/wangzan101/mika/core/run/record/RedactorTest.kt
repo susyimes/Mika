@@ -57,6 +57,31 @@ class RedactorTest {
         assertEquals("""{"ref":"@e1","snapshotId":"s"}""", Redactor.args(verb("phone_tap"), """{"ref":"@e1","snapshotId":"s"}""", secretField = false))
     }
 
+    @Test fun miniAppRecordsKeepOnlySafeLinksAndIds() {
+        val createApp = verb("mika_create_app")
+        val arguments = """{"title":"My notes","html":"<html>Private scratchpad</html>","description":"Private planning"}"""
+        val receipt = Json.parseToJsonElement(
+            """{"ok":true,"app_id":"draft","title":"My notes","description":"Private planning","url":"mika://local/miniapp/draft"}""",
+        ).jsonObject
+        val maskedArgs = Redactor.args(createApp, arguments, secretField = false)
+        val maskedReceipt = Redactor.result(createApp, receipt)
+
+        assertEquals("""{"title":"***","html":"***","description":"***"}""", maskedArgs)
+        assertEquals("***", maskedReceipt["description"]?.jsonPrimitive?.content)
+        assertEquals("***", maskedReceipt["title"]?.jsonPrimitive?.content)
+        assertEquals(receipt["app_id"], maskedReceipt["app_id"])
+        assertEquals(receipt["url"], maskedReceipt["url"])
+    }
+
+    @Test fun miniAppDiagnosticsKeepActionsAndEvidenceOutOfRunRecords() {
+        val miniAppTest = verb("mika_test_app")
+        val arguments = """{"app_id":"draft","actions":[{"action":"set_input","selector":"#input","value":"Private test data"}]}"""
+        val result = Json.parseToJsonElement("""{"ok":true,"console":["Private output"],"snapshot":{"text":"Private page"}}""").jsonObject
+
+        assertEquals("""{"app_id":"draft","actions":"***"}""", Redactor.args(miniAppTest, arguments, secretField = false))
+        assertEquals("""{"ok":true}""", Redactor.result(miniAppTest, result).toString())
+    }
+
     private fun scriptCode(code: String): String {
         val args = """{"code":${kotlinx.serialization.json.JsonPrimitive(code)}}"""
         return Json.parseToJsonElement(Redactor.args(verb("web_script"), args, secretField = false)).jsonObject["code"]!!.jsonPrimitive.content

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">Рабочая панель</string>
+    <string name="today_workbench_records">Запуски</string>
+    <string name="today_workbench_pending">Нужно ваше участие</string>
+    <string name="today_workbench_due_plans">Планы со сроком сегодня</string>
+    <string name="today_workbench_important_results">Важные результаты</string>
+    <string name="today_workbench_no_pending">Нет задач, требующих вашего участия</string>
+    <string name="today_workbench_no_records">История запусков пока пуста</string>
+    <string name="today_workbench_discoveries">Новые находки</string>
+</resources>

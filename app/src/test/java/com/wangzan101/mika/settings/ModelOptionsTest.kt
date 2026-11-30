@@ -195,6 +195,15 @@ class ModelOptionsTest {
         assertEquals(ProviderConfig.Kind.OpenAiCompat, p.kind)
         assertEquals("https://opencode.ai/zen/go/v1", p.baseUrl)
         assertEquals(p, ProviderPresets.forBaseUrl("https://opencode.ai/zen/go/v1/"))
+        assertEquals(p, ProviderPresets.forBaseUrl("https://opencode.ai/inference/go/v1"))
+        assertEquals(p, ProviderPresets.forBaseUrl("https://opencode.ai/inference/go/openai/v1"))
+        assertEquals("deepseek-v4.1-flash", p.preferredMainModelId)
+    }
+
+    @Test fun preferredModelMustSupportChatAndTools() {
+        val flash = "deepseek-v4.1-flash"
+        val listed = listOf(ListedModel("kimi-k3", toolCalls = true), ListedModel(flash, toolCalls = false))
+        assertEquals("kimi-k3", ModelOptions.defaultMain(ModelOptions.merge(listed, base), preferredModelId = flash))
     }
 
     @Test fun contextLabels() {

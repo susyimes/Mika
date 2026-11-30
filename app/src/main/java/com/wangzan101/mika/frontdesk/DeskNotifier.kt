@@ -16,13 +16,14 @@ import com.wangzan101.mika.core.frontdesk.ReportPolicy
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.trPlural
 import com.wangzan101.mika.task.TaskService
+import com.wangzan101.mika.task.applyResultAlerts
 import com.wangzan101.mika.ui.MarkdownModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /** 一条要发出去的前台通知:点开进 [conversationId];[needsYou] 为 true 时走「需要你处理」频道。 */
-data class DeskNotice(val conversationId: String, val title: String, val text: String, val needsYou: Boolean)
+data class DeskNotice(val conversationId: String, val taskId: String, val title: String, val text: String, val needsYou: Boolean)
 
 /**
  * 没有入口在线时前台的兜底:收尾了的汇报作为一行前台回话(`status = desk_report`)写回会话;哪些再发一条通知由
@@ -51,7 +52,7 @@ class DeskNotifier(
         val needsYou = event is DeskEvent.NeedsAnswer || event is DeskEvent.NeedsAction
         // 通知不渲染 Markdown:正文去掉记号;写回会话的那一行保留原文,聊天页照常渲染
         val text = MarkdownModel.toPlainText(line).ifBlank { line }
-        notify(DeskNotice(conversationId, report.title, text, needsYou))
+        notify(DeskNotice(conversationId, event.taskId, report.title, text, needsYou))
     }
 
     companion object {
@@ -90,7 +91,8 @@ class DeskNotifier(
             try {
                 TaskService.ensureChannels(context)
                 val channel = if (notice.needsYou) TaskService.CHANNEL_ATTENTION else TaskService.CHANNEL_RESULT
-                context.getSystemService(NotificationManager::class.java).notify(TaskService.nextResultId(),
+                val tag = "desk:${notice.conversationId}:${notice.taskId}:${if (notice.needsYou) "attention" else "result"}"
+                context.getSystemService(NotificationManager::class.java).notify(tag, 0,
                     Notification.Builder(context, channel)
                         .setSmallIcon(R.drawable.ic_notification)
                         .setContentTitle(notice.title)
@@ -98,6 +100,8 @@ class DeskNotifier(
                         .setStyle(Notification.BigTextStyle().bigText(notice.text))
                         .setContentIntent(TaskService.openApp(context, notice.conversationId))
                         .setAutoCancel(true)
+                        .setOnlyAlertOnce(true)
+                        .apply { if (!notice.needsYou) applyResultAlerts(context) }
                         .build())
             } catch (e: Exception) {
                 // 发不出通知(没有通知权限等)时汇报已经写回会话,打开会话照样看得到。

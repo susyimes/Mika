@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">小程式</string>
+    <string name="miniapp_library_empty">目前沒有小程式。可以在聊天中請 Mika 建立。</string>
+    <string name="miniapp_not_found">找不到這個小程式。</string>
+    <string name="miniapp_delete_title">刪除小程式？</string>
+    <string name="miniapp_delete_body">「%1$s」將從檔案和側欄移除，刪除後無法復原。</string>
+    <string name="miniapp_delete_conflict">這個小程式已更新。請重新長按確認。</string>
+    <string name="miniapp_delete_failed">無法刪除這個小程式，請再試一次。</string>
+</resources>

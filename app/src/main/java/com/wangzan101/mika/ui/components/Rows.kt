@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -130,6 +131,15 @@ fun IconTile(icon: ImageVector, tone: TileTone = TileTone.Neutral, brandTile: Co
     }
 }
 
+/** 用与矢量图标相同的固定尺寸显示 emoji。 */
+@Composable
+internal fun EmojiIcon(emoji: String, modifier: Modifier) {
+    val fontSize = with(LocalDensity.current) { 17.dp.toSp() }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Text(emoji, fontSize = fontSize, lineHeight = fontSize, maxLines = 1, softWrap = false)
+    }
+}
+
 /** 行与行之间的分隔线,从 [start] 画到右边;分组首行([first])不画。 */
 private fun Modifier.topHairline(first: Boolean, start: Dp, color: Color): Modifier =
     if (first) this
@@ -164,24 +174,26 @@ fun ListRow(
     titleMaxLines: Int = Int.MAX_VALUE,
     /** 解释这一行是什么的说明:简约列表里收到卡片下面当脚注,别处照旧显示在标题下。 */
     note: String? = null,
+    /** 非空时在图标块里显示 emoji。 */
+    emoji: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val c = MikaTheme.colors
     val noteInCard = rememberCardNote(title, note)
     val icon = if (brandTile != null) icon else rememberCardIcon(icon)
+    val hasIcon = icon != null || emoji != null
     val sub = listOfNotNull(subtitle?.takeIf { it.isNotEmpty() }, note?.takeIf { !noteInCard && it.isNotEmpty() }).joinToString("\n").ifEmpty { null }
     Row(
         modifier.fillMaxWidth()
-            .topHairline(first, if (icon != null) TextStartWithIcon else TextStartPlain, c.hair)
+            .topHairline(first, if (hasIcon) TextStartWithIcon else TextStartPlain, c.hair)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = MikaSize.RowMin)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            IconTile(icon, tone, brandTile)
-            Spacer(Modifier.width(RowGap))
-        }
+        if (emoji != null) EmojiIcon(emoji, Modifier.size(MikaSize.Tile))
+        else if (icon != null) IconTile(icon, tone, brandTile)
+        if (hasIcon) Spacer(Modifier.width(RowGap))
         Column(Modifier.weight(1f).padding(vertical = 11.dp)) {
             Text(title, style = MikaType.Body, color = titleColor.takeOrElse { c.ink },
                 maxLines = titleMaxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

@@ -71,7 +71,7 @@ object CardCopy {
     val SEE_PROCESS: String get() = tr(R.string.card_see_process)
     val BACK_TO_MIKA: String get() = tr(R.string.card_back_to_mika)
     val SEND: String get() = tr(R.string.chat_send)
-    val NEW_CHAT: String get() = tr(R.string.chat_new)
+    val NEW_CHAT: String get() = tr(R.string.chat_new_side_conversation)
     val CONTINUE_LAST: String get() = tr(R.string.card_continue_last)
     val COLLAPSE: String get() = tr(R.string.collapse)
     val SCREEN: String get() = tr(R.string.card_screen)

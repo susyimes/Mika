@@ -55,7 +55,7 @@ class ConversationScheduleDeletionDeviceTest {
             assertEquals(nextAt, TriggerRuntime.list(app).single { it.id == planId }.nextAtMs)
         } finally {
             TriggerRuntime.snapshot(app).windows.filter { it.triggerId == planId }.forEach {
-                notifications.cancel(it.key.hashCode())
+                notifications.cancel(TriggerRuntime.notificationTag(it.key), 0)
             }
             TriggerRuntime.remove(app, planId)
             app.conversations.delete(conversationId)

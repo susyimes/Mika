@@ -1,0 +1,1 @@
+Pause an existing local plan when the user wants it paused. Use its stable ID from the plan records. Pausing keeps the plan and its history. Report the returned state and use its returned `url` verbatim as the Markdown link target.

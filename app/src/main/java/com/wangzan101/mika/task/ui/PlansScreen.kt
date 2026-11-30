@@ -17,6 +17,7 @@ import com.wangzan101.mika.ui.components.MikaDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +72,13 @@ import com.wangzan101.mika.settings.ui.models.refresh
  * 点一行升起操作面板，可查看执行记录。右上角可手动新建；保存后让调度器重新布置系统闹钟。
  */
 @Composable
-fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (String) -> Unit) {
+fun PlansScreen(
+    context: Context,
+    onBack: () -> Unit,
+    initialPlanId: String? = null,
+    onInitialPlanOpened: () -> Unit = {},
+    onOpenConversation: (String) -> Unit,
+) {
     BackHandler(onBack = onBack)
     var snapshot by remember { mutableStateOf(TriggerRuntime.snapshot(context)) }
     var creating by remember { mutableStateOf<String?>(null) }
@@ -105,6 +112,19 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
     val running = sorted.filter { it.enabled }
     val completed = sorted.filter { !it.enabled && it.intervalMs == null && it.calendarTime == null && it.nextAtMs <= nowMs }
     val stopped = sorted.filter { !it.enabled && it !in completed }
+    LaunchedEffect(initialPlanId) {
+        if (initialPlanId != null) {
+            sorted.firstOrNull { it.id == initialPlanId }?.let { plan ->
+                segment = when (plan) {
+                    in running -> 0
+                    in completed -> 2
+                    else -> 1
+                }
+                acting = plan
+            }
+            onInitialPlanOpened()
+        }
+    }
     val shown = when (segment) {
         0 -> running
         2 -> completed

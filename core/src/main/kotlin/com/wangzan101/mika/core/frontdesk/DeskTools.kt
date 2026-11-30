@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.frontdesk
 
+import com.wangzan101.mika.core.general.StartSideChat
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -10,7 +11,7 @@ import kotlinx.serialization.json.putJsonObject
 
 /**
  * 前台用哪一套工具:和用户本人说话时派单、补充、转达回答、取消;在电话里替用户说话时只能请示主人。
- * 前台没有查询类工具:任务状态和相关记忆由代码每轮放进上下文(见 [DeskBackground]),要查资料、上网的派给后台。
+ * 任务状态和相关记忆由代码每轮放进上下文(见 [DeskBackground]);本地 App 工具由回复入口另行提供。
  */
 enum class DeskToolSet { User, Phone }
 
@@ -21,6 +22,7 @@ object DeskTools {
     const val ANSWER = "answer_task"
     const val CANCEL = "cancel_task"
     const val ASK_OWNER = "ask_owner"
+    const val START_SIDE_CHAT = StartSideChat.NAME
 
     /** 用户定的原文,逐字使用。 */
     private const val WORDS_DESCRIPTION = "用户说过的原话，逐字照抄，不要改写"
@@ -32,8 +34,8 @@ object DeskTools {
 
     private fun dispatch() = tool(
         DISPATCH,
-        "Start doing something for the user. Use it for anything that needs a tool: apps, accounts, actions on the phone, " +
-            "web search or looking something up. Never claim it is done until it reports finished.",
+        "Start a task when the request needs capabilities beyond the tools offered directly in this reply, " +
+            "such as using another app, an account, the phone or the web. Never claim it is done until it reports finished.",
         required = listOf("words", "title"),
     ) {
         string("words", WORDS_DESCRIPTION)

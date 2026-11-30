@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">میز کار</string>
+    <string name="today_workbench_records">سابقهٔ اجرا</string>
+    <string name="today_workbench_pending">نیازمند اقدام شما</string>
+    <string name="today_workbench_due_plans">برنامه‌های نزدیک به موعد امروز</string>
+    <string name="today_workbench_important_results">نتایج مهم</string>
+    <string name="today_workbench_no_pending">هیچ کاری نیاز به اقدام شما ندارد</string>
+    <string name="today_workbench_no_records">هنوز سابقهٔ اجرایی وجود ندارد</string>
+    <string name="today_workbench_discoveries">یافته‌های تازه</string>
+</resources>

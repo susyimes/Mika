@@ -266,14 +266,14 @@ class ChatCopyTest {
         assertEquals("补充或改要求…", ChatCopy.placeholder(ComposerMode.Busy, hasHistory = true))
     }
 
-    @Test fun drawerSectionsGroupsProjectChatsAndIncludesThemInSelectableIds() {
+    @Test fun drawerSectionsKeepProjectChatsInOrdinarySideChatGroups() {
         val p1 = com.wangzan101.mika.chat.Project(id = "p1", name = "科研")
         val p2 = com.wangzan101.mika.chat.Project(id = "p2", name = "空项目")
         val all = listOf(
-            ConversationSummary("c-p1-recent", "普通成员", 10L, projectId = p1.id),
-            ConversationSummary("c-p1-pinned", "置顶成员", 5L, pinnedAt = 99L, projectId = p1.id),
             ConversationSummary("c-solo", "独立对话", 20L),
             ConversationSummary("c-orphan", "已删项目的对话", 15L, projectId = "missing"),
+            ConversationSummary("c-p1-recent", "普通成员", 10L, projectId = p1.id),
+            ConversationSummary("c-p1-pinned", "置顶成员", 5L, pinnedAt = 99L, projectId = p1.id),
         )
         val s = drawerSections(
             all,
@@ -284,11 +284,10 @@ class ChatCopyTest {
             zone = zone,
             projects = listOf(p1, p2),
         )
-        assertEquals(2, s.projects.size)
-        assertEquals(listOf("c-p1-pinned", "c-p1-recent"), s.projects[0].rows.map { it.id })
-        assertEquals(listOf("科研", "科研"), s.projects[0].rows.map { it.projectName })
-        assertEquals(emptyList<String>(), s.projects[1].rows.map { it.id })
-        assertEquals(listOf("c-solo", "c-orphan"), s.recent.map { it.id })
+        assertEquals(listOf("c-p1-pinned"), s.pinned.map { it.id })
+        assertEquals(listOf("c-solo", "c-orphan", "c-p1-recent"), s.recent.map { it.id })
+        assertEquals("科研", s.pinned.single().projectName)
+        assertEquals("科研", s.recent.last().projectName)
         assertEquals(setOf("c-p1-pinned", "c-p1-recent", "c-solo", "c-orphan"), drawerSelectableIds(s, emptyList(), archivedView = false))
     }
 

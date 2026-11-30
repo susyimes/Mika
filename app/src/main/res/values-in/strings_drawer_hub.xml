@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">Buat aplikasi</string>
+    <string name="drawer_hub_create_app_draft">Saya ingin membuat aplikasi mini yang bisa dibuka di Mika untuk…</string>
+    <string name="drawer_hub_create_app_help">Jelaskan aplikasi mini yang ingin Anda buat di chat utama. Setelah siap, buka dari bilah samping.</string>
+</resources>

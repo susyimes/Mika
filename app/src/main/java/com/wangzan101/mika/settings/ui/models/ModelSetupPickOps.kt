@@ -13,6 +13,7 @@ import com.wangzan101.mika.settings.ModelOption
 import com.wangzan101.mika.settings.ModelOptions
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
+import com.wangzan101.mika.settings.ProviderPresets
 import com.wangzan101.mika.settings.RoleChoice
 import com.wangzan101.mika.settings.choose
 import com.wangzan101.mika.settings.configFor
@@ -46,7 +47,8 @@ import com.wangzan101.mika.settings.ui.models.ModelSetupViewModel.ProbeOutcome
 fun ModelSetupViewModel.useAsMain(providerId: String) {
     val p = store.provider(providerId) ?: return
     val options = ModelOptions.ofProvider(p, store.list())
-    val m = ModelOptions.defaultMain(options) ?: options.firstOrNull()?.id ?: return
+    val preferred = ProviderPresets.forBaseUrl(p.baseUrl)?.preferredMainModelId
+    val m = ModelOptions.defaultMain(options, preferredModelId = preferred) ?: options.firstOrNull()?.id ?: return
     pick(ModelRole.Main, providerId, m)
 }
 

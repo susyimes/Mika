@@ -1,0 +1,1 @@
+Start a side chat in an existing project's shared workspace. Write the first assistant message for the user and optionally give the chat a short title. Use the returned `url` verbatim as its Markdown link target. The current chat stays open.

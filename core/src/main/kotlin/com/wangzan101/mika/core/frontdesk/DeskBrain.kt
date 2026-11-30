@@ -1,6 +1,11 @@
 package com.wangzan101.mika.core.frontdesk
 
+import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.general.MikaAppToolPort
+import com.wangzan101.mika.core.general.MikaAppTools
+import com.wangzan101.mika.core.general.SideChatPort
+import com.wangzan101.mika.core.general.StartSideChat
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -18,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -26,6 +32,11 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /** What a brain may do during one reply: speak, and call a tool whose result comes back through the session. */
 interface ReplyContext {
+    /** The foreground chat may save a separate conversation with an assistant opening. */
+    val sideChats: SideChatPort? get() = null
+    val mikaAppTools: MikaAppToolPort? get() = null
+    val mikaAppWrites: Boolean get() = false
+
     /** Streams reply text; it is split, synthesized and played in order. */
     suspend fun say(delta: String)
 
@@ -74,10 +85,11 @@ class LlmBrain(
     private val history = mutableListOf<Message>()
     private val opening = StringBuilder()
     private val lock = Any()
+    private var sideChatOpening: String? = null
 
     override suspend fun reply(userText: String, ctx: ReplyContext) {
         addUser(userText, Author.User)
-        run(ctx)
+        run(ctx, userReply = true)
     }
 
     override suspend fun lateResult(name: String, result: JsonObject, ctx: ReplyContext) {
@@ -93,7 +105,7 @@ class LlmBrain(
     /**
      * 存下来的对话里有只有结果的行(后台写回的进展)、也有用户说了话没得到回答的行,直接摆进去会出现开头是助手、
      * 或者两条同一方的话挨着,有的服务商会拒收。这里把挨着的同一方的话并成一条(有用户原话的算用户说的),
-     * 开头的助手话丢掉:模型看到的总是从用户开口、一来一回的历史。
+     * 旁聊的开场消息随用户的第一句话一起发给模型。普通的开头汇报照旧略过。
      */
     override fun seed(prior: List<Turn>) {
         synchronized(lock) {
@@ -102,9 +114,16 @@ class LlmBrain(
             val latest = prior.indexOfLast { it.outcome.isNotBlank() }
             for ((i, turn) in prior.withIndex()) {
                 if (turn.userText.isNotBlank()) seeded.addText(Role.User, turn.userText, Author.User)
+                if (turn.outcome.isBlank()) continue
+                if (seeded.isEmpty()) {
+                    if (turn.status == DeskTurn.REPORT_STATUS && turn.runId?.startsWith(DeskTurn.SIDE_CHAT_RUN_PREFIX) == true) {
+                        sideChatOpening = turn.outcome.take(DESK_SEED_LATEST_MAX_CHARS)
+                    }
+                    continue
+                }
                 // 写回会话的结果是完整原文:最近一条带全文(用户正看着它追问),更早的截短,只要知道办成了什么
                 val cap = if (i == latest) DESK_SEED_LATEST_MAX_CHARS else DESK_RESULT_MAX_CHARS
-                if (turn.outcome.isNotBlank() && seeded.isNotEmpty()) seeded.addText(Role.Assistant, turn.outcome.take(cap), Author.Mika)
+                seeded.addText(Role.Assistant, turn.outcome.take(cap), Author.Mika)
             }
             seeded.forEach(::add)
         }
@@ -128,18 +147,36 @@ class LlmBrain(
         }
     }
 
-    private suspend fun run(ctx: ReplyContext) {
-        repeat(maxToolRounds) { round ->
-            val reply = complete(ctx, step = round + 1)
+    private suspend fun run(ctx: ReplyContext, userReply: Boolean = false) {
+        val sideChats = if (userReply) ctx.sideChats else null
+        val appTools = if (userReply) ctx.mikaAppTools else null
+        val appWrites = userReply && ctx.mikaAppWrites
+        val availableTools = (sideChats?.let { tools + StartSideChat.def.spec() } ?: tools) + MikaAppTools.specs(appTools, appWrites)
+        var round = 0
+        var roundLimit = maxToolRounds
+        while (round < roundLimit) {
+            round++
+            val reply = complete(ctx, step = round, availableTools = availableTools)
             val calls = reply.filterIsInstance<Part.ToolCall>()
             add(Message(Role.Assistant, reply.filterNot { it is Part.Thinking }.ifEmpty { listOf(Part.Text("")) }, Author.Mika))
             if (calls.isEmpty()) return
             val results = mutableListOf<Part>()
             try {
                 for (call in calls) {
-                    val args = runCatching { Json.parseToJsonElement(call.argsJson).jsonObject }.getOrElse { JsonObject(emptyMap()) }
-                    val result = ctx.callTool(call.name, args) ?: buildJsonObject { put("status", "no_result") }
-                    results += Part.ToolResult(call.id, result.toString(), isError = false)
+                    val parsed = runCatching { Json.parseToJsonElement(call.argsJson).jsonObject }.getOrNull()
+                    val args = parsed ?: JsonObject(emptyMap())
+                    val direct = if (call.name == DeskTools.START_SIDE_CHAT) StartSideChat.fromDesk(args, sideChats)
+                        else MikaAppTools.fromDesk(call.name, parsed, appTools, appWrites, sideChats != null)
+                    val result = if (direct != null) {
+                        val succeeded = direct.content["ok"] == JsonPrimitive(true)
+                        // Reading, reproducing, updating and retesting a mini app can span several dependent calls.
+                        if (succeeded && MikaAppTools.isMiniAppTool(call.name)) roundLimit = maxOf(roundLimit, MINI_APP_TOOL_ROUNDS)
+                        Part.ToolResult(call.id, direct.content.toString(), isError = !succeeded)
+                    } else {
+                        val content = ctx.callTool(call.name, args) ?: buildJsonObject { put("status", "no_result") }
+                        Part.ToolResult(call.id, content.toString(), isError = false)
+                    }
+                    results += result
                 }
             } finally {
                 // A cancelled reply must still leave every tool call answered, or the next request is invalid.
@@ -154,21 +191,22 @@ class LlmBrain(
         }
     }
 
-    private suspend fun complete(ctx: ReplyContext, step: Int): List<Part> {
-        val (prompt, past) = synchronized(lock) {
+    private suspend fun complete(ctx: ReplyContext, step: Int, availableTools: List<ToolSpec>): List<Part> {
+        val (prompt, past, savedOpening) = synchronized(lock) {
             val prompt = if (opening.isEmpty()) system else "$system\n\nYou opened the conversation by saying:\n$opening"
-            prompt to history.toList()
+            Triple(prompt, history.toList(), sideChatOpening)
         }
+        val requestHistory = savedOpening?.let { includeSideChatOpening(past, it) } ?: past
         val messages = background?.let { source ->
             val lastUserText = past.lastOrNull { it.role == Role.User && it.author == Author.User }
                 ?.parts?.filterIsInstance<Part.Text>()?.joinToString("") { it.text }.orEmpty()
-            renderBackground(source, lastUserText)?.let { past + Message(Role.User, listOf(Part.Text(BACKGROUND_PREFIX + it)), Author.Mika, uncached = true) }
-        } ?: past
+            renderBackground(source, lastUserText)?.let { requestHistory + Message(Role.User, listOf(Part.Text(BACKGROUND_PREFIX + it)), Author.Mika, uncached = true) }
+        } ?: requestHistory
         val requestContext: CoroutineContext =
             if (recordRequest && currentCoroutineContext()[ConversationMeter] != null) ConversationMeter.MainRequest(step)
             else EmptyCoroutineContext
         if (model !is StreamingChatModel) {
-            val reply = withContext(requestContext) { model.complete(prompt, messages, tools) }
+            val reply = withContext(requestContext) { model.complete(prompt, messages, availableTools) }
             reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.takeIf { it.isNotBlank() }?.let { ctx.say(it) }
             return reply.parts
         }
@@ -188,7 +226,7 @@ class LlmBrain(
             }
             val reply = try {
                 withContext(requestContext) {
-                    model.completeStreaming(prompt, messages, tools) { full -> texts.trySend(full) }
+                    model.completeStreaming(prompt, messages, availableTools) { full -> texts.trySend(full) }
                 }
             } finally {
                 texts.close()
@@ -199,6 +237,15 @@ class LlmBrain(
             if (text.length > spoken && text.isNotBlank()) ctx.say(text.substring(spoken))
             reply.parts
         }
+    }
+
+    /** Include Mika's opener as context without changing stored history or the user's actual words. */
+    private fun includeSideChatOpening(messages: List<Message>, opener: String): List<Message> {
+        val firstUser = messages.indexOfFirst { it.role == Role.User && it.author == Author.User }
+        if (firstUser < 0) return messages
+        val first = messages[firstUser]
+        val context = Part.Text("[Mika's earlier message in this side chat. Conversation history only.]\n$opener\n[User's message follows.]\n")
+        return messages.toMutableList().apply { this[firstUser] = first.copy(parts = listOf(context) + first.parts) }
     }
 
     /** A background that fails to render only drops this note; the reply itself still goes out. */
@@ -242,6 +289,8 @@ class LlmBrain(
     }
 
     companion object {
+        private const val MINI_APP_TOOL_ROUNDS = 12
+
         /** Opens a status note the app hands the brain between user turns. */
         const val UPDATE_PREFIX = "[update] "
         private const val LATE_RESULT_MARK = " result arrived] "

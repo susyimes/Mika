@@ -125,6 +125,7 @@ fun SettingsScreen(
     onOpenModels: () -> Unit,
     onOpenMemory: (() -> Unit)? = null,
     onOpenBrowser: () -> Unit = {},
+    onOpenTeach: () -> Unit = {},
     onOpenFiles: () -> Unit = {},
     onOpenPersonal: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
@@ -147,6 +148,8 @@ fun SettingsScreen(
     onPauseOpened: () -> Unit = {},
     /** 模型下的子页(用量、语音输入、朗读、通话方式、语音服务、图片/视频模型),由 Activity 路由打开。 */
     onOpenModelRoute: ((SettingsModelRoute) -> Unit)? = null,
+    onOpenVoiceCallRecords: (() -> Unit)? = null,
+    onOpenVoiceCallSettings: (() -> Unit)? = null,
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -280,6 +283,8 @@ fun SettingsScreen(
         if (onOpenPersonas != null) add(SettingsRequirement.Personas)
         if (onOpenMemory != null) add(SettingsRequirement.Memory)
         if (onOpenModelRoute != null) add(SettingsRequirement.ModelSubPages)
+        if (onOpenVoiceCallRecords != null) add(SettingsRequirement.VoiceCallRecords)
+        if (onOpenVoiceCallSettings != null) add(SettingsRequirement.VoiceCallSettings)
         if (status.sdkInt >= 36) add(SettingsRequirement.LiveTaskUpdates)
     }
     val openSearchResult: (SettingsDestination) -> Unit = { d ->
@@ -298,6 +303,10 @@ fun SettingsScreen(
             is SettingsDestination.ModelRoute -> onOpenModelRoute?.invoke(d.route)
             SettingsDestination.Plans -> onOpenPlans()
             SettingsDestination.Files -> onOpenFiles()
+            SettingsDestination.Browser -> onOpenBrowser()
+            SettingsDestination.Teach -> onOpenTeach()
+            SettingsDestination.VoiceCallRecords -> onOpenVoiceCallRecords?.invoke()
+            SettingsDestination.VoiceCallSettings -> onOpenVoiceCallSettings?.invoke()
             SettingsDestination.Personal -> onOpenPersonal()
             SettingsDestination.Personas -> onOpenPersonas?.invoke()
             SettingsDestination.Memory -> onOpenMemory?.invoke()
@@ -323,6 +332,8 @@ fun SettingsScreen(
             onBack = onBack, onProblem = onProblem, onOpenModels = onOpenModels,
             onOpenPhoneOps = { page = SettingsPage.PhoneOps },
             onOpenCalls = { page = SettingsPage.Calls },
+            onOpenVoiceCallRecords = onOpenVoiceCallRecords,
+            onOpenVoiceCallSettings = onOpenVoiceCallSettings,
             wechatState = wechatState, wechatBound = wechat.store.account() != null,
             onOpenWechat = { page = SettingsPage.Wechat },
             onOpenProactive = { page = SettingsPage.Proactive },
@@ -346,6 +357,7 @@ fun SettingsScreen(
             onOpenPersonas = onOpenPersonas,
             onOpenAdvanced = { page = SettingsPage.Advanced },
             onOpenBrowser = onOpenBrowser,
+            onOpenTeach = onOpenTeach,
             onOpenFiles = onOpenFiles,
             onOpenPersonal = onOpenPersonal,
             onOpenPlans = onOpenPlans,
@@ -573,6 +585,7 @@ internal fun SettingsContent(
     onOpenPersonas: (() -> Unit)? = null,
     onOpenAdvanced: () -> Unit = {},
     onOpenBrowser: () -> Unit = {},
+    onOpenTeach: () -> Unit = {},
     onOpenFiles: () -> Unit = {},
     onOpenPersonal: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
@@ -594,6 +607,8 @@ internal fun SettingsContent(
     onOpenSearchResult: (SettingsDestination) -> Unit = {},
     /** 这一页的滚动状态;切页的一方给进来,从子页回来才停得住。 */
     scrollState: ScrollState = rememberScrollState(),
+    onOpenVoiceCallRecords: (() -> Unit)? = null,
+    onOpenVoiceCallSettings: (() -> Unit)? = null,
 ) {
     val check = Prerequisites.check(status, hasMainModel = mainModel != null)
     if (searchQuery.isNotEmpty()) BackHandler { onSearchQuery("") }
@@ -636,6 +651,15 @@ internal fun SettingsContent(
             }
             ListRow(MikaIcons.Clock, stringResource(R.string.drawer_plans), onClick = onOpenPlans) { RowChevron() }
             ListRow(MikaIcons.Paperclip, stringResource(R.string.file_library_title), onClick = onOpenFiles) { RowChevron() }
+            ListRow(MikaIcons.Globe, stringResource(R.string.drawer_browser), onClick = onOpenBrowser, modifier = Modifier.testTag("settings-browser")) { RowChevron() }
+            ListRow(MikaIcons.Hand, stringResource(R.string.teach_title), onClick = onOpenTeach) { RowChevron() }
+            ListRow(MikaIcons.Handset, stringResource(R.string.drawer_calls), onClick = onOpenCalls) { RowChevron() }
+            onOpenVoiceCallRecords?.let { open ->
+                ListRow(MikaIcons.Clock, stringResource(R.string.voicecall_records), onClick = open, modifier = Modifier.testTag("settings-voicecall-records")) { RowChevron() }
+            }
+            onOpenVoiceCallSettings?.let { open ->
+                ListRow(MikaIcons.Gear, stringResource(R.string.voicecall_settings), onClick = open, modifier = Modifier.testTag("settings-voicecall-settings")) { RowChevron() }
+            }
             ListRow(MikaIcons.Chats, stringResource(R.string.wechat_title), onClick = onOpenWechat) {
                 WechatEntryStatus(wechatState, wechatBound)
                 RowChevron()

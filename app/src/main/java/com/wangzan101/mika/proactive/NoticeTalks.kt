@@ -42,19 +42,28 @@ class NoticeTalks(
 
     /**
      * 用户点开了提醒:把 [board] 里还没看的几条(新的在前)交给 [draft] 写成一条消息,放进今天的提醒对话,这几条记为看过。
-     * 返回那个对话的 id。[draft] 给 null(没有可写的):什么都不写,返回今天已有的提醒对话(没有为 null)。
+     * 工作台点开单条时传 [hint]，只写同一键、同一发出时间的未读提醒。这条已读、消失或更新时返回 null。
+     * 返回那个对话的 id。批量点开时，[draft] 给 null 就返回今天已有的提醒对话（没有为 null）。
      *
      * 一次只做一个:连点两下、两个入口同时点,后一个要等前一个写完、记为看过,所以同样几条不会写两遍。
      * 只把消息里列出来的那几条记为看过([Draft.shown];写的过程中新来的、一条消息列不下的都不算——再点一次接着列)。
      * 写对话文件在 [io] 上;写不进去照常抛出,那几条不算看过。
      */
-    suspend fun open(board: NoticeHints, nowMs: Long, draft: (List<NoticeHint>) -> Draft?): String? = lock.withLock {
-        val fresh = board.state.value.list.filter { !it.seen }
-        var shown = 0
+    suspend fun open(
+        board: NoticeHints,
+        nowMs: Long,
+        hint: NoticeHint? = null,
+        readable: (NoticeHint) -> Boolean = { true },
+        draft: (List<NoticeHint>) -> Draft?,
+    ): String? = lock.withLock {
         withContext(io) {
-            val d = draft(fresh) ?: return@withContext today(nowMs)
-            post(d.message, d.title, nowMs).also { shown = d.shown.coerceIn(0, fresh.size) }
-        }.also { board.markSeen(fresh.take(shown)) }
+            val fresh = board.state.value.list.filter {
+                !it.seen && (hint == null || it.key == hint.key && it.postedAtMs == hint.postedAtMs) && readable(it)
+            }
+            if (hint != null && fresh.isEmpty()) return@withContext null
+            val d = draft(fresh) ?: return@withContext if (hint == null) today(nowMs) else null
+            post(d.message, d.title, nowMs).also { board.markSeen(fresh.take(d.shown.coerceIn(0, fresh.size))) }
+        }
     }
 
     /** 今天的提醒对话;没开过、已经是昨天的、被删了的为 null。 */

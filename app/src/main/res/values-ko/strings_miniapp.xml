@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">미니 앱</string>
+    <string name="miniapp_library_empty">아직 미니 앱이 없습니다. 채팅에서 Mika에게 만들어 달라고 요청할 수 있습니다.</string>
+    <string name="miniapp_not_found">이 미니 앱을 찾을 수 없습니다.</string>
+    <string name="miniapp_delete_title">이 미니 앱을 삭제할까요?</string>
+    <string name="miniapp_delete_body">‘%1$s’이(가) 파일과 사이드바에서 삭제됩니다. 삭제하면 복구할 수 없습니다.</string>
+    <string name="miniapp_delete_conflict">이 미니 앱이 업데이트되었습니다. 다시 길게 눌러 확인하세요.</string>
+    <string name="miniapp_delete_failed">이 미니 앱을 삭제할 수 없습니다. 다시 시도하세요.</string>
+</resources>

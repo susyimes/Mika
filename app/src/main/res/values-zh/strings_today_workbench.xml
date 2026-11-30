@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">工作台</string>
+    <string name="today_workbench_records">运行记录</string>
+    <string name="today_workbench_pending">待处理</string>
+    <string name="today_workbench_due_plans">今日临期计划</string>
+    <string name="today_workbench_important_results">重要结果</string>
+    <string name="today_workbench_no_pending">没有需要你处理的任务</string>
+    <string name="today_workbench_no_records">暂无运行记录</string>
+    <string name="today_workbench_discoveries">新发现</string>
+</resources>

@@ -14,6 +14,12 @@ sealed interface ChatTarget {
     /** 这一轮的结果卡片。 */
     data class Status(val turnIndex: Int) : ChatTarget
 
+    /** 工作台里的运行。根据运行编号定位到当前的状态卡。 */
+    data class RunStatus(val runId: String) : ChatTarget
+
+    /** 工作台里的前台任务需要用户处理时，对应所属对话的问题卡。 */
+    data class DeskNeed(val taskId: String) : ChatTarget
+
     /** 一通语音通话开头那行(从通话页的「通话记录」跳过来)。 */
     data class Call(val callId: String) : ChatTarget
 }

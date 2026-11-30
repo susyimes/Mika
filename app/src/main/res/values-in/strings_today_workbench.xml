@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">Ruang kerja</string>
+    <string name="today_workbench_records">Riwayat</string>
+    <string name="today_workbench_pending">Perlu perhatian</string>
+    <string name="today_workbench_due_plans">Rencana yang jatuh tempo hari ini</string>
+    <string name="today_workbench_important_results">Hasil penting</string>
+    <string name="today_workbench_no_pending">Tidak ada tugas yang perlu Anda tangani</string>
+    <string name="today_workbench_no_records">Belum ada riwayat eksekusi</string>
+    <string name="today_workbench_discoveries">Temuan baru</string>
+</resources>

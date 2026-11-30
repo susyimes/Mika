@@ -1,29 +1,24 @@
 package com.wangzan101.mika.ui
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wangzan101.mika.ChineseUi
+import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.DeleteImpact
-import com.wangzan101.mika.chat.ProjectDeleteImpact
 import com.wangzan101.mika.chat.ProjectStore
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.miniapp.MiniAppSummary
 import com.wangzan101.mika.settings.Prerequisites
 import com.wangzan101.mika.settings.RecommendedTaskStore
 import com.wangzan101.mika.takeover.Takeover
@@ -31,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,10 +39,7 @@ import com.wangzan101.mika.chat.ui.ChatViewModel
 import com.wangzan101.mika.chat.ui.ChatWithDrawer
 import com.wangzan101.mika.chat.ui.TaskActions
 
-/**
- * 侧栏项目分组 UI 测试:新建项目并在其中发起对话、聊天页顶部显示项目胶囊、
- * 折叠/展开项目、重命名项目、以及删除项目时清理成员对话并保留独立对话。
- */
+/** 项目不占侧栏入口，成员旁聊仍可浏览、搜索并打开。 */
 @RunWith(AndroidJUnit4::class)
 class ProjectDrawerUiTest {
     @get:Rule(order = Int.MIN_VALUE) val chinese = ChineseUi()
@@ -59,7 +52,6 @@ class ProjectDrawerUiTest {
     private val recommendations = RecommendedTaskStore(File(context.cacheDir, "recommendations-" + UUID.randomUUID())).also {
         it.ensureLoaded { emptyList() }
     }
-    private val removedProjects = mutableListOf<String>()
 
     private val actions = object : TaskActions {
         override fun start(goal: String, conversationId: String) {}
@@ -74,9 +66,7 @@ class ProjectDrawerUiTest {
         override fun decline(key: Int) {}
     }
 
-    private fun vm(
-        projectImpact: ProjectDeleteImpact = ProjectDeleteImpact(conversations = 0, runningTasks = 0, schedules = 0),
-    ) = ChatViewModel(
+    private fun vm() = ChatViewModel(
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
         MutableStateFlow(TaskState.Idle),
         MutableStateFlow(Takeover.Stage.None),
@@ -88,20 +78,23 @@ class ProjectDrawerUiTest {
         sandboxReady = MutableStateFlow(false),
         io = Dispatchers.Main.immediate,
         projectStore = projects,
-        projectDeletionImpact = { projectImpact },
-        removeProject = { id ->
-            removedProjects += id
-            store.list(includeArchived = true).filter { it.projectId == id }.forEach { store.delete(it.id) }
-            projects.delete(id)
-        },
     )
 
-    private fun show(vm: ChatViewModel, drawerOpen: Boolean) {
+    private fun show(
+        vm: ChatViewModel,
+        drawerOpen: Boolean,
+        showDestinations: Boolean = false,
+        savedApps: List<MiniAppSummary> = emptyList(),
+    ) {
+        val miniApps = flowOf(savedApps)
         compose.setContent {
+            val open: (() -> Unit)? = if (showDestinations) ({}) else null
             ChatWithDrawer(
                 vm, Prerequisites.Check(emptyList()), reduceMotion = true,
                 conversations = { store.list(includeArchived = true) }, conversationChanges = store.changes, conversationTitle = store::title,
-                onSettings = {}, reopen = drawerOpen,
+                onSettings = {}, reopen = drawerOpen, search = store.search,
+                onOpenTasks = open, onOpenLibrary = open, onOpenBrowser = open, onCreateApp = open,
+                miniApps = miniApps, onOpenMiniApp = { },
             ) { open ->
                 ChatScreen(
                     vm, Prerequisites.Check(emptyList()), MutableStateFlow(null), MutableStateFlow(false),
@@ -112,76 +105,65 @@ class ProjectDrawerUiTest {
         compose.waitForIdle()
     }
 
-    @Test fun createProjectShowsPillAndSupportsQuickNewChatFromHeader() {
+    @Test fun destinationOrderKeepsMainConversationImmediatelyBelowSearch() {
+        store.append("side", Turn("现有旁聊", "好", "succeeded"))
+        store.setTitle("side", "现有旁聊")
         val vm = vm()
-        show(vm, drawerOpen = true)
+        show(vm, drawerOpen = true, showDestinations = true, savedApps = listOf(
+            MiniAppSummary("counter", "计数器", null, emoji = "🧮"),
+        ))
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("drawer-miniapp-counter")).fetchSemanticsNodes().isNotEmpty() }
 
-        compose.onNodeWithTag("drawer-new-project").performClick()
-        compose.onNodeWithTag("project-name-field").performTextReplacement("Mika 研发")
-        compose.onNodeWithTag("confirm-create-project").performClick()
-        compose.waitForIdle()
-
-        val created = projects.projects.value.single()
-        assertEquals("Mika 研发", created.name)
-        assertEquals(created.id, vm.ui.value.projectId)
-        compose.onNode(hasText("Mika 研发") and hasAnyAncestor(hasTestTag("chat-project-pill"))).assertIsDisplayed()
-
-        compose.onNodeWithContentDescription("菜单").performClick()
-        compose.onNode(hasTestTag("project-header") and hasText("Mika 研发")).assertExists()
-        compose.onNode(hasTestTag("project-new-chat") and hasAnyAncestor(hasTestTag("drawer"))).performClick()
-        compose.waitForIdle()
-
-        assertEquals(created.id, vm.ui.value.projectId)
-        compose.onNode(hasText("Mika 研发") and hasAnyAncestor(hasTestTag("chat-project-pill"))).assertIsDisplayed()
+        val expectedOrder = listOf(
+            "drawer-search", "drawer-main-chat", "drawer-tasks",
+            "drawer-library", "drawer-browser", "drawer-create-app", "drawer-miniapp-counter", "drawer-side-chats",
+        )
+        expectedOrder.zipWithNext().forEach { (above, below) ->
+            val previous = compose.onNodeWithTag(above).fetchSemanticsNode().boundsInRoot
+            val next = compose.onNodeWithTag(below).fetchSemanticsNode().boundsInRoot
+            assertTrue("$above should appear above $below", previous.bottom <= next.top)
+        }
+        compose.onNodeWithTag("drawer-activity").assertDoesNotExist()
+        compose.onNodeWithTag("drawer-ideas").assertDoesNotExist()
+        compose.onNodeWithTag("drawer-miniapps").assertDoesNotExist()
+        compose.onNodeWithText(appString(R.string.drawer_recent)).assertDoesNotExist()
+        val createHelp = compose.onNodeWithText(appString(R.string.drawer_hub_create_app_help))
+        createHelp.assertIsDisplayed()
+        val miniApp = compose.onNode(hasTestTag("drawer-miniapp-counter") and hasText("🧮") and hasText("计数器"))
+        assertTrue(createHelp.fetchSemanticsNode().boundsInRoot.bottom <= miniApp.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNode(hasTestTag("conversation-row") and hasText("现有旁聊")).assertExists()
+        compose.onNodeWithTag("drawer-main-chat").performClick()
+        compose.waitUntil(5_000) { vm.ui.value.conversationId == ConversationStore.MAIN_ID }
     }
 
-    @Test fun collapseRenameAndDeleteProjectRemoveMembersOnly() {
+    @Test fun projectChatsStayVisibleAndSearchableWithoutProjectControls() {
         val existing = projects.create("客户端").getOrThrow()
         store.append("c1", Turn("架构讨论", "好", "succeeded"))
         store.setTitle("c1", "架构讨论")
         store.setProject("c1", existing.id)
+        store.setPinned("c1", true)
         store.append("c2", Turn("成员聊天", "好", "succeeded"))
         store.setTitle("c2", "成员聊天")
         store.setProject("c2", existing.id)
         store.append("c3", Turn("独立对话", "好", "succeeded"))
         store.setTitle("c3", "独立对话")
 
-        val vm = vm(projectImpact = ProjectDeleteImpact(conversations = 2, runningTasks = 1, schedules = 2))
+        val vm = vm()
         show(vm, drawerOpen = true)
 
-        // 展开/收起项目会隐藏和重新显示成员对话
-        compose.onNode(hasTestTag("conversation-row") and hasText("成员聊天")).assertExists()
-        compose.onNode(hasTestTag("project-header") and hasText("客户端")).performClick()
-        compose.waitForIdle()
-        assertEquals(0, compose.onAllNodesWithText("成员聊天").fetchSemanticsNodes().size)
-        compose.onNode(hasTestTag("project-header") and hasText("客户端")).performClick()
-        compose.waitForIdle()
-        compose.onNode(hasTestTag("conversation-row") and hasText("成员聊天")).assertExists()
-
-        // 长按项目头重命名为「端侧内核」
-        compose.onNode(hasTestTag("project-header") and hasText("客户端")).performTouchInput { longClick() }
-        compose.onNodeWithTag("project-menu-rename").performClick()
-        compose.onNodeWithTag("project-name-field").performTextReplacement("端侧内核")
-        compose.onNodeWithTag("confirm-rename-project").performClick()
-        compose.waitForIdle()
-        compose.onNode(hasTestTag("project-header") and hasText("端侧内核")).assertExists()
-
-        // 长按项目头删除项目:确认弹窗写明影响并保留原有对话
-        compose.onNode(hasTestTag("project-header") and hasText("端侧内核")).performTouchInput { longClick() }
-        compose.onNodeWithTag("project-menu-delete").performClick()
-        compose.onNodeWithTag("delete-project-body").assertExists()
-        val body = compose.onNodeWithTag("delete-project-body").fetchSemanticsNode().config
-            .getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-        assertTrue(body, "端侧内核" in body && "停止" in body && "2" in body)
-
-        compose.onNodeWithTag("confirm-delete-project").performClick()
-        compose.waitUntil(5_000) { existing.id in removedProjects }
-        compose.waitForIdle()
-
-        assertEquals(0, compose.onAllNodesWithText("端侧内核").fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("架构讨论").fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("成员聊天").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("drawer-new-project").assertDoesNotExist()
+        compose.onNodeWithTag("project-header").assertDoesNotExist()
+        compose.onNode(hasTestTag("conversation-row") and hasText("架构讨论")).assertExists()
+        val member = hasTestTag("conversation-row") and hasText("成员聊天")
+        compose.onNode(member).assertExists()
         compose.onNode(hasTestTag("conversation-row") and hasText("独立对话")).assertExists()
+
+        compose.onNodeWithTag("drawer-search").performTextReplacement("成员聊天")
+        compose.waitUntil(5_000) { compose.onAllNodes(member and hasText("客户端")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(member).performClick()
+        compose.waitUntil(5_000) { vm.ui.value.conversationId == "c2" }
+        assertEquals(existing.id, vm.ui.value.projectId)
+        compose.onNode(hasText("客户端") and hasAnyAncestor(hasTestTag("chat-project-pill"))).assertIsDisplayed()
     }
 
     @Test fun archivedListShowsProjectNameForProjectChats() {

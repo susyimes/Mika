@@ -31,6 +31,8 @@ import com.wangzan101.mika.core.tool.PluginScriptTool
 import com.wangzan101.mika.core.tool.PluginToolSpec
 import com.wangzan101.mika.core.tool.ScriptRunner
 import com.wangzan101.mika.core.general.GeneralGroup
+import com.wangzan101.mika.core.general.SideChatPort
+import com.wangzan101.mika.core.general.MikaAppToolPort
 import com.wangzan101.mika.core.learn.knowledge.GuideCatalog
 import com.wangzan101.mika.core.learn.memory.MemoryStore
 import com.wangzan101.mika.core.run.record.RunRecords
@@ -193,6 +195,11 @@ fun toolDispatcher(
     pluginArgsDir: File = File(System.getProperty("java.io.tmpdir"), "mika-plugin-args"),
     /** Streams a document from a system-granted folder to this task's workspace. */
     folderFileImporter: FolderFileImporter? = null,
+    /** 保存一条由 Mika 发起的旁聊，当前会话保持打开。 */
+    sideChats: SideChatPort? = null,
+    /** Mika 本地数据与操作，仅接受有人参与的本机任务。 */
+    mikaAppTools: MikaAppToolPort? = null,
+    mikaAppWrites: Boolean = false,
 ): ToolDispatcher {
     val attendedUi = runSpec.provenance.origin == RunOrigin.Ui && runSpec.provenance.attendance != Attendance.Unattended
     val helper = deviceFiles?.takeIf { attendedUi && (runSpec.capabilities == null || DEVICE_FILES in runSpec.capabilities) }
@@ -203,7 +210,10 @@ fun toolDispatcher(
     }?.let { com.wangzan101.mika.core.cap.sandbox.WorkspaceScreenshots(it, workspace) }
     val config = ToolConfig(visionEnabled, skills, recordFrames, vision, inlineScreen, adaptiveVision, memory, profile, utterances, conversationId,
         imageOps, scheduleTrigger, scheduleAdmin, runSpec, childHost, userScreens, personalSkills, selfConfig, runRecords, webSearch, self, selfOperate,
-        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices)
+        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices,
+        sideChats = sideChats?.takeIf { attendedUi && !runSpec.readOnly },
+        mikaAppTools = mikaAppTools?.takeIf { attendedUi },
+        mikaAppWrites = mikaAppWrites && attendedUi && !runSpec.readOnly)
     val providers: List<CapabilityProvider> = listOf(
         object : CapabilityProvider {
             override val id = PHONE

@@ -69,9 +69,16 @@ object ModelOptions {
             )
             .map { it.first.id }
 
-    /** 默认选的主模型:[candidates] 的第一个;一个都没有就挑第一个可当主模型的。 */
-    fun defaultMain(options: List<ModelOption>, familyTokens: List<String> = emptyList()): String? =
-        candidates(options, familyTokens).firstOrNull() ?: options.firstOrNull { it.canBeMain }?.id
+    /** 优先用预设偏好的可用候选,再按 [candidates] 的顺序选。 */
+    fun defaultMain(
+        options: List<ModelOption>,
+        familyTokens: List<String> = emptyList(),
+        preferredModelId: String? = null,
+    ): String? {
+        val ordered = candidates(options, familyTokens)
+        return preferredModelId?.takeIf { it in ordered }
+            ?: ordered.firstOrNull() ?: options.firstOrNull { it.canBeMain }?.id
+    }
 
     /** 地址对得上的预设的自家模型词;认不出地址为空。 */
     fun familyOf(baseUrl: String): List<String> = ProviderPresets.forBaseUrl(baseUrl.trim())?.familyTokens.orEmpty()

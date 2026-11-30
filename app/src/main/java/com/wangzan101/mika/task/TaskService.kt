@@ -57,6 +57,12 @@ internal fun Notification.Builder.alertQuietly(): Notification.Builder =
 internal fun Notification.Builder.applyScheduledQuietHours(context: Context): Notification.Builder =
     if (FeatureFlags.get(context).scheduledQuietHours().isQuietAt(LocalTime.now())) alertQuietly() else this
 
+internal fun Notification.Builder.applyResultAlerts(context: Context, scheduled: Boolean = false): Notification.Builder = when {
+    scheduled -> applyScheduledQuietHours(context)
+    FeatureFlags.get(context).taskResultAlerts() -> this
+    else -> alertQuietly()
+}
+
 private const val QUIET_GROUP = "com.wangzan101.mika.quiet"
 
 /**
@@ -336,25 +342,25 @@ class TaskService : Service() {
         internal fun nextResultId() = ID_RESULT_FIRST + resultCount.getAndIncrement() % RESULT_IDS
 
         /**
-         * 结果与提示发成通知(服务里的与 App 启动时恢复用的共用);[resultId] 是结果通知的编号。
+         * 结果与提示发成通知(服务里的与 App 启动时恢复用的共用)。投递 ID 也用于替换同一条系统通知。
          * [ownResult] 为 false 时结果不发通知:前台正跟着这次运行,由它汇报(见 [ownResultNotice])。
          */
-        internal fun notifyDelivery(context: Context, delivery: Delivery, resultId: Int, scheduled: Boolean = false, ownResult: Boolean = true): SendOutcome {
+        internal fun notifyDelivery(context: Context, delivery: Delivery, scheduled: Boolean = false, ownResult: Boolean = true): SendOutcome {
             val nm = context.getSystemService(NotificationManager::class.java)
             when (delivery) {
                 // Mika 在前台(用户正看着聊天页)时不弹任务完成通知,结果只在应用内展示;切到别的 App 才保留通知(#731)。
-                is Delivery.Result -> if (!MainActivity.foreground && ownResult) nm.notify(resultId, Notification.Builder(context, CHANNEL_RESULT)
+                is Delivery.Result -> if (!MainActivity.foreground && ownResult) nm.notify("delivery:${delivery.id}", 0, Notification.Builder(context, CHANNEL_RESULT)
                     .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(delivery.title)
                     .setContentText(delivery.text)
                     .setStyle(Notification.BigTextStyle().bigText(delivery.text))
                     .setContentIntent(openApp(context, delivery.threadId))
-                    .setAutoCancel(true)
-                    .apply { if (scheduled) applyScheduledQuietHours(context) }
+                    .setAutoCancel(true).setOnlyAlertOnce(true)
+                    .applyResultAlerts(context, scheduled)
                     .build())
-                is Delivery.Notice -> nm.notify(nextResultId(), Notification.Builder(context, CHANNEL_RESULT)
+                is Delivery.Notice -> nm.notify("delivery:${delivery.id}", 0, Notification.Builder(context, CHANNEL_RESULT)
                     .setSmallIcon(R.drawable.ic_notification).setContentTitle("Mika")
-                    .setContentText(delivery.text).setContentIntent(openApp(context, delivery.threadId)).setAutoCancel(true)
+                    .setContentText(delivery.text).setContentIntent(openApp(context, delivery.threadId)).setAutoCancel(true).setOnlyAlertOnce(true)
                     .apply { if (scheduled) applyScheduledQuietHours(context) }
                     .build())
                 is Delivery.Ask, is Delivery.Progress, is Delivery.Image -> {}
@@ -418,7 +424,7 @@ class TaskService : Service() {
         const val CHANNEL_PROGRESS = "task_progress"
         const val CHANNEL_RESULT = "task_result_v2"
         internal const val OLD_CHANNEL_RESULT = "task_result"
-        /** 各通知频道建立时的级别;「需要你」(接管、提问、确认)和结果要弹出,进度保持安静。用户之后调低的,App 改不回来。 */
+        /** 结果频道支持计划提醒和可选的任务完成提醒。用户在系统调低频道级别后，App 无法调高。 */
         internal val CHANNEL_IMPORTANCE = mapOf(
             CHANNEL_PROGRESS to NotificationManager.IMPORTANCE_LOW,
             CHANNEL_RESULT to NotificationManager.IMPORTANCE_HIGH,

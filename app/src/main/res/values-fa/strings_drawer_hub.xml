@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">ایجاد برنامه</string>
+    <string name="drawer_hub_create_app_draft">می‌خواهم یک برنامهٔ کوچک بسازم که در Mika باز شود تا…</string>
+    <string name="drawer_hub_create_app_help">برنامهٔ کوچکی را که می‌خواهید بسازید در گفت‌وگوی اصلی توصیف کنید. پس از آماده شدن، آن را از نوار کناری باز کنید.</string>
+</resources>

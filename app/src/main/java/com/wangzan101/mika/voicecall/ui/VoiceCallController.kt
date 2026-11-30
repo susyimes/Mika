@@ -17,6 +17,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -484,6 +485,7 @@ fun VoiceCallHost(
     onGoConfigure: (VoiceCallGateStage) -> Unit,
     showPage: () -> Unit,
     hidePage: () -> Unit,
+    onOpenCallSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     SideEffect {
@@ -518,6 +520,7 @@ fun VoiceCallHost(
     }
 
     val gate = controller.stage as? VoiceCallStage.Gate ?: return
+    var showRecords by rememberSaveable { mutableStateOf(false) }
     VoiceCallGate(
         gate.stage,
         onRequestPermission = { permission.launch(Manifest.permission.RECORD_AUDIO) },
@@ -532,7 +535,27 @@ fun VoiceCallHost(
             onGoConfigure(gate.stage)
         },
         onCollapse = controller::collapse,
+        onOpenRecords = { showRecords = true },
+        onOpenCallSettings = {
+            controller.collapse()
+            onOpenCallSettings()
+        },
     )
+    if (showRecords) {
+        val deps = controller.deps
+        val conversationId = deps.conversationId()
+        val records by remember(conversationId) {
+            conversationId?.let(deps.calls) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+        }.collectAsState(emptyList())
+        CallRecordsSheet(records,
+            onPick = { callId ->
+                showRecords = false
+                controller.collapse()
+                if (conversationId != null) deps.openCallRecord(conversationId, callId)
+            },
+            onDismiss = { showRecords = false },
+        )
+    }
 }
 
 /**
@@ -540,7 +563,7 @@ fun VoiceCallHost(
  * 点任务卡在上面开「运行过程」,返回回到这里。没有通话可放(进程重建、通话已拆掉)时直接退出这一页,[onGone] 接导航。
  */
 @Composable
-fun VoiceCallScreen(controller: VoiceCallController, onGone: () -> Unit) {
+fun VoiceCallScreen(controller: VoiceCallController, onGone: () -> Unit, onOpenCallSettings: () -> Unit) {
     val call = (controller.stage as? VoiceCallStage.InCall)?.call
     if (call == null) {
         LaunchedEffect(Unit) { onGone() }
@@ -555,5 +578,6 @@ fun VoiceCallScreen(controller: VoiceCallController, onGone: () -> Unit) {
         onOpenTask = { controller.openTask(it.taskId, it.phase) },
         calls = calls,
         onOpenRecord = { deps.openCallRecord(call.conversationId, it) },
+        onOpenCallSettings = onOpenCallSettings,
     )
 }

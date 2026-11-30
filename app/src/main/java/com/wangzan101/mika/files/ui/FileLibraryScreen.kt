@@ -31,6 +31,8 @@ import com.wangzan101.mika.task.DeviceImportStore
 import kotlinx.coroutines.flow.catch
 import com.wangzan101.mika.ui.components.*
 import com.wangzan101.mika.ui.theme.MikaIcons
+import com.wangzan101.mika.ui.components.ListRow
+import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import kotlinx.coroutines.CancellationException
@@ -148,6 +150,7 @@ internal fun FileLibraryScreen(
         { context, viewModel, target, sources, progress -> LibraryFileActions.addAllToDraft(context, viewModel, target, sources, progress) },
     shareBatch: suspend (Context, List<LibraryFileHandle>, (Int, Int) -> Unit) -> LibraryShareOutcome =
         { context, sources, progress -> LibraryFileActions.shareAll(context, sources, progress) },
+    onOpenMiniApps: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val store = remember(conversationStore) { conversationStore ?: ConversationStore.shared(context) }
@@ -383,6 +386,15 @@ internal fun FileLibraryScreen(
                     onSelect = { selecting = true },
                 )
                 Column(Modifier.padding(horizontal = 16.dp)) {
+                    if (onOpenMiniApps != null) {
+                        ListRow(
+                            icon = MikaIcons.Apps,
+                            title = stringResource(R.string.miniapp_library_title),
+                            first = true,
+                            onClick = onOpenMiniApps,
+                            modifier = Modifier.testTag("file-library-miniapps"),
+                        ) { RowChevron() }
+                    }
                     SearchField(query, { query = it }, stringResource(R.string.file_library_search), Modifier.testTag("file-library-search"))
                     FlowRow(
                         Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),

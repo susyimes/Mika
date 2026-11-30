@@ -913,6 +913,44 @@ class DeskChatOpsTest {
         assertEquals(listOf("child-1"), h.port.cancelled)
     }
 
+    @Test fun returningToConversationRestoresCurrentReplyUntilItFinishes() = runTest {
+        val writeMore = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val brain = ScriptBrain({ _, ctx ->
+            ctx.say("first")
+            writeMore.await()
+            ctx.say(" second")
+            finish.await()
+            ctx.say(" done")
+        })
+        val h = harness(brain)
+        h.vm.openConversation("c")
+        assertTrue(h.vm.send("make an app", ok))
+        runCurrent()
+        val id = h.vm.ui.value.exchanges.single().runId
+
+        h.vm.openConversation("other")
+        writeMore.complete(Unit)
+        runCurrent()
+        assertTrue(h.vm.ui.value.exchanges.isEmpty())
+
+        h.vm.openConversation("c")
+        val working = h.vm.ui.value.exchanges.single()
+        assertEquals(id, working.runId)
+        assertEquals("first second", working.deskReply)
+        assertEquals(ExchangeStatus.Working, working.status)
+
+        h.vm.openConversation("other")
+        finish.complete(Unit)
+        runCurrent()
+        h.vm.openConversation("c")
+        val done = h.vm.ui.value.exchanges.single()
+        assertEquals(id, done.runId)
+        assertEquals("first second done", done.deskReply)
+        assertTrue(done.status is ExchangeStatus.Done)
+        assertEquals(id, h.store.turns("c").single().runId)
+    }
+
     @Test fun stoppingQueuedRepliesKeepsSentMessagesInOrder() = runTest {
         val gate = CompletableDeferred<Unit>()
         val brain = ScriptBrain({ _, ctx -> ctx.say("partial"); gate.await() })

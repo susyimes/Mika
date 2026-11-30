@@ -16,6 +16,8 @@ import com.wangzan101.mika.core.trigger.TriggerDefinition
 import com.wangzan101.mika.core.trigger.ScheduleAdmin
 import com.wangzan101.mika.core.run.ChildRunHost
 import com.wangzan101.mika.core.run.RunSpec
+import com.wangzan101.mika.core.general.SideChatPort
+import com.wangzan101.mika.core.general.MikaAppToolPort
 
 /** 本任务的配置(模型、技能、记忆、开关);能力各自的端口与开关在能力里。 */
 internal class ToolConfig(
@@ -56,6 +58,10 @@ internal class ToolConfig(
     val taskMemory: com.wangzan101.mika.core.learn.memory.TaskMemoryStore? = null,
     /** 这两天的通知原文和存着的各天、各周、各月的归纳(主动能力攒下的);给了才提供 notices_read。 */
     val notices: com.wangzan101.mika.core.proactive.NoticeSource? = null,
+    /** 保存一条由 Mika 发起的旁聊。 */
+    val sideChats: SideChatPort? = null,
+    val mikaAppTools: MikaAppToolPort? = null,
+    val mikaAppWrites: Boolean = false,
 )
 
 /** 一个任务里按规矩不收的记忆写入,到这么多条为止不计入连续失败;再多就照常计(见 [ToolContext.noteMemoryRefusal])。 */

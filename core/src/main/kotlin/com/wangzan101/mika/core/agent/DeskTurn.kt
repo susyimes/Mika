@@ -12,6 +12,8 @@ object DeskTurn {
 
     /** 聊天页前台那一轮的 [Turn.runId] 前缀:只用来认这一轮(界面上的和存下的对上),没有对应的运行记录。 */
     const val RUN_PREFIX = "desk:"
+    /** Mika 主动创建旁聊时保存的开场消息。 */
+    const val SIDE_CHAT_RUN_PREFIX = "desk:side-chat:"
 
     fun isDesk(t: Turn): Boolean = t.status == STATUS || t.status == REPORT_STATUS
 

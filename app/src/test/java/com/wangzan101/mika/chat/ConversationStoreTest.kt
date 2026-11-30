@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat
 
+import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.core.run.record.RunMetrics
@@ -33,6 +34,58 @@ import java.io.IOException
 
 class ConversationStoreTest {
     @get:Rule val tmp = TemporaryFolder()
+
+    @Test fun sideChatPersistsAnAssistantMessageWithoutSelectingIt() = runBlocking {
+        val dir = tmp.newFolder()
+        val store = ConversationStore(dir, clock = { 123L })
+        val main = CurrentChat.Open(ConversationStore.MAIN_ID)
+        store.setCurrent(main)
+        val change = CompletableDeferred<String>()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { change.complete(store.changes.first()) }
+
+        val id = requireNotNull(store.startSideChat("  周五安排 ", " 我整理了三个选项。\n可以逐一看看。 "))
+        assertEquals(id, withTimeout(1_000) { change.await() })
+        job.join()
+
+        val reopened = ConversationStore(dir)
+        assertEquals(main, reopened.currentChat())
+        assertEquals(id, reopened.list().single().id)
+        assertEquals("周五安排", reopened.list().single().title)
+        val turn = reopened.turns(id).single()
+        assertEquals("", turn.userText)
+        assertEquals("我整理了三个选项。\n可以逐一看看。", turn.outcome)
+        assertEquals(DeskTurn.REPORT_STATUS, turn.status)
+        assertTrue(turn.deskTasks.isEmpty())
+        assertEquals(123L, turn.atMs)
+    }
+
+    @Test fun sideChatRequiresAnOpeningMessageAndReportsStorageFailure() {
+        val dir = tmp.newFolder()
+        val store = ConversationStore(dir)
+        assertNull(store.startSideChat("标题", "  "))
+        assertTrue(store.list().isEmpty())
+
+        val id = requireNotNull(store.startSideChat(null, "下面是简报。\n正文。"))
+        assertEquals("下面是简报", store.title(id))
+
+        val blocked = ConversationStore(tmp.newFile())
+        assertNull(blocked.startSideChat("标题", "开头"))
+        assertTrue(blocked.list().isEmpty())
+    }
+
+    @Test fun mainChatCannotBeArchivedDeletedOrMovedIntoAProject() {
+        val store = ConversationStore(tmp.newFolder())
+        val main = ConversationStore.MAIN_ID
+        assertFalse(store.exists(main))
+        store.append(main, Turn("主对话", "收到", "succeeded"))
+
+        assertFalse(store.setArchived(main, true))
+        assertTrue(store.autoArchiveCandidates().none { it.id == main })
+        assertThrows(IllegalArgumentException::class.java) { store.delete(main) }
+        assertFalse(store.setProject(main, "proj-1"))
+        assertNull(store.projectId(main))
+        assertEquals("主对话", store.turns(main).single().userText)
+    }
 
     // 前台派出去的后台任务编号随那一轮存下,读回来不变;没有这一项的旧记录读成空
     @Test fun turnTasksRoundTrip() {

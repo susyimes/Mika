@@ -14,7 +14,6 @@ import com.wangzan101.mika.core.run.SendOutcome
 import com.wangzan101.mika.settings.FeatureFlags
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
-import com.wangzan101.mika.task.TaskService.Companion.nextResultId
 import com.wangzan101.mika.task.TaskService.Companion.notifyDelivery
 import com.wangzan101.mika.task.TaskService.Companion.start
 
@@ -25,10 +24,9 @@ internal fun TaskService.localDeliveryChannel(scheduled: Boolean) = LocalChannel
         SendOutcome.Delivered
     } else {
         val run = center.byConversation(delivery.threadId)
-        val resultId = nextResultId()
         val own = delivery !is Delivery.Result ||
             ownResultNotice(delivery, run?.key, run?.state?.value ?: TaskState.Idle, (application as MikaApp).deskReportsEnding)
-        notifyDelivery(this, delivery, resultId, scheduled, ownResult = own)
+        notifyDelivery(this, delivery, scheduled, ownResult = own)
     }
 }
 

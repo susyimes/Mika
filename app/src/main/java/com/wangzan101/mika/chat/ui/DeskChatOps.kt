@@ -4,6 +4,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.BranchWorkspace
 import com.wangzan101.mika.chat.RetryAttachmentStatus
 import com.wangzan101.mika.core.agent.DeskTurn
+import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.agent.UserWords
 import com.wangzan101.mika.core.frontdesk.DESK_RESULT_MAX_CHARS
@@ -16,6 +17,8 @@ import com.wangzan101.mika.core.frontdesk.DeskTools
 import com.wangzan101.mika.core.frontdesk.DeskWords
 import com.wangzan101.mika.core.frontdesk.FrontDesk
 import com.wangzan101.mika.core.frontdesk.ReplyContext
+import com.wangzan101.mika.core.general.MikaAppToolPort
+import com.wangzan101.mika.core.general.SideChatPort
 import com.wangzan101.mika.frontdesk.DeskNotifier
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ModelChoice
@@ -59,6 +62,8 @@ class DeskChatDeps(
     val brain: (conversationId: String, mainOverride: ModelChoice?) -> DeskBrain?,
     /** 给还没有标题、也还没存过一轮的会话按第一句话起标题(见 [com.wangzan101.mika.chat.ConversationTitler.ensure])。 */
     val title: suspend (conversationId: String, first: String) -> Unit = { _, _ -> },
+    val sideChats: () -> SideChatPort? = { null },
+    val mikaAppTools: (conversationId: String, allowWrites: Boolean) -> MikaAppToolPort? = { _, _ -> null },
 )
 
 /**
@@ -90,6 +95,10 @@ internal class ChatDesk(private val vm: ChatViewModel, private val session: Chat
     /** 这条会话的前台入口;同一条会话一直是同一个(它记着这条会话的前台说过的话)。 */
     fun line(conversationId: String): DeskChatOps = synchronized(lines) {
         lines.getOrPut(conversationId) { DeskChatOps(conversationId, vm, session, deps, this) }
+    }
+
+    fun pendingTextReplies(conversationId: String): Collection<Exchange> = synchronized(lines) {
+        lines[conversationId]?.pendingTextReplies().orEmpty()
     }
 
     /** 问题卡上点了一个选项:原话直接回给屏上这条会话派出的任务 [taskId],不经前台模型。 */
@@ -176,6 +185,11 @@ internal class DeskChatOps(
     /** 还没回完的话(含汇报、排队回复)和附件派发;输入框的停止键一起停掉。 */
     private val replies = java.util.concurrent.ConcurrentHashMap.newKeySet<Job>()
 
+    /** 文字回复只在发送到收尾落盘这段时间保留，切回会话时接着显示。 */
+    private val pendingText = MutableStateFlow<Map<String, Exchange>>(emptyMap())
+
+    fun pendingTextReplies(): Collection<Exchange> = pendingText.value.values
+
     private class Stopped : CancellationException("Chat stopped")
 
     /** 停下这条会话的前台工作,不取消常驻前台的汇报投递循环。 */
@@ -222,6 +236,7 @@ internal class DeskChatOps(
         val runId = newRunId()
         val startedAt = vm.clock()
         val row = Exchange(text, emptyList(), ExchangeStatus.Working, live = true, runId = runId, startedAt = startedAt, deskReply = "")
+        pendingText.update { it + (runId to row) }
         _ui.update {
             if (it.conversationId != null && it.conversationId != conversationId) it
             else it.copy(conversationId = conversationId, exchanges = it.exchanges + row, blocked = null)
@@ -252,6 +267,7 @@ internal class DeskChatOps(
             replies -= job
             // 停在排队里、还没开始回的一句:这一轮也收尾,不一直转圈
             if (cause != null) update(runId) { if (it.status == ExchangeStatus.Working) it.copy(status = ExchangeStatus.Done(it.deskReply.orEmpty(), null)) else it }
+            pendingText.update { it - runId }
         }
         return true
     }
@@ -408,10 +424,12 @@ internal class DeskChatOps(
         val tasks = mutableListOf<String>()
         var failure: String? = null
         try {
-            prepare(brain)
+            val noticeTainted = prepare(brain)
             current = UserWords.saidToDesk(text).ifBlank { null }
             withContext(vm.store.meter(conversationId)) {
-                brain.reply(text, context(runId, reply, tasks, executor(words)))
+                val allowWrites = !noticeTainted && current != null
+                val tools = if (noticeTainted) null else deps.mikaAppTools(conversationId, allowWrites)
+                brain.reply(text, context(runId, reply, tasks, executor(words), deps.sideChats(), tools, allowWrites))
             }
         } catch (e: CancellationException) {
             current = null
@@ -432,7 +450,19 @@ internal class DeskChatOps(
         persist(Turn(text, spoken, DeskTurn.STATUS, note = failure, runId = runId, atMs = startedAt, deskTasks = tasks))
     }
 
-    private fun context(runId: String, reply: StringBuilder, tasks: MutableList<String>, exec: DeskToolExecutor) = object : ReplyContext {
+    private fun context(
+        runId: String,
+        reply: StringBuilder,
+        tasks: MutableList<String>,
+        exec: DeskToolExecutor,
+        sideChatPort: SideChatPort? = null,
+        appTools: MikaAppToolPort? = null,
+        allowAppWrites: Boolean = false,
+    ) = object : ReplyContext {
+        override val sideChats = sideChatPort
+        override val mikaAppTools = appTools
+        override val mikaAppWrites = allowAppWrites
+
         override suspend fun say(delta: String) {
             reply.append(delta)
             val now = reply.toString()
@@ -456,10 +486,11 @@ internal class DeskChatOps(
     /**
      * 每一轮回话、汇报前:重读这条会话存下的轮次(别的入口写进来的也在),垫给这一轮新造的前台,记下其中用户说过的话。
      */
-    private suspend fun prepare(brain: DeskBrain) {
+    private suspend fun prepare(brain: DeskBrain): Boolean {
         val prior = withContext(vm.io) { runCatching { vm.store.turns(conversationId) }.getOrDefault(emptyList()) }
         said.addAllAbsent(prior.map { UserWords.saidToDesk(it.userText) }.filter { it.isNotBlank() })
         brain.seed(prior)
+        return NoticeTurn.tainted(prior)
     }
 
     /** 和前台共用账本的工具执行器:[check] 是用户开口的一轮用的 [words],或汇报一轮用的 [DeskWords.None];各建一次。 */
@@ -494,9 +525,14 @@ internal class DeskChatOps(
         }
     }
 
-    private fun update(runId: String, change: (Exchange) -> Exchange) = _ui.update { ui ->
-        if (ui.conversationId != conversationId) ui
-        else ui.copy(exchanges = ui.exchanges.map { if (it.runId == runId) change(it) else it })
+    private fun update(runId: String, change: (Exchange) -> Exchange) {
+        pendingText.update { pending ->
+            pending[runId]?.let { pending + (runId to change(it)) } ?: pending
+        }
+        _ui.update { ui ->
+            if (ui.conversationId != conversationId) ui
+            else ui.copy(exchanges = ui.exchanges.map { if (it.runId == runId) change(it) else it })
+        }
     }
 
     private fun remove(runId: String) = _ui.update { ui ->

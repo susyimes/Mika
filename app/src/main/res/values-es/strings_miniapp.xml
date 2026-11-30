@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">Miniaplicaciones</string>
+    <string name="miniapp_library_empty">Aún no hay miniaplicaciones. Pídele a Mika que cree una en el chat.</string>
+    <string name="miniapp_not_found">No se encontró esta miniaplicación.</string>
+    <string name="miniapp_delete_title">¿Eliminar esta miniaplicación?</string>
+    <string name="miniapp_delete_body">«%1$s» se eliminará de Archivos y de la barra lateral. Esta acción no se puede deshacer.</string>
+    <string name="miniapp_delete_conflict">Esta miniaplicación se actualizó. Mantenla pulsada de nuevo para confirmar.</string>
+    <string name="miniapp_delete_failed">No se pudo eliminar esta miniaplicación. Inténtalo de nuevo.</string>
+</resources>

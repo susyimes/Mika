@@ -43,6 +43,7 @@ enum class Verb {
     SpawnAgent, SettingsList, SettingsSet,
     SelfStatus, SelfOpenScreen, SelfOpenFile, SelfNotify, SelfCopy,
     SelfOpenBrowser, SelfSearch, SelfSites, SelfLogin, SelfConfirmLogin, SelfFavorites, SelfUserPage,
+    StartSideChat, MikaAppRead, MikaAppWrite,
 }
 
 /** 按名字查得到的工具声明。 */

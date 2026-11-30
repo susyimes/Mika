@@ -61,15 +61,11 @@ enum class ArchivePeriod { ThisWeek, ThisMonth, Earlier }
 /** 归档视图里的一组。[rows] 保持传进来的顺序(按归档时间倒序)。 */
 data class ArchiveGroup(val period: ArchivePeriod, val rows: List<DrawerConversation>)
 
-/** 侧栏里的一个项目分组及其成员对话。 */
-data class DrawerProjectGroup(val project: Project, val rows: List<DrawerConversation>)
-
-/** 侧栏里的对话分段:进行中、项目分组、置顶、最近。 */
+/** 侧栏里的对话分段:进行中、置顶、最近。项目成员按相同规则列出。 */
 data class DrawerSections(
     val running: List<DrawerConversation>,
     val recent: List<DrawerConversation>,
     val pinned: List<DrawerConversation> = emptyList(),
-    val projects: List<DrawerProjectGroup> = emptyList(),
 )
 
 /** 多选能勾的对话:普通侧栏是此刻列出来的;归档视图里是收起来的那些。没有编号的行勾不了。 */
@@ -79,7 +75,7 @@ fun drawerSelectableIds(
     archivedView: Boolean,
 ): Set<String> =
     if (archivedView) archived.mapNotNull { it.id }.toSet()
-    else (sections.running + sections.pinned + sections.recent + sections.projects.flatMap { it.rows }).mapNotNull { it.id }.toSet()
+    else (sections.running + sections.pinned + sections.recent).mapNotNull { it.id }.toSet()
 
 /** 搜索候选:删掉的当场不搜;再按归档状态筛,全部时归档的也搜(结果行带归档标记)。 */
 internal fun drawerSearchCandidates(
@@ -147,17 +143,9 @@ fun drawerSections(
         drawerEntry(s, current.id, running = s.id in runningIds, time = timeOf(s.id), projectName = s.projectId?.let(projectNames::get))
     // 归档的对话不在主列表里;当前正在看的那个例外,不然打开归档对话后不知道自己在哪
     val rest = all.filter { it.id !in runningIds && (it.archivedAt == null || it.id == current.id) }
-    val grouped = rest.filter { it.projectId != null && it.projectId in projectNames }.groupBy { it.projectId!! }
-    val projectGroups = projects.map { project ->
-        val rows = grouped[project.id].orEmpty()
-            .sortedWith(compareByDescending<ConversationSummary> { it.pinnedAt != null }.thenByDescending { it.pinnedAt ?: 0L }.thenByDescending { it.updatedAt })
-            .map(::entry)
-        DrawerProjectGroup(project, rows)
-    }
-    val standalone = rest.filter { it.projectId == null || it.projectId !in projectNames }
-    val pinnedRows = standalone.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }.map(::entry)
-    val recent = standalone.asSequence().filter { it.pinnedAt == null }.take(MAX_RECENT).map(::entry).toList()
-    return DrawerSections(running, recent, pinnedRows, projectGroups)
+    val pinnedRows = rest.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }.map(::entry)
+    val recent = rest.asSequence().filter { it.pinnedAt == null }.take(MAX_RECENT).map(::entry).toList()
+    return DrawerSections(running, recent, pinnedRows)
 }
 
 /** 一条对话在侧栏里的样子:侧栏列表和搜索结果共用，免得两处规则走岔。 */

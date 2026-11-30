@@ -95,6 +95,8 @@ class ChatDrawerGestureTest {
     private fun show(
         rtl: Boolean = false, scrollable: Boolean = false, realChat: Boolean = false,
         readHistory: (() -> List<ConversationSummary>)? = null,
+        withWorkbench: Boolean = false,
+        onSettings: () -> Unit = {},
     ) {
         compose.runOnUiThread { compose.activity.systemBarsFor(dark = false) }
         store.append("sample", Turn("侧拉交互验收", "这是一条本地测试对话", "succeeded"))
@@ -111,7 +113,12 @@ class ChatDrawerGestureTest {
                         ChatWithDrawer(
                             vm, Prerequisites.Check(emptyList()), reduceMotion = true,
                             conversations = readHistory ?: { store.list() }, conversationChanges = store.changes,
-                            onSettings = {},
+                            onSettings = onSettings,
+                            workbench = if (withWorkbench) ({ close ->
+                                Box(Modifier.fillMaxSize().testTag("test-workbench")) {
+                                    Button(close, Modifier.testTag("close-workbench")) { Text("收起") }
+                                }
+                            }) else null,
                         ) { open ->
                             Column(Modifier.fillMaxSize().onGloballyPositioned {
                                 chatX = it.positionInRoot().x
@@ -124,6 +131,9 @@ class ChatDrawerGestureTest {
                                     )
                                 } else {
                                     Button(open, Modifier.testTag("open-drawer")) { Text("菜单") }
+                                    LocalOpenTodayWorkbench.current?.let { openWorkbench ->
+                                        Button(openWorkbench, Modifier.testTag("open-workbench")) { Text("工作台") }
+                                    }
                                     Text("聊天内容保持原有宽度")
                                 }
                                 if (scrollable && !realChat) {
@@ -168,6 +178,35 @@ class ChatDrawerGestureTest {
         }
         compose.onNodeWithTag("drawer-host").performTouchInput { click(Offset(width - 12f, height / 2f)) }
         assertClosed()
+    }
+
+    @Test fun workbenchMirrorsLeftDrawerAndBackReturnsToChat() {
+        var openedSettings = false
+        show(withWorkbench = true, onSettings = { openedSettings = true })
+        val originalWidth = chatWidth
+        val drawerWidth = compose.onNodeWithTag("drawer").fetchSemanticsNode().size.width
+        compose.onNodeWithTag("open-workbench").performClick()
+        compose.onNodeWithTag("test-workbench").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(-drawerWidth.toFloat(), chatX, 1f)
+            assertEquals(originalWidth, chatWidth)
+        }
+        compose.onNodeWithTag("drawer-host").performTouchInput {
+            swipe(Offset(width * 0.15f, height / 2f), Offset(width * 0.95f, height / 2f), 500)
+        }
+        compose.onNodeWithTag("test-workbench").assertDoesNotExist()
+        assertClosed()
+
+        compose.onNodeWithTag("open-workbench").performClick()
+        back()
+        compose.onNodeWithTag("test-workbench").assertDoesNotExist()
+        assertClosed()
+
+        compose.onNodeWithTag("open-drawer").performClick()
+        compose.onNodeWithTag("drawer").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(drawerWidth.toFloat(), chatX, 1f) }
+        compose.onNodeWithTag("drawer-settings").performTouchInput { click() }
+        compose.runOnIdle { assertTrue(openedSettings) }
     }
 
     @Test fun shortSlowDragMovesChatBeforeReleaseThenCancels() {

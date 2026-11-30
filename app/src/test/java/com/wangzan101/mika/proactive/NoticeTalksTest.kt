@@ -109,14 +109,62 @@ class NoticeTalksTest {
     @Test fun openWritesTheUnseenOnesAndMarksThemSeen() = runTest {
         val t = talks()
         val h = board(rec("a", 1), rec("b", 2))
-        val id = t.open(h, t0, ::draft)!!
+        val id = t.open(h, t0, draft = ::draft)!!
         assertEquals(listOf("b,a"), store.turns(id).map { it.outcome })
         assertEquals(0, h.state.value.unseen)
         // 没有新的:什么都不写,回到同一个对话
-        assertEquals(id, t.open(h, t0 + 1, ::draft))
+        assertEquals(id, t.open(h, t0 + 1, draft = ::draft))
         assertEquals(1, store.turns(id).size)
         // 一个都没有、今天也没开过:null
-        assertNull(talks().open(NoticeHints(), t0 + day, ::draft))
+        assertNull(talks().open(NoticeHints(), t0 + day, draft = ::draft))
+    }
+
+    @Test fun openingOneHintKeepsTheRestUnread() = runTest {
+        val t = talks()
+        val daily = t.post("earlier", "title", t0)
+        val h = board(rec("a", 1), rec("b", 2))
+        val selected = h.state.value.list.last()
+        assertEquals("a", selected.key)
+
+        assertEquals(daily, t.open(h, t0, hint = selected, draft = ::draft))
+        assertEquals(listOf("earlier", "a"), store.turns(daily).map { it.outcome })
+        assertEquals(listOf("b"), h.state.value.list.filterNot { it.seen }.map { it.key })
+
+        assertNull(t.open(h, t0, hint = selected, draft = ::draft))
+        assertEquals(2, store.turns(daily).size)
+        assertEquals(daily, t.open(h, t0, draft = ::draft))
+        assertEquals(listOf("earlier", "a", "b"), store.turns(daily).map { it.outcome })
+    }
+
+    @Test fun bulkAndSelectedOpensRespectTheCurrentSourceFilter() = runTest {
+        val t = talks()
+        val h = board(rec("allowed", 1), rec("revoked", 2).copy(packageName = "com.revoked"))
+        val revoked = h.state.value.list.first()
+        val readable: (NoticeHint) -> Boolean = { it.packageName != "com.revoked" }
+
+        assertNull(t.open(h, t0, hint = revoked, readable = readable, draft = ::draft))
+        val id = t.open(h, t0, readable = readable, draft = ::draft)!!
+
+        assertEquals(listOf("allowed"), store.turns(id).map { it.outcome })
+        assertEquals(listOf("revoked"), h.state.value.list.filterNot { it.seen }.map { it.key })
+    }
+
+    @Test fun openingAnOutdatedHintDoesNotMarkItsReplacementSeen() = runTest {
+        val t = talks()
+        val h = board(rec("a", 1))
+        val outdated = h.state.value.list.single()
+        val updated = rec("a", 2)
+        h.sync(
+            listOf(updated), mapOf(updated.key to TriageMark.Done(updated.postedAtMs, TriageVerdict(TriageDecision.Surface))), true,
+        )
+
+        assertNull(t.open(h, t0, hint = outdated, draft = ::draft))
+        assertNull(t.today(t0))
+        val replacement = h.state.value.list.single()
+        assertEquals(updated.postedAtMs, replacement.postedAtMs)
+        assertFalse(replacement.seen)
+        assertTrue(t.open(h, t0, hint = replacement, draft = ::draft) != null)
+        assertEquals(0, h.state.value.unseen)
     }
 
     // 连点两下、两个入口同时点:同样几条只写一遍
@@ -124,8 +172,8 @@ class NoticeTalksTest {
         val io = StandardTestDispatcher(testScheduler)
         val t = talks(io)
         val h = board(rec("a", 1), rec("b", 2))
-        val one = async { t.open(h, t0, ::draft) }
-        val two = async { t.open(h, t0, ::draft) }
+        val one = async { t.open(h, t0, draft = ::draft) }
+        val two = async { t.open(h, t0, draft = ::draft) }
         advanceUntilIdle()
         val id = one.await()!!
         assertEquals(id, two.await())
@@ -144,7 +192,7 @@ class NoticeTalksTest {
         }!!
         assertEquals(listOf("a"), store.turns(id).map { it.outcome })
         assertEquals(listOf("b"), h.state.value.list.filter { !it.seen }.map { it.key })
-        assertEquals(id, t.open(h, t0 + 1, ::draft))
+        assertEquals(id, t.open(h, t0 + 1, draft = ::draft))
         assertEquals(listOf("a", "b"), store.turns(id).map { it.outcome })
     }
 
@@ -173,14 +221,14 @@ class NoticeTalksTest {
                 ?.let { NoticeTalks.Draft(it.text, "notices", it.shown) }
         }
         assertEquals(7, board.state.value.unseen)
-        val conversation = talks.open(board, 1_700_000_000_000, draft)!!
+        val conversation = talks.open(board, 1_700_000_000_000, draft = draft)!!
         val first = store.turns(conversation).single().outcome
         assertFalse("unique-private-text-1" in first)
         for (i in 2..7) assertTrue("$i", "unique-private-text-$i" in first)
         assertTrue("and 1 more" in first)
         assertEquals(1, board.state.value.unseen)
         // 再点一次:剩下的那一条列出来,这回都看过了
-        assertEquals(conversation, talks.open(board, 1_700_000_000_000, draft))
+        assertEquals(conversation, talks.open(board, 1_700_000_000_000, draft = draft))
         val second = store.turns(conversation).last().outcome
         assertTrue("unique-private-text-1" in second)
         assertFalse("unique-private-text-2" in second)

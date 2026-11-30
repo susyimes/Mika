@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">创造应用</string>
+    <string name="drawer_hub_create_app_draft">我想创造一个能在 Mika 里打开的小程序，用来……</string>
+    <string name="drawer_hub_create_app_help">在主会话描述你想做的小程序。做好后，可从侧栏打开。</string>
+</resources>

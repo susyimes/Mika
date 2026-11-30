@@ -13,6 +13,10 @@ internal sealed interface SettingsDestination {
     data class ModelRoute(val route: SettingsModelRoute) : SettingsDestination
     data object Plans : SettingsDestination
     data object Files : SettingsDestination
+    data object Browser : SettingsDestination
+    data object Teach : SettingsDestination
+    data object VoiceCallRecords : SettingsDestination
+    data object VoiceCallSettings : SettingsDestination
     data object Personal : SettingsDestination
     data object Personas : SettingsDestination
     data object Memory : SettingsDestination
@@ -41,6 +45,8 @@ internal enum class SettingsRequirement {
     Memory,
     /** 接入了模型下的子页路由。 */
     ModelSubPages,
+    VoiceCallRecords,
+    VoiceCallSettings,
     /** Android 16+ 的实时任务通知。 */
     LiveTaskUpdates,
 }

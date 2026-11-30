@@ -58,6 +58,11 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("pause", Page(SettingsPage.Pause), R.string.pause_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("plans", SettingsDestination.Plans, R.string.drawer_plans, listOf(CAPABILITIES)),
         SettingsSearchEntry("files", SettingsDestination.Files, R.string.file_library_title, listOf(CAPABILITIES)),
+        SettingsSearchEntry("browser", SettingsDestination.Browser, R.string.drawer_browser, listOf(CAPABILITIES)),
+        SettingsSearchEntry("teach", SettingsDestination.Teach, R.string.teach_title, listOf(CAPABILITIES)),
+        SettingsSearchEntry("calls", Page(SettingsPage.Calls), R.string.drawer_calls, listOf(CAPABILITIES)),
+        SettingsSearchEntry("voicecall_records", SettingsDestination.VoiceCallRecords, R.string.voicecall_records, listOf(CAPABILITIES), SettingsRequirement.VoiceCallRecords),
+        SettingsSearchEntry("voicecall_settings", SettingsDestination.VoiceCallSettings, R.string.voicecall_settings, listOf(CAPABILITIES), SettingsRequirement.VoiceCallSettings),
         SettingsSearchEntry("wechat", Page(SettingsPage.Wechat), R.string.wechat_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("proactive", Page(SettingsPage.Proactive), R.string.proactive_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("personal", SettingsDestination.Personal, R.string.drawer_personal, listOf(CAPABILITIES), SettingsRequirement.PersonalStart),
@@ -151,7 +156,6 @@ internal object SettingsSearchIndex {
     /** 设置里有、但不进搜索的子页,和不登记的原因。 */
     val unindexedPages: Map<SettingsPage, String> = mapOf(
         SettingsPage.Home to "设置首页本身,搜索框就在这一页",
-        SettingsPage.Calls to "设置首页已没有这一行,通话设置从「实时语音」进入;搜索不另开一条到不了的旧路",
     )
 
     /** 在 [have] 这些能力下设置里看得到的条目。 */

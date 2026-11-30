@@ -27,9 +27,13 @@ data class ProviderPreset(
     val reasoningLevels: List<String> = emptyList(),
     /** 地址中含有需要用户替换的参数(如 {account_id})或服务商要求填入个性化端点:界面上允许编辑地址。 */
     val urlEditable: Boolean = false,
+    /** 自动选主模型时先考虑的目录模型 ID。 */
+    val preferredMainModelId: String? = null,
 )
 
 object ProviderPresets {
+    private val openCodeGoAliases = setOf("https://opencode.ai/inference/go/v1", "https://opencode.ai/inference/go/openai/v1")
+
     private fun caps(vision: Boolean = false, context: Int = 64_000, caching: PromptCaching = PromptCaching.Implicit) =
         Capabilities(toolCalls = true, vision = vision, contextTokens = context, reasoning = false, promptCaching = caching)
 
@@ -37,6 +41,7 @@ object ProviderPresets {
     fun forBaseUrl(url: String): ProviderPreset? = all.firstOrNull { preset ->
         preset.baseUrl.isNotEmpty() && (
             url.trimEnd('/') == preset.baseUrl.trimEnd('/') ||
+            (preset.label == "OpenCode Go" && url.trimEnd('/') in openCodeGoAliases) ||
             (preset.baseUrl.contains('{') && matchesTemplate(preset.baseUrl, url))
         )
     }
@@ -91,7 +96,8 @@ object ProviderPresets {
         ProviderPreset("OpenDesign Go", ProviderConfig.Kind.OpenAiCompat, "https://amr-link.open-design.ai/v1", caps()),
         // 订阅制,一个 Key 用多家模型;各模型走哪种协议、哪个地址由模型列表逐个写明,这里的接口类型只是没写明时的退路。
         // 每个请求都要带对话的会话号,不带就拒绝(HTTP 400)
-        ProviderPreset("OpenCode Go", ProviderConfig.Kind.OpenAiCompat, "https://opencode.ai/zen/go/v1", caps(), sessionHeader = "x-opencode-session"),
+        ProviderPreset("OpenCode Go", ProviderConfig.Kind.OpenAiCompat, "https://opencode.ai/zen/go/v1", caps(),
+            sessionHeader = "x-opencode-session", preferredMainModelId = "deepseek-v4.1-flash"),
         ProviderPreset("Anthropic", ProviderConfig.Kind.Anthropic, "https://api.anthropic.com", caps(vision = true, context = 200_000), familyTokens = listOf("claude")),
         ProviderPreset("Gemini", ProviderConfig.Kind.Gemini, "https://generativelanguage.googleapis.com", caps(vision = true, context = 128_000), familyTokens = listOf("gemini")),
         // 官方 API 走 Responses:新的主力模型调用工具必须用 Responses,Chat Completions 带工具会被拒。列模型同样是 GET /models

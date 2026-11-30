@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.staticCompositionLocalOf
 
 import com.wangzan101.mika.R
 import com.wangzan101.mika.export.ExportConversationDialog
@@ -16,13 +17,11 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
-import com.wangzan101.mika.cap.sandbox.WorkspaceKey
 import androidx.compose.runtime.mutableStateOf
 import com.wangzan101.mika.chat.DeleteImpact
-import com.wangzan101.mika.chat.Project
-import com.wangzan101.mika.chat.ProjectDeleteImpact
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,9 +49,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wangzan101.mika.chat.ConversationSearch
+import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.ConversationSummary
+import com.wangzan101.mika.miniapp.MiniAppSummary
 import com.wangzan101.mika.settings.Prerequisites
 import com.wangzan101.mika.ui.components.GlassBlurSupported
 import androidx.compose.animation.core.Animatable
@@ -62,7 +65,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalFocusManager
@@ -74,6 +76,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import com.wangzan101.mika.browser.ui.findActivity
 import com.wangzan101.mika.ui.LocalAdaptiveLayout
+
+internal val LocalOpenTodayWorkbench = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+private fun compactDrawerWidth(viewport: Dp) = minOf(DrawerWidth, viewport * 0.85f, (viewport - 48.dp).coerceAtLeast(0.dp))
 
 /**
  * 对话页和它的侧栏:左上角菜单从左边滑出侧栏,外面一层遮罩;点遮罩、往左滑、按返回都关上。
@@ -94,9 +100,12 @@ fun ChatWithDrawer(
     onPersonal: () -> Unit = {},
     onPlans: () -> Unit = {},
     onMemory: () -> Unit = {},
-    onBrowser: () -> Unit = {},
-    onTeach: () -> Unit = {},
-    onCalls: () -> Unit = {},
+    onOpenTasks: (() -> Unit)? = null,
+    onOpenLibrary: (() -> Unit)? = null,
+    onOpenBrowser: (() -> Unit)? = null,
+    onCreateApp: (() -> Unit)? = null,
+    miniApps: Flow<List<MiniAppSummary>> = emptyFlow(),
+    onOpenMiniApp: ((String) -> Unit)? = null,
     onScreens: () -> Unit = {},
     onSettings: () -> Unit,
     onAbout: () -> Unit = {},
@@ -111,13 +120,20 @@ fun ChatWithDrawer(
     onRegularChat: () -> Unit = {},
     /** 外部跳回对话页时变化:若之前因返回键留在展开的侧栏,当场收起侧栏。 */
     resetKey: Int = 0,
+    workbench: (@Composable (close: () -> Unit) -> Unit)? = null,
+    workbenchEnabled: Boolean = workbench != null,
+    useChatTheme: Boolean = true,
     content: @Composable (openDrawer: () -> Unit) -> Unit,
 ) {
     // 聊天页用纯白底,Mika 的回答是靠阴影浮起的白气泡
-    val chatColors = MikaTheme.colors.let { base -> androidx.compose.runtime.remember(base) { base.forChat() } }
+    val baseColors = MikaTheme.colors
+    val chatColors = remember(baseColors, useChatTheme) { if (useChatTheme) baseColors.forChat() else baseColors }
+    val baseMarkdown = com.wangzan101.mika.ui.LocalMarkdownLook.current
     androidx.compose.runtime.CompositionLocalProvider(
         com.wangzan101.mika.ui.theme.LocalMikaColors provides chatColors,
-        com.wangzan101.mika.ui.LocalMarkdownLook provides androidx.compose.runtime.remember(chatColors) { chatMarkdownLook(chatColors) },
+        com.wangzan101.mika.ui.LocalMarkdownLook provides remember(chatColors, useChatTheme, baseMarkdown) {
+            if (useChatTheme) chatMarkdownLook(chatColors) else baseMarkdown
+        },
     ) {
     val adaptive = LocalAdaptiveLayout.current
     val permanent = adaptive.hasNavigation
@@ -128,16 +144,32 @@ fun ChatWithDrawer(
     val screenDocked = screenAvailable && !ui.pip.closed && !preferConversations
     // 从侧栏页面返回时直接以展开状态创建,保留上游修复的首帧行为。
     val drawer = rememberChatDrawerState(if (reopen && !permanent) DrawerValue.Open else DrawerValue.Closed)
+    val workbenchDrawer = rememberChatDrawerState()
+    val workbenchVisible by remember(workbenchEnabled) { derivedStateOf { workbenchEnabled && workbenchDrawer.visible } }
     val backProgress = remember { Animatable(0f) }
-    var drawerWidthPx by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(reopen, permanent) {
-        if (permanent) drawer.snapTo(DrawerValue.Closed)
+    LaunchedEffect(reopen, permanent, chatActive) {
+        if (permanent || !chatActive) drawer.snapTo(DrawerValue.Closed)
         if (reopen) {
             preferConversations = true
+            if (!permanent && chatActive) drawer.snapTo(DrawerValue.Open)
             onReopened()
         }
     }
+    LaunchedEffect(workbenchEnabled, resetKey) {
+        workbenchDrawer.snapTo(DrawerValue.Closed)
+    }
+    fun closeWorkbench() {
+        scope.launch {
+            if (reduceMotion) workbenchDrawer.snapTo(DrawerValue.Closed) else workbenchDrawer.close()
+        }
+    }
+    val openWorkbench: (() -> Unit)? = if (workbenchEnabled) ({
+        scope.launch {
+            drawer.snapTo(DrawerValue.Closed)
+            if (reduceMotion) workbenchDrawer.snapTo(DrawerValue.Open) else workbenchDrawer.open()
+        }
+    }) else null
     val others by vm.otherRunning.collectAsState()
     fun close(then: () -> Unit = {}) {
         scope.launch {
@@ -152,15 +184,12 @@ fun ChatWithDrawer(
     }
     // 从手指刚拉动就准备列表,而不是过了半程才从空白跳成历史记录;完全收回才清理搜索等状态。
     val open by remember(drawer, permanent) {
-        derivedStateOf {
-            permanent || drawer.targetValue == DrawerValue.Open || drawer.isOpen ||
-                (drawerWidthPx > 0 && drawer.currentOffset.isFinite() && drawer.currentOffset > -drawerWidthPx + 0.5f)
-        }
+        derivedStateOf { permanent || drawer.visible }
     }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(open, permanent) {
-        if (open && !permanent) {
+    LaunchedEffect(open, permanent, workbenchVisible) {
+        if ((open && !permanent) || workbenchVisible) {
             focus.clearFocus()
             keyboard?.hide()
         }
@@ -225,7 +254,7 @@ fun ChatWithDrawer(
     val activity = LocalContext.current.findActivity()
     val context = LocalContext.current
     val nestedDrawerView = selecting || archivedView || query.isNotEmpty()
-    BackHandler(enabled = open && nestedDrawerView) {
+    BackHandler(enabled = (permanent || chatActive) && open && nestedDrawerView) {
         when {
             selecting -> {
                 selecting = false
@@ -238,10 +267,11 @@ fun ChatWithDrawer(
     }
     // 从右侧露出的聊天页贴边左划时,系统可能先接管返回。直接跟随返回进度,
     // 而不是等手指松开才突然启动另一段收起动画;取消返回则平滑回到展开位置。
-    PredictiveBackHandler(enabled = !permanent && open && !nestedDrawerView) { progress ->
+    PredictiveBackHandler(enabled = workbenchVisible || (chatActive && !permanent && open && !nestedDrawerView)) { progress ->
+        val closingDrawer = if (workbenchVisible) workbenchDrawer else drawer
         try {
             progress.collect { backProgress.snapTo(it.progress) }
-            if (reduceMotion) drawer.snapTo(DrawerValue.Closed) else drawer.close()
+            if (reduceMotion) closingDrawer.snapTo(DrawerValue.Closed) else closingDrawer.close()
             backProgress.snapTo(0f)
         } catch (cancelled: CancellationException) {
             scope.launch {
@@ -256,19 +286,14 @@ fun ChatWithDrawer(
     val deleted by vm.deleted.collectAsState()
     /** 长按了的那条和它在窗口里的位置;菜单开着(收起的动画放完才清掉)。 */
     var acting by remember { mutableStateOf<Pair<DrawerConversation, Rect>?>(null) }
-    var actingProject by remember { mutableStateOf<Pair<Project, Rect>?>(null) }
-    var creatingProject by remember { mutableStateOf(false) }
-    var renamingProject by remember { mutableStateOf<Project?>(null) }
-    var confirmingProject by remember { mutableStateOf<Pair<Project, ProjectDeleteImpact>?>(null) }
     /** 菜单出现的进度:0 是没有,1 是完全出来;关了动画时直接到位。 */
     val lift = remember { Animatable(0f) }
     LaunchedEffect(adaptive) {
         acting = null
-        actingProject = null
         lift.snapTo(0f)
     }
-    LaunchedEffect(acting, actingProject) {
-        if (acting != null || actingProject != null) {
+    LaunchedEffect(acting) {
+        if (acting != null) {
             if (reduceMotion) lift.snapTo(1f) else lift.animateTo(1f, tween(MENU_IN_MS, easing = MikaMotion.Decelerate))
         }
     }
@@ -278,7 +303,6 @@ fun ChatWithDrawer(
         scope.launch {
             if (reduceMotion) lift.snapTo(0f) else lift.animateTo(0f, tween(MENU_OUT_MS, easing = MikaMotion.Decelerate))
             acting = null
-            actingProject = null
         }
     }
     /** 正在改名的那条。 */
@@ -291,10 +315,6 @@ fun ChatWithDrawer(
         if (resetKey != lastReset) {
             lastReset = resetKey
             acting = null
-            actingProject = null
-            creatingProject = false
-            renamingProject = null
-            confirmingProject = null
             renaming = null
             confirming = null
             selecting = false
@@ -309,13 +329,12 @@ fun ChatWithDrawer(
             drawer.snapTo(DrawerValue.Closed)
         }
     }
-    val menuOpen = acting != null || actingProject != null
+    val menuOpen = acting != null
     val projects by vm.projects.collectAsState()
-    val collapsedProjects by vm.collapsedProjects.collectAsState()
     val drawerColors = MikaTheme.colors
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(MikaTheme.colors.bg)) {
         // 与参照一致占手机宽度的 85%;窄窗口也至少留 48dp 供点击/左滑收回。
-        val drawerWidth = minOf(DrawerWidth, maxWidth * 0.85f, (maxWidth - 48.dp).coerceAtLeast(0.dp))
+        val drawerWidth = compactDrawerWidth(maxWidth)
         AdaptiveChatNavigation(
             layout = adaptive,
             // 菜单开着时后面整屏(对话页和侧栏)模糊(安卓 12 起;更早的只变暗),无障碍也只读菜单
@@ -328,6 +347,7 @@ fun ChatWithDrawer(
                 )
                 .clearAndSetSemantics {},
             drawerContent = {
+                val savedMiniApps by miniApps.collectAsStateWithLifecycle(initialValue = emptyList())
                 // 提前在 IO 线程预热列表,之后保留最近快照;拖动开始的首帧不再同步遍历会话文件。
                 val readHistory by rememberUpdatedState(conversations)
                 val history by produceState(emptyList<ConversationSummary>(), open, revision) {
@@ -338,22 +358,27 @@ fun ChatWithDrawer(
                     // 草稿元数据也在后台合并;输入草稿时只合并快照,不为每个字重新遍历会话目录。
                     value = withContext(Dispatchers.IO) { vm.withDrafts(history) }
                 }
-                val all = remember(open, cached) { if (open) cached else emptyList() }
+                val all = remember(open, cached) {
+                    if (open) cached.filterNot { it.id == ConversationStore.MAIN_ID } else emptyList()
+                }
+                val mainSelected = ui.conversationId == ConversationStore.MAIN_ID
+                val sideId = ui.conversationId.takeUnless { mainSelected }
                 val readTitle by rememberUpdatedState(conversationTitle)
-                val stored by produceState<String?>(null, open, revision, ui.conversationId) {
-                    val id = ui.conversationId
-                    value = if (open && id != null) withContext(Dispatchers.IO) { readTitle(id) } else null
+                val stored by produceState<String?>(null, open, revision, sideId) {
+                    value = if (open && sideId != null) withContext(Dispatchers.IO) { readTitle(sideId) } else null
                 }
                 val last = ui.exchanges.lastOrNull()
-                val running = vm.busy()
+                val busy = vm.busy()
+                val running = !mainSelected && busy
                 val current = CurrentConversation(
-                    ui.conversationId, running,
-                    stored ?: ChatCopy.title(ui.exchanges),
+                    sideId, running,
+                    if (mainSelected) "" else stored ?: ChatCopy.title(ui.exchanges),
                     if (running) ChatCopy.subtitle(last, last?.let(vm::livePlace))?.first.orEmpty() else "",
                 )
                 // 搜索候选:标题换成侧栏里显示的样子(去掉附件行、网页说明),和行上看到的一致;再按归档状态筛。
-                // 有没有可搜的对话看全部,不看当前筛选——筛到空的时候搜索框和筛选条还得留着,不然退不回来
-                val searchable = remember(all, deleted) { all.any { it.id !in deleted } }
+                // 有搜索入口时固定在主会话上方，筛到空的时候搜索框仍留着。
+                val hasHistory = remember(all, deleted) { all.any { it.id !in deleted } }
+                val searchable = search != null || hasHistory
                 val candidates = remember(all, deleted, searchFilter) { drawerSearchCandidates(all, deleted, searchFilter) }
                 val engine = search
                 LaunchedEffect(open, query, revision, candidates, engine) {
@@ -396,7 +421,11 @@ fun ChatWithDrawer(
                 }
                 // 删掉的对话当场不列,不等后台删完
                 val sections = remember(all, current, others, deleted, projects) {
-                    drawerSections(all.filter { it.id !in deleted }, current, others.filter { it !in deleted }, vm::runningGoal, System.currentTimeMillis(), projects = projects)
+                    drawerSections(
+                        all.filter { it.id !in deleted }, current,
+                        others.filter { it != ConversationStore.MAIN_ID && it !in deleted },
+                        vm::runningGoal, System.currentTimeMillis(), projects = projects,
+                    )
                 }
                 // 归档视图里的行:按归档时间倒序,最近收起来的在前;副标题写清所属项目和归档了多久
                 val archivedRows = remember(all, current, deleted, runningIds, projectNames) {
@@ -424,9 +453,8 @@ fun ChatWithDrawer(
                 }
                 ChatDrawer(
                     check, sections,
-                    modifier = (if (permanent) Modifier else Modifier.width(drawerWidth)).onSizeChanged { drawerWidthPx = it.width }.offset {
-                        val offset = drawer.currentOffset
-                        val reveal = if (offset.isFinite()) (drawerWidthPx + offset).coerceIn(0f, drawerWidthPx.toFloat()) else 0f
+                    modifier = (if (permanent) Modifier else Modifier.width(drawerWidth)).offset {
+                        val reveal = if (permanent) 0f else drawer.reveal
                         IntOffset(-(reveal * backProgress.value).roundToInt(), 0)
                     },
                     // 与外层共用背景,让聊天卡片上下角的外侧阴影完整显示。
@@ -436,9 +464,6 @@ fun ChatWithDrawer(
                     onPersonal = { leave(onPersonal) },
                     onPlans = { leave(onPlans) },
                     onMemory = { leave(onMemory) },
-                    onBrowser = { leave(onBrowser) },
-                    onTeach = { leave(onTeach) },
-                    onCalls = { leave(onCalls) },
                     query = query,
                     onQueryChange = { query = it },
                     search = searchView,
@@ -446,6 +471,27 @@ fun ChatWithDrawer(
                     searchFilter = searchFilter,
                     onSearchFilterChange = { searchFilter = it },
                     onNew = { close { vm.newConversation(); onRegularChat() } },
+                    onOpenMain = {
+                        close {
+                            onRegularChat()
+                            vm.openMainConversation()
+                        }
+                    },
+                    onOpenTasks = onOpenTasks?.let { open -> { leave(open) } },
+                    onOpenLibrary = onOpenLibrary?.let { open -> { leave(open) } },
+                    onOpenBrowser = onOpenBrowser?.let { open -> { leave(open) } },
+                    miniApps = savedMiniApps,
+                    onOpenMiniApp = onOpenMiniApp?.let { open -> { id -> leave { open(id) } } },
+                    onCreateApp = onCreateApp?.let { create ->
+                        {
+                            scope.launch {
+                                drawer.snapTo(DrawerValue.Closed)
+                                create()
+                            }
+                        }
+                    },
+                    mainSelected = mainSelected,
+                    mainRunning = (mainSelected && busy) || ConversationStore.MAIN_ID in others,
                     onSettings = { leave(onSettings) },
                     onScreens = { leave(onScreens) },
                     onAbout = { leave(onAbout) },
@@ -513,12 +559,6 @@ fun ChatWithDrawer(
                         selecting = false
                         selected = emptySet()
                     },
-                    showProjectsSection = true,
-                    collapsedProjects = collapsedProjects,
-                    onToggleProject = vm::toggleProjectCollapsed,
-                    onNewProject = { creatingProject = true },
-                    onNewInProject = { pid -> close { vm.newConversation(pid); onRegularChat() } },
-                    onProjectActions = { project, bounds -> actingProject = project to bounds },
                 )
             },
             sideContent = if (screenDocked) ({
@@ -537,65 +577,82 @@ fun ChatWithDrawer(
                 ChatNavigationDrawer(
                     drawerContent = navigation,
                     drawerState = drawer,
-                    contentOffset = {
-                        val offset = drawer.currentOffset
-                        val reveal = if (offset.isFinite()) (drawerWidthPx + offset).coerceIn(0f, drawerWidthPx.toFloat()) else 0f
-                        reveal * (1f - backProgress.value)
-                    },
+                    contentOffset = { drawer.reveal * (1f - backProgress.value) },
                     onDismiss = { close() },
                     // 对话页上从左往右划拉出侧栏(拖着跟手);能左右滚的内容(宽表格、代码块等)先自己滚。
                     // 屏幕边缘保留给系统返回;侧栏开着时返回收起侧栏,关着时交回系统。
-                    gesturesEnabled = !menuOpen,
+                    gesturesEnabled = chatActive && !menuOpen && !workbenchVisible,
                 ) { detail() }
             },
         ) {
-            // 使用抽屉同一份实时位移,聊天页宽度不变,和侧栏一起跟手平移;不能只在松手后播动画。
-            // offset 会自动镜像 RTL,和 Material 抽屉的起始边一致。
-            Box(
-                (if (permanent) Modifier else Modifier.offset {
-                    val offset = drawer.currentOffset
-                    val push = if (offset.isFinite()) (drawerWidthPx + offset).coerceIn(0f, drawerWidthPx.toFloat()) else 0f
-                    IntOffset((push * (1f - backProgress.value)).roundToInt(), 0)
-                }.fillMaxSize().graphicsLayer {
-                    val offset = drawer.currentOffset
-                    val progress = if (drawerWidthPx > 0 && offset.isFinite())
-                        ((drawerWidthPx + offset) / drawerWidthPx).coerceIn(0f, 1f) * (1f - backProgress.value) else 0f
-                    // 现版 Kimi 的聊天页退成一张浮起的卡片:仅纵向略缩短,文字不被横向压窄。
-                    scaleY = 1f - 0.04f * progress
-                    shape = DrawerCardShape(progress)
-                    clip = progress > 0f
-                    shadowElevation = 16.dp.toPx() * progress
-                    // 参考图是柔和的四周阴影,减弱 Android 默认向下投射的重阴影。
-                    ambientShadowColor = drawerColors.floatShadow
-                    spotShadowColor = drawerColors.floatShadow.copy(alpha = 0.18f)
-                }.background(MikaTheme.colors.bg).drawWithContent {
-                    drawContent()
-                    val offset = drawer.currentOffset
-                    val progress = if (drawerWidthPx > 0 && offset.isFinite())
-                        ((drawerWidthPx + offset) / drawerWidthPx).coerceIn(0f, 1f) * (1f - backProgress.value) else 0f
-                    // 深色主题里阴影不明显,用主题的细描边保留卡片边界。
-                    if (drawerColors.isDark && progress > 0f) drawRoundRect(
-                        color = drawerColors.edge.copy(alpha = drawerColors.edge.alpha * progress),
-                        cornerRadius = CornerRadius(32.dp.toPx() * progress, 32.dp.toPx() * progress / (1f - 0.04f * progress)),
-                        style = Stroke(1.dp.toPx()),
-                    )
-                }
-                    .then(if (open) Modifier.clearAndSetSemantics {} else Modifier)
-                    .testTag("drawer-chat")).fillMaxSize(),
-            ) {
-                CompositionLocalProvider(LocalOperationScreenDocked provides screenDocked) {
-                    content {
-                        preferConversations = true
-                        if (!permanent) scope.launch { if (reduceMotion) drawer.snapTo(DrawerValue.Open) else drawer.open() }
+            fun startPush() = if (permanent) 0f else drawer.reveal * (1f - backProgress.value)
+            fun endPush() = if (workbenchEnabled) workbenchDrawer.reveal * (1f - backProgress.value) else 0f
+            fun progress(): Float {
+                val start = if (drawer.widthPx > 0) startPush() / drawer.widthPx else 0f
+                val end = if (workbenchDrawer.widthPx > 0) endPush() / workbenchDrawer.widthPx else 0f
+                return maxOf(start, end)
+            }
+            val chatCard: @Composable () -> Unit = {
+                Box(
+                    (if (permanent && !workbenchEnabled) Modifier else Modifier.offset {
+                        // offset 自动镜像 RTL;聊天页宽度不变,跟随两侧抽屉的实时位移。
+                        IntOffset((startPush() - endPush()).roundToInt(), 0)
+                    }.graphicsLayer {
+                        val p = progress()
+                        scaleY = 1f - 0.04f * p
+                        shape = DrawerCardShape(p)
+                        clip = p > 0f
+                        shadowElevation = 16.dp.toPx() * p
+                        ambientShadowColor = drawerColors.floatShadow
+                        spotShadowColor = drawerColors.floatShadow.copy(alpha = 0.18f)
+                    }.background(drawerColors.bg).drawWithContent {
+                        drawContent()
+                        val p = progress()
+                        if (drawerColors.isDark && p > 0f) drawRoundRect(
+                            color = drawerColors.edge.copy(alpha = drawerColors.edge.alpha * p),
+                            cornerRadius = CornerRadius(32.dp.toPx() * p, 32.dp.toPx() * p / (1f - 0.04f * p)),
+                            style = Stroke(1.dp.toPx()),
+                        )
+                    }.then(if ((!permanent && open) || workbenchVisible) Modifier.clearAndSetSemantics {} else Modifier)
+                        .testTag("drawer-chat")).fillMaxSize(),
+                ) {
+                    CompositionLocalProvider(
+                        LocalOperationScreenDocked provides screenDocked,
+                        LocalOpenTodayWorkbench provides openWorkbench,
+                    ) {
+                        content {
+                            preferConversations = true
+                            if (!permanent) scope.launch {
+                                workbenchDrawer.snapTo(DrawerValue.Closed)
+                                if (reduceMotion) drawer.snapTo(DrawerValue.Open) else drawer.open()
+                            }
+                        }
                     }
+                    // 跟手淡化聊天内容,绘制阶段读取位移,不让整页每帧重组。
+                    if (!permanent || workbenchEnabled) Box(Modifier.fillMaxSize().drawBehind {
+                        drawRect(color = drawerColors.bg, alpha = 0.45f * progress())
+                    })
                 }
-                // 跟手淡化聊天内容,视觉焦点留在侧栏;绘制阶段读取位移,不让整页每帧重组。
-                if (!permanent) Box(Modifier.fillMaxSize().drawBehind {
-                    val offset = drawer.currentOffset
-                    val progress = if (drawerWidthPx > 0 && offset.isFinite())
-                        ((drawerWidthPx + offset) / drawerWidthPx).coerceIn(0f, 1f) * (1f - backProgress.value) else 0f
-                    drawRect(color = drawerColors.bg, alpha = 0.45f * progress)
-                })
+            }
+            if (workbench == null) chatCard()
+            else BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+                val workbenchWidth = compactDrawerWidth(maxWidth)
+                ChatNavigationDrawer(
+                    drawerContent = {
+                        Box(Modifier.width(workbenchWidth).fillMaxHeight().offset {
+                            IntOffset((workbenchDrawer.reveal * backProgress.value).roundToInt(), 0)
+                        }) {
+                            if (workbenchVisible) workbench(::closeWorkbench)
+                        }
+                    },
+                    drawerState = workbenchDrawer,
+                    gesturesEnabled = workbenchVisible && !menuOpen,
+                    contentOffset = { -endPush() },
+                    onDismiss = ::closeWorkbench,
+                    atEnd = true,
+                    title = stringResource(R.string.today_workbench_title),
+                    content = chatCard,
+                )
             }
         }
         acting?.let { (item, bounds) ->
@@ -613,59 +670,6 @@ fun ChatWithDrawer(
                 onDismiss = { closeMenu() },
             )
         }
-        actingProject?.let { (project, bounds) ->
-            ProjectMenu(
-                project, bounds, progress = { lift.value },
-                onNewChat = { closeMenu { close { vm.newConversation(project.id); onRegularChat() } } },
-                onRename = { closeMenu { renamingProject = project } },
-                onTerminal = {
-                    closeMenu {
-                        activity?.let { a ->
-                            com.wangzan101.mika.ui.terminal.TerminalLauncher.openWorkspace(a, WorkspaceKey.Project(project.id), project.name)
-                        }
-                    }
-                },
-                onDelete = { closeMenu { confirmingProject = project to vm.projectDeleteImpact(project.id) } },
-                onDismiss = { closeMenu() },
-            )
-        }
-    }
-    if (creatingProject) {
-        ProjectNameDialog(
-            title = stringResource(R.string.drawer_project_new_title),
-            initial = "",
-            confirmTag = "confirm-create-project",
-            onSave = { name ->
-                creatingProject = false
-                vm.createProject(name)?.getOrNull()?.let { p ->
-                    close { vm.newConversation(p.id); onRegularChat() }
-                }
-            },
-            onDismiss = { creatingProject = false },
-        )
-    }
-    renamingProject?.let { project ->
-        ProjectNameDialog(
-            title = stringResource(R.string.drawer_project_rename_title),
-            initial = project.name,
-            confirmTag = "confirm-rename-project",
-            onSave = { name ->
-                renamingProject = null
-                vm.renameProject(project.id, name)
-            },
-            onDismiss = { renamingProject = null },
-        )
-    }
-    confirmingProject?.let { (project, impact) ->
-        DeleteProjectDialog(
-            project = project,
-            impact = impact,
-            onConfirm = {
-                confirmingProject = null
-                vm.deleteProject(project.id)
-            },
-            onDismiss = { confirmingProject = null },
-        )
     }
     renaming?.let { item ->
         RenameConversationDialog(

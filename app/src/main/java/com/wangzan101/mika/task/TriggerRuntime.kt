@@ -16,7 +16,6 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.core.agent.Turn
-import com.wangzan101.mika.ui.MainActivity
 import com.wangzan101.mika.core.trigger.Scheduled
 import com.wangzan101.mika.core.trigger.TriggerDefinition
 import com.wangzan101.mika.core.trigger.TriggerEngine
@@ -302,19 +301,17 @@ object TriggerRuntime {
     private fun notifyLocal(context: Context, threadId: String, key: String, title: String, text: String) {
         val notifications = context.getSystemService(NotificationManager::class.java)
         TaskService.ensureChannels(context)
-        val open = PendingIntent.getActivity(context, key.hashCode(),
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_OPEN_CONVERSATION, threadId),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         if (notifications.areNotificationsEnabled()) {
-            runCatching { notifications.notify(key.hashCode(), Notification.Builder(context, TaskService.CHANNEL_RESULT)
+            runCatching { notifications.notify(notificationTag(key), 0, Notification.Builder(context, TaskService.CHANNEL_RESULT)
                 .setSmallIcon(R.drawable.ic_notification).setContentTitle(title)
                 .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
-                .setContentIntent(open).setAutoCancel(true).applyScheduledQuietHours(context).build()) }
+                .setContentIntent(TaskService.openApp(context, threadId))
+                .setAutoCancel(true).setOnlyAlertOnce(true).applyScheduledQuietHours(context).build()) }
                 .onFailure { Log.w("MikaTrigger", "reminder notification failed", it) }
         }
     }
+
+    internal fun notificationTag(key: String) = "schedule:$key"
 
     private fun arm(context: Context, atMs: Long?) {
         val alarms = context.getSystemService(AlarmManager::class.java)

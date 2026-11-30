@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">Tạo ứng dụng</string>
+    <string name="drawer_hub_create_app_draft">Tôi muốn tạo một ứng dụng nhỏ có thể mở trong Mika để…</string>
+    <string name="drawer_hub_create_app_help">Mô tả ứng dụng mini bạn muốn tạo trong cuộc trò chuyện chính. Khi hoàn tất, hãy mở ứng dụng từ thanh bên.</string>
+</resources>

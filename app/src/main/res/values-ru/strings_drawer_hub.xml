@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">Создать приложение</string>
+    <string name="drawer_hub_create_app_draft">Хочу создать мини-приложение, которое можно открыть в Mika, чтобы…</string>
+    <string name="drawer_hub_create_app_help">Опишите мини-приложение в основном чате. Когда оно будет готово, откройте его в боковой панели.</string>
+</resources>

@@ -32,6 +32,8 @@ import com.wangzan101.mika.chat.ProjectDeleter
 import com.wangzan101.mika.chat.ProjectStore
 import com.wangzan101.mika.chat.SharedDraftStore
 import com.wangzan101.mika.chat.WorkspaceResolver
+import com.wangzan101.mika.chat.sideChatPort
+import com.wangzan101.mika.agent.appToolPort
 import com.wangzan101.mika.frontdesk.DeskRegistry
 import com.wangzan101.mika.task.ConfirmationNotifier
 import com.wangzan101.mika.core.agent.TaskState
@@ -266,7 +268,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         val app = this
         fun localChannel(scheduled: Boolean) = LocalChannel { _, delivery ->
             TaskService.ensureChannels(app)
-            TaskService.notifyDelivery(app, delivery, TaskService.nextResultId(), scheduled)
+            TaskService.notifyDelivery(app, delivery, scheduled = scheduled)
         }
         val local = localChannel(scheduled = false)
         val labels = com.wangzan101.mika.ui.ToolLabels(com.wangzan101.mika.core.assembly.knownTools())
@@ -313,6 +315,8 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
 
     /** 项目定义:整个进程一份。 */
     val projects: ProjectStore by lazy { ProjectStore(this) }
+
+    internal val miniApps by lazy { com.wangzan101.mika.miniapp.MiniAppStore(this) }
 
     /** 对话编号到工作区的解析器(不依赖 [chat] 避免循环 lazy)。 */
     val workspaceResolver: WorkspaceResolver by lazy { WorkspaceResolver(conversations, projects) }
@@ -672,7 +676,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 },
                 // 前台接的新对话不经任务那边起标题,这里按第一句话起一次;轻量模型在前,主模型兜底,用量记在这条对话上
                 title = { id, first ->
-                    kotlinx.coroutines.withContext(conversations.meter(id)) {
+                    if (id != ConversationStore.MAIN_ID) kotlinx.coroutines.withContext(conversations.meter(id)) {
                         com.wangzan101.mika.chat.ConversationTitler.ensure(conversations, id, first, {
                             val session = com.wangzan101.mika.core.model.ModelSession.of(id)
                             val models = tasks.modelSnapshot(session = session, context = this@MikaApp,
@@ -681,8 +685,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                         }, language = AppLanguage.resolved(this@MikaApp).tag)
                     }
                 },
+                sideChats = { conversations.sideChatPort() },
+                mikaAppTools = { id, allowWrites -> app.appToolPort(id, allowWrites) },
             ),
-        )
+        ).also { it.restoreSelectedConversation() }
     }
 
     /**

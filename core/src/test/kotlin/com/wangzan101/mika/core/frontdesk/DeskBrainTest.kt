@@ -1,6 +1,9 @@
 package com.wangzan101.mika.core.frontdesk
 
+import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.general.MikaAppToolPort
+import com.wangzan101.mika.core.general.SideChatPort
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
@@ -46,7 +49,11 @@ class DeskBrainTest {
         }
     }
 
-    private class Recorder : ReplyContext {
+    private class Recorder(
+        override val sideChats: SideChatPort? = null,
+        override val mikaAppTools: MikaAppToolPort? = null,
+        override val mikaAppWrites: Boolean = false,
+    ) : ReplyContext {
         val said = StringBuilder()
         override suspend fun say(delta: String) { said.append(delta) }
         override suspend fun callTool(name: String, arguments: JsonObject): JsonObject? = null
@@ -80,7 +87,7 @@ class DeskBrainTest {
     }
 
     @Test
-    fun seedMergesSameRoleNeighboursAndDropsALeadingAssistantMessage() = runBlocking {
+    fun seedMergesSameRoleNeighboursAndDropsAnOrdinaryLeadingAssistantMessage() = runBlocking {
         val model = FakeModel()
         val brain = LlmBrain(model, "rules", emptyList())
         // 对话开头是后台写回的进展(只有结果、没有用户原话),中间有一轮用户说了话但没有回答
@@ -95,6 +102,109 @@ class DeskBrainTest {
         assertEquals(listOf(Role.User, Role.Assistant, Role.User), messages.map { it.role })
         assertEquals(listOf("订日料\n七点的", "好，我让后面去订\n订好了", "几点？"), messages.map { it.text() })
         assertEquals(Author.User, messages[0].author)
+        assertEquals("rules", model.systems.single())
+    }
+
+    @Test
+    fun assistantOnlySideChatOpeningIsAvailableOnTheFirstRealUserReply() = runBlocking {
+        val model = FakeModel()
+        val backgroundQueries = mutableListOf<String>()
+        val brain = LlmBrain(model, "rules", emptyList(), background = DeskBackground { backgroundQueries += it; null })
+        val opener = "我找到两条适合周末的徒步路线。"
+        val prior = listOf(Turn("", opener, DeskTurn.REPORT_STATUS, runId = DeskTurn.SIDE_CHAT_RUN_PREFIX + "side-id"))
+        brain.seed(prior)
+        brain.seed(prior)
+        brain.reply("第二条怎么走？", Recorder())
+        val first = model.seen.single().single()
+        assertEquals(Role.User, first.role)
+        assertEquals(Author.User, first.author)
+        assertEquals("第二条怎么走？", (first.parts.last() as Part.Text).text)
+        assertTrue(opener in (first.parts.first() as Part.Text).text)
+        assertEquals(2, first.parts.size)
+        assertEquals("rules", model.systems.single())
+        assertEquals(listOf("第二条怎么走？"), backgroundQueries)
+
+        val reopenedModel = FakeModel()
+        val reopened = LlmBrain(reopenedModel, "rules", emptyList())
+        reopened.seed(prior + Turn("哪条近？", "第一条。", DeskTurn.STATUS))
+        reopened.reply("怎么去？", Recorder())
+        val messages = reopenedModel.seen.single()
+        assertEquals(listOf(Role.User, Role.Assistant, Role.User), messages.map { it.role })
+        assertTrue(opener in messages.first().text())
+        assertEquals("怎么去？", messages.last().text())
+    }
+
+    /** Model emits the side-chat call even when it was omitted from the available tools. */
+    private class SideChatModel : ChatModel {
+        override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 8000, reasoning = false)
+        val offered = mutableListOf<List<ToolSpec>>()
+        lateinit var result: Part.ToolResult
+
+        override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+            offered += tools
+            if (offered.size == 1) return ModelReply(listOf(
+                Part.ToolCall("side", DeskTools.START_SIDE_CHAT, """{"title":" 徒步 ","message":" 找到两条路线。 "}"""),
+            ), StopReason.ToolUse, null)
+            result = messages.last().parts.single() as Part.ToolResult
+            return ModelReply(listOf(Part.Text("我继续回答你的问题。")), StopReason.EndTurn, null)
+        }
+    }
+
+    @Test
+    fun foregroundReplyCanStartASideChatThroughItsPort() = runBlocking {
+        val model = SideChatModel()
+        val saves = mutableListOf<Pair<String?, String>>()
+        val ctx = Recorder(SideChatPort { title, message -> saves += title to message; "side-id" })
+        LlmBrain(model, "rules", emptyList()).reply("我在准备周末的行程。", ctx)
+        assertEquals(DeskTools.START_SIDE_CHAT, model.offered.first().single().name)
+        assertEquals(listOf("徒步" to "找到两条路线。"), saves)
+        assertFalse(model.result.isError)
+        assertTrue("side-id" in model.result.content)
+        assertEquals("我继续回答你的问题。", ctx.said.toString())
+    }
+
+    @Test
+    fun automaticNoticeNeverOffersOrExecutesTheSideChatTool() = runBlocking {
+        val model = SideChatModel()
+        val ctx = Recorder(SideChatPort { _, _ -> error("automatic notice invoked the side-chat port") })
+        LlmBrain(model, "rules", emptyList()).notice("任务更新", ctx)
+        assertTrue(model.offered.all { it.isEmpty() })
+        assertTrue(model.result.isError)
+        assertTrue("side_chat_unavailable" in model.result.content)
+    }
+
+    @Test
+    fun successfulMiniAppCallsLeaveRoomToTestRepairAndReport() = runBlocking {
+        val app = """{"app_id":"0d260bc9-3dfb-4bf4-963c-a7b14d6edca4"}"""
+        val revision = "a".repeat(64)
+        val steps = listOf(
+            "mika_list_apps" to """{"query":"spinner"}""",
+            "mika_read_app" to app,
+            "mika_test_app" to app,
+            "mika_update_app" to """{"app_id":"0d260bc9-3dfb-4bf4-963c-a7b14d6edca4","revision":"$revision","html":"<!doctype html><title>Spinner</title>"}""",
+            "mika_test_app" to app,
+        )
+        val calls = mutableListOf<String>()
+        val ctx = Recorder(mikaAppTools = MikaAppToolPort { name, _ ->
+            calls += name
+            buildJsonObject { put("ok", true) }
+        }, mikaAppWrites = true)
+        val model = object : ChatModel {
+            override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 8000, reasoning = false)
+            var round = 0
+
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                val step = steps.getOrNull(round++)
+                    ?: return ModelReply(listOf(Part.Text("Verified the spinner.")), StopReason.EndTurn, null)
+                assertTrue(tools.any { it.name == step.first })
+                return ModelReply(listOf(Part.ToolCall("call-$round", step.first, step.second)), StopReason.ToolUse, null)
+            }
+        }
+
+        LlmBrain(model, "rules", emptyList()).reply("Fix the spinner", ctx)
+
+        assertEquals(steps.map { it.first }, calls)
+        assertEquals("Verified the spinner.", ctx.said.toString())
     }
 
     @Test

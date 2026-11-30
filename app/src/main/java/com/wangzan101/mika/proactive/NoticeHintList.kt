@@ -3,11 +3,15 @@ package com.wangzan101.mika.proactive
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.proactive.NoticeHint
 import com.wangzan101.mika.core.proactive.NoticeHints
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.task.TaskService
@@ -27,18 +31,25 @@ import kotlinx.coroutines.launch
  * 不调模型、不触发通知自带的点击或回复;写进对话之后的事(用户回一句、任务开始)和别的对话一样。
  */
 object NoticeHintList {
-    /** 还没看的条数;主动能力开关关着时是 0,也不去建主动能力(见 [FeatureFlags.proactiveChanges])。不计时,只跟着变化。 */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun unseenCount(context: Context): Flow<Int> = FeatureFlags.get(context).proactiveChanges().flatMapLatest { on ->
-        if (on) (context.applicationContext as MikaApp).proactive.hints.map { it.unseen } else flowOf(0)
-    }.distinctUntilChanged()
+    private fun <T> whenEnabled(context: Context, off: T, read: (ProactiveRuntime) -> Flow<T>): Flow<T> =
+        FeatureFlags.get(context).proactiveChanges().flatMapLatest { on ->
+            if (on) read((context.applicationContext as MikaApp).proactive) else flowOf(off)
+        }.distinctUntilChanged()
+
+    /** 还没看的条数;主动能力开关关着时是 0,也不去建主动能力(见 [FeatureFlags.proactiveChanges])。不计时,只跟着变化。 */
+    fun unseenCount(context: Context): Flow<Int> = unseenHints(context).map { it.size }.distinctUntilChanged()
+
+    /** 工作台只展示原来那份提醒里还没点开的条目。 */
+    internal fun unseenHints(context: Context): Flow<List<NoticeHint>> =
+        whenEnabled(context, emptyList()) { it.workbenchHints }
 
     /**
      * 用户点开了提醒:见 [ProactiveRuntime.openHintTalk]。返回提醒对话的 id(已设为当前对话);没有可开的、出了错为 null。
      * 只在看得到提醒的地方调(那时主动能力开着)。
      */
-    suspend fun openTalk(context: Context): String? = try {
-        (context.applicationContext as MikaApp).proactive.openHintTalk()
+    suspend fun openTalk(context: Context, hint: NoticeHint? = null): String? = try {
+        (context.applicationContext as MikaApp).proactive.openHintTalk(hint)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -57,9 +68,10 @@ object NoticeHintList {
 internal fun NoticeHintEntry(state: NoticeHints.State) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val unseen by remember(context) { NoticeHintList.unseenCount(context) }.collectAsState(initial = 0)
     GroupCard {
         ListRow(
-            null, stringResource(R.string.notice_hint_entry, state.unseen),
+            null, stringResource(R.string.notice_hint_entry, unseen),
             stringResource(R.string.notice_hint_feedback, state.seenTotal, state.dismissedUnseenTotal),
             first = true,
             onClick = {

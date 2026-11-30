@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">Espacio de trabajo</string>
+    <string name="today_workbench_records">Ejecuciones</string>
+    <string name="today_workbench_pending">Requiere tu atención</string>
+    <string name="today_workbench_due_plans">Planes que vencen hoy</string>
+    <string name="today_workbench_important_results">Resultados importantes</string>
+    <string name="today_workbench_no_pending">Ninguna tarea requiere tu atención</string>
+    <string name="today_workbench_no_records">Aún no hay ejecuciones</string>
+    <string name="today_workbench_discoveries">Nuevos hallazgos</string>
+</resources>

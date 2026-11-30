@@ -99,7 +99,8 @@ internal fun timeMarkAt(exchanges: List<Exchange>, index: Int, calls: CallMarks)
 /** 目标消息在 [chatItemKeys] 里的 key;轮次或消息已经不在了时返回 null。 */
 internal fun chatTargetKey(exchanges: List<Exchange>, target: ChatTarget): String? {
     if (target is ChatTarget.Call) return callStartKey(target.callId)
-    val turn = target.turnIndex
+    if (target is ChatTarget.DeskNeed) return needCardKey(target.taskId)
+    val turn = if (target is ChatTarget.RunStatus) exchanges.indexOfLast { it.runId == target.runId } else target.turnIndex
     val ex = exchanges.getOrNull(turn) ?: return null
     return when (target) {
         is ChatTarget.Message -> {
@@ -110,7 +111,8 @@ internal fun chatTargetKey(exchanges: List<Exchange>, target: ChatTarget): Strin
         }
         is ChatTarget.Reply -> turnStartKey(turn, ex)
         is ChatTarget.Files -> if (ex.files.isNotEmpty()) "f$turn" else turnStartKey(turn, ex)
-        is ChatTarget.Status -> "r$turn"
+        is ChatTarget.Status, is ChatTarget.RunStatus -> "r$turn"
+        is ChatTarget.DeskNeed -> needCardKey(target.taskId)
         is ChatTarget.Call -> callStartKey(target.callId)
     }
 }
@@ -129,5 +131,5 @@ private val ChatTarget.turnIndex: Int
         is ChatTarget.Reply -> this.turnIndex
         is ChatTarget.Files -> this.turnIndex
         is ChatTarget.Status -> this.turnIndex
-        is ChatTarget.Call -> -1
+        is ChatTarget.RunStatus, is ChatTarget.DeskNeed, is ChatTarget.Call -> -1
     }

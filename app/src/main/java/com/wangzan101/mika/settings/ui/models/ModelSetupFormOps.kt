@@ -146,7 +146,7 @@ fun ModelSetupViewModel.testAndSave() {
             val options = ModelOptions.ofProvider(saved, store.list())
             // 手填的是列表里写明 Mika 调不了的(不在 options 里)就不试它
             val candidate = typed.takeIf { t -> t.isNotBlank() && (models.none { it.id == t } || options.any { it.id == t }) }
-                ?: ModelOptions.defaultMain(options, f.familyTokens) ?: options.firstOrNull()?.id
+                ?: ModelOptions.defaultMain(options, f.familyTokens, f.preferredMainModelId) ?: options.firstOrNull()?.id
             if (candidate != null) {
                 val problem = verifyMain(saved, candidate)
                 if (problem == null) {

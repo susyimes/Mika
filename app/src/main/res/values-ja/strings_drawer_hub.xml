@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">アプリを作成</string>
+    <string name="drawer_hub_create_app_draft">Mika で開けるミニアプリを作りたいです。用途は…</string>
+    <string name="drawer_hub_create_app_help">作りたいミニアプリをメインチャットで説明しましょう。完成したらサイドバーから開けます。</string>
+</resources>

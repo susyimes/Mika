@@ -23,6 +23,12 @@ import java.time.LocalTime
 
 /** 功能开关。提速开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
 class FeatureFlags(private val prefs: SharedPreferences) {
+    fun taskResultAlerts(): Boolean = prefs.getBoolean(TASK_RESULT_ALERTS, false)
+
+    fun setTaskResultAlerts(enabled: Boolean) {
+        prefs.edit().putBoolean(TASK_RESULT_ALERTS, enabled).apply()
+    }
+
     fun scheduledQuietHours(): ScheduledQuietHours {
         val parts = prefs.getString(SCHEDULED_QUIET_HOURS, null)?.split(',')
         if (parts?.size != 3) return ScheduledQuietHours.DEFAULT
@@ -469,6 +475,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
 
     companion object {
         const val PREFS = "feature_flags"
+        private const val TASK_RESULT_ALERTS = "task_result_alerts"
         private const val SCHEDULED_QUIET_HOURS = "scheduled_quiet_hours"
         /** 每个任务步数上限能设的最大值;0/null 表示不限制。 */
         const val MAX_TASK_STEP_LIMIT = 500

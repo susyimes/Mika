@@ -1,0 +1,1 @@
+Permanently delete one saved mini app when the user explicitly asks to delete that specific app. Use mika_list_apps to resolve the target, and ask which app they mean if there are multiple matches. Get the current revision with mika_read_app using limit 1. Report deletion only after the tool succeeds.

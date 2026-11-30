@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.WindowCompat
@@ -478,9 +479,10 @@ class LiveRunTest {
         testTasks.modelFactory = { ctx, s -> TaskEnvironment.defaultModelFactory(ctx, s)?.let { recorder.wrap(it) } }
         note("model=${cfg.model} url=$url goal=$goal")
 
-        // 侧栏进浏览器,打开网址,等页面加载完
+        // 从设置打开浏览器，载入测试网址。
         compose.onNodeWithContentDescription(appString(R.string.chat_menu)).performClick()
-        compose.awaitOne(appString(R.string.drawer_browser)).performClick()
+        compose.onNodeWithTag("drawer-settings").performClick()
+        compose.onNodeWithTag("settings-browser").performScrollTo().performClick()
         compose.waitForIdle()
         val browser = UserBrowser.of(context)
         compose.runOnUiThread { browser.open(url!!)?.let { error("cannot open $url: $it") } }

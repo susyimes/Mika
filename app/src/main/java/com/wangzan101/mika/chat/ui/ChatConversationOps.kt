@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.chat.CurrentChat
+import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.DeleteBatch
 import com.wangzan101.mika.chat.DeleteImpact
 import com.wangzan101.mika.chat.Project
@@ -48,7 +49,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         session.keepDraft()
         lingerJob?.cancel()
         if (conversationId != _ui.value.conversationId) vm.live.parkLive()
-        val past = session.saved(conversationId)
+        val past = openingExchanges(conversationId)
         liveIndex = -1
         // 没有任务的对话不带别的任务的接管进度;输入内容只恢复目标对话自己的草稿。
         _ui.update { session.restoreDraft(it.rebuildForConversation(conversationId = conversationId, exchanges = past, projectId = session.projectFor(conversationId))) }
@@ -66,7 +67,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         session.keepDraft()
         lingerJob?.cancel()
         vm.live.parkLive()
-        val past = session.saved(conversationId)
+        val past = openingExchanges(conversationId)
         liveIndex = -1
         _ui.update { session.restoreDraft(it.rebuildForConversation(conversationId = conversationId, exchanges = past, projectId = session.projectFor(conversationId))) }
         vm.refreshMainModel()
@@ -77,6 +78,15 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
 
     fun openPersonalTask(conversationId: String) {
         openWorkflowConversation(conversationId)
+    }
+
+    private fun openingExchanges(conversationId: String): List<Exchange> {
+        val saved = session.saved(conversationId)
+        val pending = vm.desking?.pendingTextReplies(conversationId).orEmpty()
+        if (pending.isEmpty()) return saved
+        // 已写入磁盘但回复协程尚未退出时，以存下的同一运行编号为准。
+        val savedRuns = saved.mapTo(HashSet()) { it.runId }
+        return saved + pending.filter { it.runId !in savedRuns }
     }
 
     /**
@@ -186,7 +196,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
     }
 
     private fun deleteConversations(ids: Collection<String>, report: Boolean) {
-        val targets = ids.filter { deleting.add(it) }
+        val targets = ids.filter { it != ConversationStore.MAIN_ID && deleting.add(it) }
         if (targets.isEmpty()) return
         targets.forEach { id ->
             drafts.update { it - id }
@@ -222,29 +232,28 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
 
     /** 用户在侧栏给对话 [id] 改名:换成 [title](去掉两头空白;空的不改)。之后起好的标题不会再盖掉它。 */
     fun renameConversation(id: String, title: String) {
-        if (id in _deleted.value) return
+        if (id == ConversationStore.MAIN_ID || id in _deleted.value) return
         runCatching { store.rename(id, title) }
     }
 
     /** 侧栏里置顶或取消置顶对话 [id]。 */
     fun setPinned(id: String, pinned: Boolean) {
-        if (id in _deleted.value) return
+        if (id == ConversationStore.MAIN_ID || id in _deleted.value) return
         runCatching { store.setPinned(id, pinned, clock()) }
     }
 
     /**
      * 侧栏里归档对话 [id]:从列表收起,内容、工作区、定时任务都不动。
-     * 归档的是屏上这个对话时,先确认现在能换对话,再换成一个新的空对话(草稿留着,取消归档后接着用)。
+     * 归档的是屏上这个对话时,先确认现在能换对话,再回到主会话(草稿留着,取消归档后接着用)。
      * 跑着或排着任务的对话不归档,返回 false。
      */
     fun archiveConversation(id: String): Boolean {
-        if (id in _deleted.value || id in deleting) return false
+        if (id == ConversationStore.MAIN_ID || id in _deleted.value || id in deleting) return false
         if (id in activeConversations.value) return false
         val current = _ui.value.conversationId == id
         if (current && session.busy()) return false
         val ok = runCatching { store.setArchived(id, true, clock()) }.getOrDefault(false)
-        // 先归档再换:换到新对话时侧栏重读,原来那个已经不在列表里了
-        if (ok && current) newConversation()
+        if (ok && current) vm.openMainConversation()
         return ok
     }
 
@@ -273,7 +282,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         }
     }
 
-    /** 屏上的对话被删了:不再跟它的任务,换成新的空对话。 */
+    /** 屏上的旁聊被删了:丢掉它的草稿和任务状态,回到主会话。 */
     private fun startOver(id: String) {
         draftStateChanged = true
         vm.drafting.cancelPendingSharedDraft()
@@ -283,10 +292,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         liveIndex = -1
         screenSeen = false
         pipClosed = false
-        val fresh = store.newConversation()
-        _ui.update { it.rebuildForConversation(conversationId = fresh) }
-        vm.refreshMainModel()
-        // 屏上换成了一个新的空对话:胶囊不再接着删掉的那个
-        session.markCurrent(CurrentChat.Fresh)
+        _ui.update { it.rebuildForConversation(conversationId = null) }
+        vm.openMainConversation()
     }
 }

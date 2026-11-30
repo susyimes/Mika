@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">إنشاء تطبيق</string>
+    <string name="drawer_hub_create_app_draft">أريد إنشاء تطبيق مصغر يمكنني فتحه في Mika من أجل…</string>
+    <string name="drawer_hub_create_app_help">صف تطبيقك المصغّر في المحادثة الرئيسية. بعد اكتماله، افتحه من الشريط الجانبي.</string>
+</resources>

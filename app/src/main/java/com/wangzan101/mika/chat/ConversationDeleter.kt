@@ -45,6 +45,7 @@ class ConversationDeleter(
         DeleteImpact(conversationId in active.value, runCatching { schedulesOf(conversationId).size }.getOrDefault(0))
 
     suspend fun delete(conversationId: String) {
+        require(conversationId != ConversationStore.MAIN_ID) { "Cannot delete the main conversation" }
         if (conversationId in active.value) {
             cancelTasks(conversationId)
             withTimeoutOrNull(stopWaitMs) { active.first { conversationId !in it } }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">Çalışma alanı</string>
+    <string name="today_workbench_records">Geçmiş</string>
+    <string name="today_workbench_pending">İlginizi bekliyor</string>
+    <string name="today_workbench_due_plans">Bugün süresi dolacak planlar</string>
+    <string name="today_workbench_important_results">Önemli sonuçlar</string>
+    <string name="today_workbench_no_pending">İlgilenmenizi gerektiren görev yok</string>
+    <string name="today_workbench_no_records">Henüz çalıştırma geçmişi yok</string>
+    <string name="today_workbench_discoveries">Yeni keşifler</string>
+</resources>

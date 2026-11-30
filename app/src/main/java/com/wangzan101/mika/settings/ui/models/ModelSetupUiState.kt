@@ -178,6 +178,9 @@ data class AddForm(
     /** 这家自己的模型名里的词(见 [ProviderPreset.familyTokens]):选的预设给了的用它,否则按地址对得上的预设。 */
     val familyTokens: List<String> get() = presetFor(preset).familyTokens.ifEmpty { ModelOptions.familyOf(baseUrl) }
 
+    val preferredMainModelId: String? get() = presetFor(preset).preferredMainModelId
+        ?: ProviderPresets.forBaseUrl(baseUrl.trim())?.preferredMainModelId
+
     companion object {
         fun of(p: ProviderPreset) = AddForm(p.label, p.kind, p.baseUrl, "")
         fun presetFor(label: String): ProviderPreset = ProviderPresets.all.firstOrNull { it.label == label } ?: ProviderPresets.custom

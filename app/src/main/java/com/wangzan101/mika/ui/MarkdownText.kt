@@ -152,6 +152,12 @@ internal fun MarkdownDocument(markdown: String, streaming: Boolean = false, repo
     val uriHandler = remember(context) {
         object : UriHandler {
             override fun openUri(uri: String) {
+                if (uri.startsWith("mika:", ignoreCase = true)) {
+                    if (InAppLinks.open?.invoke(uri) != true) {
+                        Toast.makeText(context, tr(R.string.no_app_for_link), Toast.LENGTH_SHORT).show()
+                    }
+                    return
+                }
                 // 网页链接进内置浏览器
                 if ((uri.startsWith("https://", true) || uri.startsWith("http://", true)) && InAppLinks.open?.invoke(uri) == true) return
                 try {

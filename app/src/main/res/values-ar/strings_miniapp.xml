@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">التطبيقات المصغّرة</string>
+    <string name="miniapp_library_empty">لم تُنشأ تطبيقات مصغّرة بعد. يمكنك أن تطلب من Mika إنشاء أحدها في الدردشة.</string>
+    <string name="miniapp_not_found">تعذّر العثور على هذا التطبيق المصغّر.</string>
+    <string name="miniapp_delete_title">هل تريد حذف هذا التطبيق المصغّر؟</string>
+    <string name="miniapp_delete_body">ستتم إزالة «%1$s» من الملفات والشريط الجانبي. لا يمكن التراجع عن ذلك.</string>
+    <string name="miniapp_delete_conflict">تم تحديث هذا التطبيق المصغّر. اضغط عليه مطولًا مرة أخرى للتأكيد.</string>
+    <string name="miniapp_delete_failed">تعذّر حذف هذا التطبيق المصغّر. حاول مرة أخرى.</string>
+</resources>

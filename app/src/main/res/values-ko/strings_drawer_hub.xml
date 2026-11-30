@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">앱 만들기</string>
+    <string name="drawer_hub_create_app_draft">Mika에서 열 수 있는 미니 앱을 만들고 싶어요. 용도는…</string>
+    <string name="drawer_hub_create_app_help">만들고 싶은 미니 앱을 메인 대화에서 설명하세요. 완성되면 사이드바에서 열 수 있어요.</string>
+</resources>

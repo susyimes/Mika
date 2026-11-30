@@ -438,6 +438,13 @@ class ChatViewModel(
     fun projectDeleteImpact(projectId: String): ProjectDeleteImpact = chats.projectDeleteImpact(projectId)
     fun deleteProject(projectId: String) = chats.deleteProject(projectId)
     fun openConversation(id: String) = chats.openConversation(id)
+    fun openMainConversation() = chats.openConversation(ConversationStore.MAIN_ID)
+
+    internal fun restoreSelectedConversation() {
+        val selected = (store.currentChat() as? CurrentChat.Open)?.id
+        openConversation(selected ?: ConversationStore.MAIN_ID)
+    }
+
     fun newConversation(projectId: String? = null) = chats.newConversation(projectId)
     fun currentRunning(): Boolean = chats.currentRunning()
     fun deleteImpact(id: String): DeleteImpact = chats.deleteImpact(id)

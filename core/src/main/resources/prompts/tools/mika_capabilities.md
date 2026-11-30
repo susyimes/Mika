@@ -1,0 +1,1 @@
+Discover what Mika can do in the current context. The catalog distinguishes tools exposed here, capabilities available through a task, and actions the user manages. Use it when you need to find the right capability or explain how Mika can help.

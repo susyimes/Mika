@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_hub_create_app">Criar aplicativo</string>
+    <string name="drawer_hub_create_app_draft">Quero criar um miniaplicativo que eu possa abrir no Mika para…</string>
+    <string name="drawer_hub_create_app_help">Descreva o miniaplicativo que você quer criar na conversa principal. Quando estiver pronto, abra-o pela barra lateral.</string>
+</resources>

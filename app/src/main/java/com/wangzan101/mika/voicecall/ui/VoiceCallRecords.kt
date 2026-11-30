@@ -33,7 +33,12 @@ import com.wangzan101.mika.ui.theme.MikaType
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CallRecordsSheet(calls: List<ConversationCall>, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun CallRecordsSheet(
+    calls: List<ConversationCall>,
+    current: String = calls.lastOrNull { it.endMs == null }?.id.orEmpty(),
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val c = MikaTheme.colors
     val context = LocalContext.current
     ModalBottomSheet(

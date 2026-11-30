@@ -4,7 +4,6 @@ import androidx.compose.foundation.gestures.scrollBy
 import com.wangzan101.mika.core.agent.QuoteMessage
 import com.wangzan101.mika.ui.components.DirectionalIcon
 import com.wangzan101.mika.ui.components.GlassSurface
-import com.wangzan101.mika.voicecall.ui.CallRecordsSheet
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
@@ -64,6 +63,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.core.frontdesk.DeskTaskPhase
 import com.wangzan101.mika.core.frontdesk.DeskTaskView
 import com.wangzan101.mika.chat.ChecklistSource
+import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.SavedChecklistStore
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.Prerequisites
@@ -151,8 +151,11 @@ fun ChatScreen(
     onVoiceCall: (() -> Unit)? = null,
     /** 前台派出的一件的「查看详细过程」:打开它这次运行的过程,找不到运行时打开它的对话(阶段决定认哪次运行)。 */
     openDeskRun: (taskId: String, phase: com.wangzan101.mika.core.frontdesk.DeskTaskPhase) -> Unit = { _, _ -> },
-    /** 右上角 ⋯ 里的「通话设置」。 */
-    openCallSettings: () -> Unit = {},
+    /** 工作台页脚打开当前对话原有的任务列表。 */
+    showWorkbenchTasks: Boolean = false,
+    onWorkbenchTasksDismiss: () -> Unit = {},
+    focusComposer: Boolean = false,
+    onComposerFocusHandled: () -> Unit = {},
 ) {
     val checklistStore = checklists ?: (LocalContext.current.applicationContext as? MikaApp)?.savedChecklists
     val workflowRuntime = workflows ?: (LocalContext.current.applicationContext as? MikaApp)?.workflows
@@ -224,8 +227,8 @@ fun ChatScreen(
     // 推荐任务可以直接填进空输入框;已有内容时先确认,不能因误触把草稿换掉。
     var pendingExample by rememberSaveable(ui.conversationId) { mutableStateOf<String?>(null) }
     var showUsage by rememberSaveable(ui.conversationId) { mutableStateOf(false) }
-    var showRecords by rememberSaveable(ui.conversationId) { mutableStateOf(false) }
     var showTasks by rememberSaveable(ui.conversationId) { mutableStateOf(false) }
+    val openWorkbench = LocalOpenTodayWorkbench.current
     var showChecklists by remember(ui.conversationId) { mutableStateOf(false) }
     var checklistIncoming by remember(ui.conversationId) { mutableStateOf<ChecklistSource?>(null) }
     var pendingChecklistDraft by remember(ui.conversationId) { mutableStateOf<String?>(null) }
@@ -256,6 +259,12 @@ fun ChatScreen(
     var retryFailures by remember { mutableStateOf<Pair<String, String>?>(null) }
     var voiceHolding by remember { mutableStateOf(false) }
     var editRequest by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusComposer) {
+        if (focusComposer) {
+            editRequest++
+            onComposerFocusHandled()
+        }
+    }
     var composerHeight by rememberSaveable { mutableIntStateOf(0) }
     var topHeight by rememberSaveable { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -304,6 +313,14 @@ fun ChatScreen(
     val scrollMarker = "${ui.conversationId}:${ui.exchanges.size}:${last?.steps?.size}:${last?.steers?.size}:${last?.status?.hashCode()}:${ui.blocked?.hashCode()}" +
         ":${callLog.size}:${callLog.lastOrNull()?.endMs}"
     val jump = pendingJump?.takeIf { it.conversationId == ui.conversationId }
+    val waitsForLiveCard = jump?.target is ChatTarget.RunStatus || jump?.target is ChatTarget.DeskNeed
+    LaunchedEffect(jump) {
+        if (jump != null && waitsForLiveCard) {
+            // 切换对话后，任务状态会在会话历史载入之后接上。允许尚未出现的卡片在随后一帧定位。
+            delay(1_500)
+            vm.consumeJump(jump)
+        }
+    }
     // 目标行的高亮:只在目标还是当前对话时算。
     val highlightKey = cardFlash?.takeIf { it.conversationId == ui.conversationId }?.key ?: jumpHighlight
         ?.takeIf { it.conversationId == ui.conversationId }
@@ -325,7 +342,7 @@ fun ChatScreen(
             true
         }
     }
-    LaunchedEffect(scrollMarker, jump) {
+    LaunchedEffect(scrollMarker, jump, needs) {
         // 从搜索或文件库过来:先滚到目标消息,期间不要跟末尾;目标不在了就退回原来的逻辑。
         if (jump != null) {
             val keys = chatItemKeys(ui.exchanges, kept, setupRow, hasBlocked = ui.blocked != null, calls, needs)
@@ -340,7 +357,7 @@ fun ChatScreen(
                 vm.consumeJump(jump)
                 return@LaunchedEffect
             }
-            vm.consumeJump(jump)
+            if (!waitsForLiveCard) vm.consumeJump(jump)
         }
         if (previousScrollMarker == scrollMarker) return@LaunchedEffect
         val firstEntry = previousScrollMarker == null
@@ -479,28 +496,38 @@ fun ChatScreen(
 
         // 状态栏和顶栏后面从页面底色淡出到透明:往上滚的内容不和时间、电量叠在一起
         val topFade = MikaTheme.colors.bg.let { bg -> remember(bg) { Brush.verticalGradient(0f to bg, 0.4f to bg, 1f to bg.copy(alpha = 0f)) } }
+        val showDrawer = !adaptive.hasNavigation || screenDocked
+        val titleInset = TopBarIconWidth * (if (showDrawer || onVoiceCall != null) 2 else 1) + 10.dp
+        val headerTitle = when (ui.conversationId) {
+            ConversationStore.MAIN_ID -> stringResource(R.string.chat_main_conversation)
+            null -> ChatCopy.APP_TITLE
+            else -> stringResource(R.string.chat_side_conversation)
+        }
         Column(Modifier.behindMenu(menuOpen) { lift.value }.background(topFade).onSizeChanged { topHeight = it.height }) {
-            // 悬浮玻璃三块:左组(菜单、新对话) / 标题 / 右组(通话、更多),不铺一整条
+            // 悬浮玻璃三块:左组(菜单、新对话) / 标题 / 右组(通话、工作台),不铺一整条
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
                 // 标题按整行居中,不跟着两边挤
                 Box(
                     Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                    // 左右各一块玻璃,组里几个图标共用这一块底:左边菜单 + 新对话,右边通话 + 更多
-                    GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterStart), shape = TopBarShape) {
-                        Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // 别的对话里还有任务在跑(并行时):菜单右上角一个小圆点,侧栏「进行中」里能切过去
-                            if (!adaptive.hasNavigation || screenDocked) {
+                    // 常驻侧栏已经提供新建旁聊。侧栏折起时在顶栏放菜单和新建。
+                    if (showDrawer) {
+                        GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterStart), shape = TopBarShape) {
+                            Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TopBarIcon(MikaIcons.Menu, stringResource(R.string.chat_menu), "chat-menu", badge = others.isNotEmpty(), onClick = onOpenDrawer)
+                                TopBarIcon(MikaIcons.New, stringResource(R.string.chat_new_side_conversation), "chat-new") { vm.newConversation() }
                             }
-                            TopBarIcon(MikaIcons.New, stringResource(R.string.chat_new), "chat-new") { vm.newConversation() }
                         }
                     }
-                    GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.Center), shape = TopBarShape) {
+                    GlassSurface(
+                        backdrop = backdrop,
+                        modifier = Modifier.align(Alignment.Center).padding(horizontal = titleInset),
+                        shape = TopBarShape,
+                    ) {
                         Row(Modifier.clip(TopBarShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) { showUsage = true }
-                            .testTag("chat-usage-title").height(MikaSize.IconButton + 4.dp).padding(horizontal = 16.dp),
+                            .testTag("chat-usage-title").height(MikaSize.IconButton + 4.dp).padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(ChatCopy.APP_TITLE, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1)
+                            Text(headerTitle, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterEnd), shape = TopBarShape) {
@@ -509,14 +536,10 @@ fun ChatScreen(
                             if (onVoiceCall != null) {
                                 TopBarIcon(MikaIcons.Handset, stringResource(R.string.voicecall_menu), "chat-call", onClick = onVoiceCall)
                             }
-                            ChatMoreMenu(
-                                backdrop,
-                                onNew = { vm.newConversation() },
-                                onRecords = { showRecords = true },
-                                onTasks = { showTasks = true },
-                                onCallSettings = openCallSettings,
-                                bare = true,
-                            )
+                            val workbenchLabel = if (openWorkbench != null) R.string.today_workbench_title else R.string.chat_menu_tasks
+                            TopBarIcon(MikaIcons.More, stringResource(workbenchLabel), "chat-more") {
+                                if (openWorkbench != null) openWorkbench() else showTasks = true
+                            }
                         }
                     }
                 }
@@ -682,17 +705,11 @@ fun ChatScreen(
         // 面板里的「当前模型」跟着本对话在主模型入口里存的选择走,和这个对话下一次任务用的一致
         if (showUsage) ConversationUsageSheet(ui.conversationId, onDismiss = { showUsage = false }, onOpenUsage = openUsage,
             mainOverride = ui.mainModel.override)
-    if (showRecords) {
-        CallRecordsSheet(
-            callLog, current = callLog.lastOrNull { it.endMs == null }?.id.orEmpty(),
-            onPick = { call -> showRecords = false; ui.conversationId?.let { vm.openConversationAt(it, ChatTarget.Call(call)) } },
-            onDismiss = { showRecords = false },
-        )
-    }
-    if (showTasks) {
+    if (showTasks || showWorkbenchTasks) {
         val items = remember(ui.exchanges, ui.deskTasks) { deskTaskItems(ui.exchanges, ui.deskTasks) }
         val titles by produceState(emptyMap<String, String>(), items) { value = vm.deskTaskTitles(items.map { it.taskId }) }
-        DeskTasksSheet(items, titles, onPick = { showTasks = false; openDeskTask(it.taskId) }, onDismiss = { showTasks = false })
+        val dismiss = { showTasks = false; onWorkbenchTasksDismiss() }
+        DeskTasksSheet(items, titles, onPick = { dismiss(); openDeskTask(it.taskId) }, onDismiss = dismiss)
     }
 
         if (!screenDocked) AgentPip(

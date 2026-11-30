@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">작업 공간</string>
+    <string name="today_workbench_records">실행 기록</string>
+    <string name="today_workbench_pending">조치 필요</string>
+    <string name="today_workbench_due_plans">오늘 마감인 계획</string>
+    <string name="today_workbench_important_results">중요한 결과</string>
+    <string name="today_workbench_no_pending">조치가 필요한 작업이 없습니다</string>
+    <string name="today_workbench_no_records">아직 실행 기록이 없습니다</string>
+    <string name="today_workbench_discoveries">새로운 발견</string>
+</resources>

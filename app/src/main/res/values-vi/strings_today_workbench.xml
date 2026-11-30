@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workbench_title">Không gian làm việc</string>
+    <string name="today_workbench_records">Lịch sử chạy</string>
+    <string name="today_workbench_pending">Cần bạn xử lý</string>
+    <string name="today_workbench_due_plans">Kế hoạch đến hạn hôm nay</string>
+    <string name="today_workbench_important_results">Kết quả quan trọng</string>
+    <string name="today_workbench_no_pending">Không có tác vụ nào cần bạn xử lý</string>
+    <string name="today_workbench_no_records">Chưa có lịch sử chạy</string>
+    <string name="today_workbench_discoveries">Phát hiện mới</string>
+</resources>
