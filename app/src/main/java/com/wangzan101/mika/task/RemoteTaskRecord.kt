@@ -79,6 +79,7 @@ internal object RemoteTaskRecord {
         FailKind.TokenLimit -> "token_limit"
         FailKind.TimeLimit -> "time_limit"
         FailKind.Environment -> "environment"
+        FailKind.Unverified -> "unverified"
         FailKind.Interrupted -> "interrupted"
     }
 

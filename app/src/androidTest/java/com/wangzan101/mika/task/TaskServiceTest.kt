@@ -16,6 +16,7 @@ import com.wangzan101.mika.cap.phone.a11y.DeviceSupport.SETTINGS
 import com.wangzan101.mika.cap.phone.a11y.DeviceSupport.pollUntil
 import com.wangzan101.mika.cap.phone.a11y.DeviceSupport.sh
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.core.agent.FailKind
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.model.Capabilities
@@ -113,11 +114,19 @@ class TaskServiceTest {
         return displayId
     }
 
-    /** 交出一个不带可核对值的回答,等任务结束:字面核对没有要对的,不另请核查,结局是办成。[appOpened] 只为调用处读起来清楚。 */
-    private fun finishAndAwait(@Suppress("UNUSED_PARAMETER") appOpened: Boolean = true) {
-        model.answer("done")
+    /** 打开过设置就引用工具确实记录到的包名；没有打开 App 的用例只结束对话。 */
+    private fun finishAndAwait(appOpened: Boolean = true) {
+        val answer = if (appOpened) "已打开「$SETTINGS」。" else "测试结束。"
+        if (appOpened) {
+            model.feed("phone_observe")
+            model.awaitCall()
+            model.verdict = """{"checks":[{"criterion":"打开系统设置","status":"met","quote":"$SETTINGS"}],"verdict":"pass","reason":""}"""
+        }
+        val before = model.verifierRequests.get()
+        model.answer(answer)
         val end = pollUntil(15_000) { DeviceTaskState.state.value.takeIf { !it.running() } }
-        assertTrue("$end", end is TaskState.Succeeded && end.answer == "done" && !end.doubtful)
+        assertTrue("$end", end is TaskState.Succeeded && end.answer == answer && end.reviewed && end.verified)
+        assertEquals(before + 1, model.verifierRequests.get())
         // 状态先一步变成结束,恢复声音等收尾做完后 busy 才变回 false
         pollUntil(10_000) { DeviceTaskState.busy.value.takeIf { !it } }
     }
@@ -128,18 +137,14 @@ class TaskServiceTest {
     private fun mikaScreenLock(): String? =
         sh("dumpsys power").lines().map { it.trim() }.firstOrNull { "'Mika:task'" in it }
 
-    /**
-     * 产品路径上回答不另请核查(任务以 reviewFinalAnswer = false 运行):模型给的回答原样交出,结局是办成、未经核查;
-     * 主模型和轻量模型都收不到核查请求。核查本身的规则由核心的单元测试管。
-     */
+    /** 未调工具的回答也要核查；缺少依据时退回一次，再判未核实并写回失败状态。 */
     @Test
-    fun answerHandedOverWithoutReview() {
+    fun unsupportedAnswerIsNotDeliveredAsSuccess() {
         val lightChecks = AtomicInteger()
         testTasks.lightModelFactory = { _, _ ->
             object : ChatModel {
                 override val capabilities = Capabilities(toolCalls = false, vision = false, contextTokens = 8_000, reasoning = false)
                 override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
-                    // 配了轻量模型时,判意图、起标题先问它;别的只可能是核查,数下来
                     if (system == INTENT) return ModelReply(listOf(Part.Text("ACT")), StopReason.EndTurn, null)
                     if (system == TITLE) return ModelReply(listOf(Part.Text("测试对话")), StopReason.EndTurn, null)
                     if (system == Verifier.PROMPT) lightChecks.incrementAndGet()
@@ -147,16 +152,24 @@ class TaskServiceTest {
                 }
             }
         }
-        model.verdict = ScriptedModel.CANNOT_VERIFY
-        start("测试任务")
+        start("查一下当前电量")
         assertEquals(1, model.awaitCall().number)
-        model.feed("phone_observe")
-        assertEquals(2, model.awaitCall().number)
-        model.answer("电量是 9731 毫安时")
-        val end = pollUntil(15_000) { DeviceTaskState.state.value.takeIf { !it.running() } }
-        assertTrue("$end", end is TaskState.Succeeded && end.answer == "电量是 9731 毫安时" && !end.reviewed && end.unconfirmed.isEmpty())
-        assertEquals(0, lightChecks.get())
+        val conversation = requireNotNull(DeviceTaskState.conversationId.value)
+        val runId = requireNotNull(DeviceTaskState.run(conversation)?.runId?.value)
+        val answer = "电量还剩 73%。"
+        model.answer(answer)
+        val retry = model.awaitCall()
+        assertEquals(2, retry.number)
+        val notice = retry.messages.last().parts.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
+        assertTrue(notice, "answer check" in notice && "73%" in notice)
+        model.answer(answer)
+        val end = awaitState { !it.running() }
+        assertTrue("$end", end is TaskState.Failed && end.kind == FailKind.Unverified)
+        assertEquals(2, lightChecks.get())
         assertEquals(0, model.verifierRequests.get())
+        val store = ConversationStore.shared(context)
+        val saved = pollUntil(5_000) { store.turns(conversation).lastOrNull { it.runId == runId } }
+        assertEquals("failed", saved?.status)
         pollUntil(10_000) { DeviceTaskState.busy.value.takeIf { !it } }
     }
 
@@ -280,7 +293,7 @@ class TaskServiceTest {
         opening.countDown()
         assertNotNull("Mika holds no screen wake lock while preparing", held)
         assertEquals(1, model.awaitCall().number)
-        finishAndAwait()
+        finishAndAwait(appOpened = false)
     }
 
     /**
@@ -396,10 +409,20 @@ class TaskServiceTest {
     fun scheduledPartialOutcomeKeepsOneShotPlan() {
         val id = "test-partial-trigger-${System.nanoTime()}"
         val plan = TriggerDefinition(id, "thread-$id", "执行部分结果测试", System.currentTimeMillis() + 86_400_000)
+        val outcomeJudgments = AtomicInteger()
         val judge = object : ChatModel {
             override val capabilities = Capabilities(toolCalls = false, vision = false, contextTokens = 8_000, reasoning = false)
-            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-                ModelReply(listOf(Part.Text("""{"outcome":"partial","reason":"只完成了一部分"}""")), StopReason.EndTurn, null)
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                val text = when (system) {
+                    Verifier.PROMPT -> ScriptedModel.PASS
+                    OUTCOME -> {
+                        outcomeJudgments.incrementAndGet()
+                        """{"outcome":"partial","reason":"只完成了一部分"}"""
+                    }
+                    else -> "测试定时任务"
+                }
+                return ModelReply(listOf(Part.Text(text)), StopReason.EndTurn, null)
+            }
         }
         started++
         testTasks.lightModelFactory = { _, _ -> judge }
@@ -420,6 +443,7 @@ class TaskServiceTest {
                     ?.takeIf { it == TriggerWindowState.Failed }
             }
             assertEquals(TriggerWindowState.Failed, failed)
+            assertEquals(1, outcomeJudgments.get())
             assertNotNull(TriggerRuntime.list(context).singleOrNull { it.id == id })
         } finally {
             TriggerRuntime.remove(context, id)
@@ -451,5 +475,6 @@ class TaskServiceTest {
         val INTENT by lazy { com.wangzan101.mika.core.prompt.Prompts.role("intent_gate") }
         val SUMMARY by lazy { com.wangzan101.mika.core.prompt.Prompts.role("stop_summary") }
         val TITLE by lazy { com.wangzan101.mika.core.prompt.Prompts.role("conversation_title") }
+        val OUTCOME by lazy { com.wangzan101.mika.core.prompt.Prompts.role("outcome_judge") }
     }
 }

@@ -95,23 +95,36 @@ internal fun AgentLoop.owedFollowUp(answered: String?): String? {
  * 否则照样交出,没对上的几处标成未确认。[facts] 是核对要看的任务情况(见 [ReviewFacts])。
  */
 internal suspend fun AgentLoop.conclude(task: String, answer: String, step: Int, facts: ReviewFacts, history: MutableList<Message>?): TaskState? {
-    if (!reviewFinalAnswer) {
+    if (!reviewFinalAnswer && !requireVerifiedCompletion) {
         val sources = review.sourcesOnly(task, answer, media)
         if (sources.isNotEmpty()) emit(RunEvent.Sources(now(), sources))
         return TaskState.Succeeded(answer, verified = false, sources = sources, reviewed = false)
     }
-    val r = review.review(task, answer, step, facts, earlierGoals, media) {
+    val reviewGoal = if (reviewSteers.isEmpty()) task else buildString {
+        append(task)
+        append("\n\nUser updates in order (later updates take precedence):")
+        reviewSteers.forEach { append("\n- ").append(it) }
+    }
+    val r = review.review(reviewGoal, answer, step, facts, earlierGoals, media, requireVerifier = requireVerifiedCompletion) {
         _state.value = TaskState.Running(step, VERIFYING_NOTE, reason = VERIFYING_NOTE,
             preview = (_state.value as? TaskState.Running)?.preview)
     }
     val missing = r.unconfirmed
-    if (missing.isNotEmpty() && history != null && !gapsNudged) {
+    // 对外动作可能已经成功，核查失败时不要让模型再执行一次。
+    if (missing.isNotEmpty() && history != null && !gapsNudged && !(requireVerifiedCompletion && facts.outward)) {
         gapsNudged = true
         TurnPolicy.unconfirmed(r.gaps, r.objections).let { history += ctx.notice(it.source, it.text) }
         return null
     }
     if (missing.isNotEmpty()) emit(RunEvent.Unconfirmed(now(), step, missing.map(::detail)))
     if (r.sources.isNotEmpty()) emit(RunEvent.Sources(now(), r.sources))
+    if (requireVerifiedCompletion && !r.verified) {
+        val reason = (missing + listOfNotNull(r.note?.takeIf(String::isNotBlank))).distinct().joinToString("；")
+        return TaskState.Failed(
+            if (reason.isBlank()) "未能核实任务已完成。" else "未能核实任务已完成：$reason",
+            FailKind.Unverified,
+        )
+    }
     return if (missing.isEmpty()) TaskState.Succeeded(answer, r.verified, r.note, r.sources, reviewed = r.reviewed)
     else TaskState.Succeeded(answer, verified = false, note = UNCONFIRMED_NOTE + missing.joinToString("、"), sources = r.sources, unconfirmed = missing)
 }
@@ -171,7 +184,12 @@ internal suspend fun AgentLoop.finalTurn(
                 return@repeat
             }
             if (calls.action != null || text.isEmpty() || reply.stopReason == StopReason.MaxTokens) return StopRules.closeoutFailed(closeout, maxSteps)
-            return conclude(task, text, step, facts, history = null)!!
+            val end = conclude(task, text, step, facts, history = null)!!
+            if (requireVerifiedCompletion && attempt < 2 && inbox?.closeUnlessSteered() == false) {
+                keepFinished(history, inbox)
+                return@repeat
+            }
+            return end
         }
         val started = now()
         // 只剩放弃,不改变手机

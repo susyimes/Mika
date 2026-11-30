@@ -40,7 +40,7 @@ internal class AnswerReview(
     private val emit: (RunEvent) -> Unit,
     private val now: () -> Long,
 ) {
-    /** 产品路径只整理出处，不再为收尾答复发起另一轮核查。 */
+    /** 只需要出处的运行不发起独立核查。 */
     suspend fun sourcesOnly(goal: String, answer: String, media: Map<Int, List<Int>>): List<AnswerSource> =
         AnswerSources.of(tools.evidence(fresh = false).ledger, goal, answer, media)
 
@@ -58,9 +58,10 @@ internal class AnswerReview(
 
     /** 核第 [step] 步给出的回答 [answer]。[media]:每一步存下的画面编号;[verifying]:要请核查模型时先调它(界面上显示「正在核实」)。 */
     suspend fun review(
-        goal: String, answer: String, step: Int, facts: ReviewFacts, earlierGoals: List<String>, media: Map<Int, List<Int>>, verifying: () -> Unit,
+        goal: String, answer: String, step: Int, facts: ReviewFacts, earlierGoals: List<String>, media: Map<Int, List<Int>>,
+        requireVerifier: Boolean, verifying: () -> Unit,
     ): Review {
-        if (!facts.acted) return Review(reviewed = false, verified = false)
+        if (!facts.acted && !requireVerifier) return Review(reviewed = false, verified = false)
         val v = verifier
         // 字面核对只看账本(最近一次读取已在里面),不重新读;要请核查模型时才重新读此刻的界面
         val read = tools.evidence(fresh = false)
@@ -70,8 +71,8 @@ internal class AnswerReview(
         val risky = facts.outward || facts.unreadChange
         emit(RunEvent.AnswerCheck(now(), step, g.claims.size, gaps.map(::detail), risky))
         val literalOk = gaps.isEmpty() && g.claims.isNotEmpty()
-        if (!risky && gaps.isEmpty()) return Review(sources = sources, reviewed = literalOk, verified = literalOk)
-        if (v == null) return Review(gaps = gaps, sources = sources, reviewed = literalOk || gaps.isNotEmpty(), verified = literalOk)
+        if (!requireVerifier && !risky && gaps.isEmpty()) return Review(sources = sources, reviewed = literalOk, verified = literalOk)
+        if (v == null) return Review(gaps = gaps, sources = sources, reviewed = literalOk || gaps.isNotEmpty(), verified = literalOk && !requireVerifier)
         verifying()
         val ev = tools.evidence(withImage = v.wantsImage)
         val r = v.verify(goal, Criteria.of(goal, facts.outward), answer, ev, earlierGoals)

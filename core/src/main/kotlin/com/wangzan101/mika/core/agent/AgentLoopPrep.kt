@@ -36,6 +36,7 @@ internal suspend fun AgentLoop.prepareOpening(raw: String, rawPrior: List<Turn>)
     val task = opening?.said ?: raw
     taskText = task
     latestWords = ownWords(raw, opening)
+    reviewSteers.clear()
     val priorTurns = shots.collapse(rawPrior)
     // 通知提醒那一轮没有用户的话,不算进「之前几轮用户说的话」
     earlierGoals = priorTurns.filterNot(NoticeTurn::isNotice).map { it.userText }
@@ -151,6 +152,7 @@ internal suspend fun AgentLoop.appendSteers(history: MutableList<Message>, updat
         val shown = screens?.render(update.text)
         val words = ownWords(update.text, shown)
         if (words.isNotBlank()) latestWords = words
+        if (requireVerifiedCompletion && words.isNotBlank()) reviewSteers += words
         history += Message(Role.User, listOf(Part.Text("$STEER_MARKER\n${shown?.said ?: update.text}")) + shown?.images.orEmpty(), Author.User)
         shown?.details?.forEach { (source, body) -> history += ctx.userScreen(source, body) }
         utterances?.add(UserWords.said(shown?.words ?: update.text, tools))

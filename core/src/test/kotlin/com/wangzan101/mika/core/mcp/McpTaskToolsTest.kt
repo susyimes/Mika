@@ -95,6 +95,22 @@ class McpTaskToolsTest {
         rejects(McpTaskTools.STATUS, args("task_id" to "nope"), "No MCP task")
     }
 
+    @Test fun agentCanReadAnUnverifiedCompletionThroughTaskTools() = runTest {
+        val discovered = tools.definitions().map { it.jsonObject.str("name") }
+        assertTrue(discovered.containsAll(listOf(McpTaskTools.RUN, McpTaskTools.STATUS, McpTaskTools.WAIT)))
+        val started = call(McpTaskTools.RUN, args("goal" to "Send the message"))
+        val taskId = started.str("task_id")!!
+        fake.set(taskId, TaskState.Failed("The result could not be verified", FailKind.Unverified))
+        val query = args("task_id" to taskId)
+        for (tool in listOf(McpTaskTools.STATUS, McpTaskTools.WAIT)) {
+            val result = call(tool, query)
+            assertEquals("failed", result.str("status"))
+            assertEquals("unverified", result.str("failure_kind"))
+            assertEquals("The result could not be verified", result.str("reason"))
+            assertFalse("answer" in result)
+        }
+    }
+
     @Test fun stateMapping() {
         fun status(s: TaskState?) = RemoteStatus.describe(RemoteTask("t", "mcp-x", "g", 0, s))
         assertEquals("starting", status(null).str("status"))

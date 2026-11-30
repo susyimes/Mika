@@ -18,6 +18,7 @@ import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.learn.replay.RouteMatcher
 import com.wangzan101.mika.core.run.RunInput
 import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.safety.verify.Verifier
 import com.wangzan101.mika.core.tool.HandBack
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.takeover.HandoverActivity
@@ -104,7 +105,9 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
             )
         },
         maxSteps = env.evalHooks.maxSteps ?: runSpec.stepBudget ?: AgentLoop.UNLIMITED_STEPS,
-        reviewFinalAnswer = false,
+        verifier = if (conditionCheck) null else Verifier(light ?: model, visionModel = null),
+        reviewFinalAnswer = !conditionCheck,
+        requireVerifiedCompletion = !conditionCheck,
         inputTimeoutMs = TaskService.INPUT_TIMEOUT_MS,
         // 询问 / 自主:询问时只有花钱的一步先问(有确认关卡和 request_confirmation);自主时连付款也不问。
         // 开工时询问、中途换成自主的,下一步起不再问;开工时自主的,换成询问留给下一个任务

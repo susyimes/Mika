@@ -10,6 +10,9 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.prompt.Feedback
+import com.wangzan101.mika.core.run.RunId
+import com.wangzan101.mika.core.run.RunInbox
+import com.wangzan101.mika.core.run.RunSpec
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.run.record.RunSink
 import com.wangzan101.mika.core.screen.uistate.ActionResult
@@ -52,8 +55,17 @@ class AgentLoopVerifyTest {
         override fun event(e: RunEvent) { events += e }
     }
 
-    private fun loop(main: FakeModel, checker: FakeModel = FakeModel(), screen: FakeScreen = FakeScreen(), maxSteps: Int = 60, sink: RunSink = RunSink.NONE) =
-        AgentLoop(main, toolDispatcher(screen), "BASE", maxSteps, sink = sink, verifier = Verifier(checker, null))
+    private fun loop(
+        main: FakeModel,
+        checker: FakeModel = FakeModel(),
+        screen: FakeScreen = FakeScreen(),
+        maxSteps: Int = 60,
+        sink: RunSink = RunSink.NONE,
+        requireVerifiedCompletion: Boolean = false,
+    ) = AgentLoop(
+        main, toolDispatcher(screen), "BASE", maxSteps, sink = sink, verifier = Verifier(checker, null),
+        requireVerifiedCompletion = requireVerifiedCompletion,
+    )
 
     /** 第 [i] 次请求最后一条消息里的提醒正文(运行时状态接在它后面)。 */
     private fun FakeModel.lastNotice(i: Int): String = ContextBuilder.bodyOf(requests[i].last()).orEmpty()
@@ -164,6 +176,84 @@ class AgentLoopVerifyTest {
         val r = loop(main, maxSteps = 3).run("看看首页")
         assertEquals(listOf("end_not_done"), main.offeredTools.last())
         assertTrue("$r", r is TaskState.Succeeded && r.verified)
+    }
+
+    @Test fun requiredCompletionPublishesSuccessAfterIndependentEvidenceCheck() = runTest {
+        val checker = FakeModel(text(PASS))
+        val sink = ListSink()
+        val result = loop(FakeModel(observe(), text(GROUNDED)), checker, sink = sink,
+            requireVerifiedCompletion = true).run("看看首页有没有搜索按钮")
+
+        assertTrue("$result", result is TaskState.Succeeded && result.verified && result.reviewed)
+        assertEquals(1, checker.requests.size)
+        val verification = sink.events.filterIsInstance<RunEvent.Verifier>().single()
+        val ended = sink.events.filterIsInstance<RunEvent.TaskEnded>().single()
+        assertEquals("pass", verification.verdict)
+        assertEquals("succeeded", ended.outcome)
+        assertTrue(sink.events.indexOf(verification) < sink.events.indexOf(ended))
+    }
+
+    @Test fun requiredCompletionReviewsTheUpdatedGoal() = runTest {
+        val inbox = RunInbox()
+        inbox.steerCurrent("update", "改成检查首页有没有搜索按钮")
+        val checker = FakeModel(text(PASS))
+        val result = loop(FakeModel(observe(), text(GROUNDED)), checker, requireVerifiedCompletion = true)
+            .run(RunSpec(RunId("updated"), "打开设置", "chat"), inbox)
+
+        assertTrue("$result", result is TaskState.Succeeded && result.verified)
+        val request = checker.requests.single().single().parts.filterIsInstance<Part.Text>().single().text
+        assertTrue(request, "打开设置" in request && "改成检查首页有没有搜索按钮" in request)
+    }
+
+    @Test fun requiredCompletionChecksClaimsMadeWithoutToolsAndRejectsThemAfterOneRetry() = runTest {
+        val main = FakeModel(text("已经提交表单"), repeatLast = true)
+        val notSubmitted = """{"checks":[{"criterion":"t","status":"unmet","quote":null}],"verdict":"fail","reason":"没有表单提交回执"}"""
+        val checker = FakeModel(text(notSubmitted), repeatLast = true)
+        val sink = ListSink()
+        val result = loop(main, checker, sink = sink, requireVerifiedCompletion = true).run("提交表单")
+
+        assertTrue("$result", result is TaskState.Failed && result.kind == FailKind.Unverified)
+        assertEquals(2, main.requests.size)
+        assertEquals(2, checker.requests.size)
+        assertEquals("failed", sink.events.filterIsInstance<RunEvent.TaskEnded>().single().outcome)
+    }
+
+    @Test fun requiredCompletionDoesNotRetryAfterOutwardActionCannotBeVerified() = runTest {
+        val main = FakeModel(tools(call("hand_to_user", """{"reason":"payment","message":"请付款"}""")), observe(), text(GROUNDED))
+        val checker = FakeModel(text(CANNOT))
+        val sink = ListSink()
+        val l = loop(main, checker, sink = sink, requireVerifiedCompletion = true)
+        val run = async { l.run("付款") }
+        advanceUntilIdle()
+        l.resumeAfterTakeover(AgentLoop.USER_FINISHED_NOTE)
+        val result = run.await()
+
+        assertTrue("$result", result is TaskState.Failed && result.kind == FailKind.Unverified)
+        assertEquals(3, main.requests.size)
+        assertEquals(1, checker.requests.size)
+        assertEquals("cannot_verify", sink.events.filterIsInstance<RunEvent.Verifier>().single().verdict)
+        assertEquals("failed", sink.events.filterIsInstance<RunEvent.TaskEnded>().single().outcome)
+    }
+
+    @Test fun requiredCompletionFailsWhenTheVerifierIsMissing() = runTest {
+        val main = FakeModel(observe(), text(GROUNDED), repeatLast = true)
+        val result = AgentLoop(main, toolDispatcher(FakeScreen()), "BASE", requireVerifiedCompletion = true)
+            .run("看看首页有没有搜索按钮")
+
+        assertTrue("$result", result is TaskState.Failed && result.kind == FailKind.Unverified)
+    }
+
+    @Test fun requiredCompletionCannotSkipVerificationInTheStepLimitCloseout() = runTest {
+        val main = FakeModel(observe(), text(GROUNDED))
+        val checker = FakeModel(text(CANNOT))
+        val sink = ListSink()
+        val result = loop(main, checker, maxSteps = 1, sink = sink, requireVerifiedCompletion = true)
+            .run("看看首页有没有搜索按钮")
+
+        assertEquals(listOf("end_not_done"), main.offeredTools.last())
+        assertEquals(1, checker.requests.size)
+        assertTrue("$result", result is TaskState.Failed && result.kind == FailKind.Unverified)
+        assertEquals("failed", sink.events.filterIsInstance<RunEvent.TaskEnded>().single().outcome)
     }
 
     // ---- 核对的触发 ----

@@ -23,6 +23,8 @@ class RemoteTaskRecordTest {
             RemoteTaskRecord.encode(TaskState.Failed("x", FailKind.StepLimit)))
         assertEquals("""{"type":"failed","reason":"x","kind":"token_limit"}""",
             RemoteTaskRecord.encode(TaskState.Failed("x", FailKind.TokenLimit)))
+        assertEquals("""{"type":"failed","reason":"x","kind":"unverified"}""",
+            RemoteTaskRecord.encode(TaskState.Failed("x", FailKind.Unverified)))
         assertEquals("""{"type":"cancelled"}""", RemoteTaskRecord.encode(TaskState.Cancelled))
     }
 

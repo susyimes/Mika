@@ -175,8 +175,10 @@ class AgentLoop(
     internal val streamReplies: Boolean = false,
     /** 这个对话里用户发来的屏幕(见 [UserScreenTurns]);没有时带屏幕的那一行原样给模型。 */
     internal val userScreens: UserScreenSource? = null,
-    /** 评测可保留旧收尾核查；交互产品由执行过程观察结果，收尾只整理来源。 */
+    /** 是否在收尾时检查答案的事实与证据。 */
     internal val reviewFinalAnswer: Boolean = true,
+    /** 常规任务在独立核查通过后才发布成功。 */
+    internal val requireVerifiedCompletion: Boolean = false,
     /** 同一网站、App 里连着做对外动作(发送、提交)时两次之间的间隔;默认不等。 */
     internal val outwardPacing: OutwardPacing = OutwardPacing.Off,
     /** 主模型的备援链；[modelChainProviderIds] 与主模型和备援模型平行。 */
@@ -225,6 +227,7 @@ class AgentLoop(
      * 语言提示和回答的语言检查按它;记忆、技能的引文收的是 [UserWords.said](还认他引的自己说过的话)。
      */
     internal var latestWords = ""
+    internal val reviewSteers = mutableListOf<String>()
 
     internal val _state = MutableStateFlow<TaskState>(TaskState.Idle)
     val state: StateFlow<TaskState> = _state.asStateFlow()
@@ -649,7 +652,7 @@ class AgentLoop(
                 return null
             }
             val currentFacts = facts()
-            if (!reviewFinalAnswer && currentFacts.unreadChange && !resultReadNudged) {
+            if ((!reviewFinalAnswer || requireVerifiedCompletion) && currentFacts.unreadChange && !resultReadNudged) {
                 resultReadNudged = true
                 history += ctx.notice("operation_result", "The result of the last action has not been read yet. Look at the current screen first to confirm the actual state, then answer; if it cannot be read, say so plainly.")
                 return null
@@ -663,7 +666,7 @@ class AgentLoop(
                     return null
                 }
             }
-            // 不带调用的回复就是最终回答；产品路径只整理来源。
+            // 不带调用的回复进入最终核查，确认后再交出。
             val result = conclude(task, text, step, currentFacts, history)
             if (result != null) {
                 // 交出之前还有插话(核对、整理来源时到的):不收尾,带着它接着做;没有就关上收件箱,之后的话才是下一件事
