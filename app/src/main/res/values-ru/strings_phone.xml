@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">Авто</string>
     <string name="phone_transport_wireless">Беспроводная отладка</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">Не удалось сделать автоматически. Сделайте вручную.</string>
+    <string name="phone_success_note_local">Не выключайте отладку по USB. До перезагрузки телефона Mika сама перезапускает помощника, если он остановился или после обновления Mika, без кабеля. После перезагрузки откройте Mika, подключите кабель и снова выполните команду.</string>
+    <string name="phone_usage_note_local">Встроенный помощник Mika запущен командой запуска по USB. Эта команда также открыла локальный порт adb телефона, и вы разрешили Mika его использовать. До перезагрузки телефона Mika сама перезапускает помощника, если он остановился или после обновления Mika, без компьютера. Не выключайте «Отладку по USB» (в параметрах разработчика): без неё управление телефоном остановится. Перезагрузка закрывает порт: откройте Mika, подключите кабель и снова выполните команду запуска (её можно скопировать в «Настройке управления телефоном»).</string>
+    <string name="phone_intro_short">Подключите один раз — дальше Mika будет подключаться сама, без компьютера.</string>
+    <string name="phone_progress">Шаг %1$d из %2$d</string>
+    <string name="phone_a11y_skip_manual">Пропустить и настроить самому</string>
+    <string name="phone_dev_manual">Сделаю сам</string>
+    <string name="phone_trouble">Не получается?</string>
+    <string name="phone_trouble_dev">Нет «Номера сборки»? Посмотрите в «О телефоне › Сведения о ПО»</string>
+    <string name="phone_trouble_lock">Если попросят подтвердить блокировку экрана, введите её как обычно</string>
+    <string name="phone_trouble_usb_ok">При запросе нажмите «ОК»</string>
+    <string name="phone_trouble_usb_cable">Кабель не нужен; при включённой отладке Mika работает и без Wi-Fi</string>
+    <string name="phone_trouble_a11y_overlay">«Приложение закрывает запрос разрешения»? Закройте плавающие окна и пузырьки других приложений</string>
+    <string name="phone_trouble_wireless_allow">На запрос выберите «Разрешить» и отметьте «Всегда разрешать в этой сети»</string>
+    <string name="phone_trouble_wireless_wifi">Интернет не нужен, достаточно Wi-Fi</string>
+    <string name="phone_success_sub">Теперь Mika может работать с приложениями за вас</string>
 </resources>

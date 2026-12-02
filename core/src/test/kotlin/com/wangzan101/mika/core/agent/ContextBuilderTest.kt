@@ -68,6 +68,28 @@ class ContextBuilderTest {
         assertTrue(Trust.Reference.label in text(s.messages[4]) && Trust.UserMemory.label in text(s.messages[1]))
     }
 
+    @Test fun startCarriesMiniAppsIndex() {
+        val s = ContextBuilder().start("记一笔", memory = "记忆", knowledge = listOf(app("a")), miniapps = "x", skillsIndex = "索引")
+        // 小应用索引在任务原话之后、技能索引之前;任务层、参考资料、压缩时保留
+        assertEquals(listOf(ContextKind.Memory, null, ContextKind.AppKnowledge, ContextKind.MiniApps, ContextKind.SkillsIndex),
+            s.messages.map { ContextBuilder.kindOf(it) })
+        val t = text(s.messages[3])
+        assertTrue(t, t.startsWith("<context kind=\"miniapps\" source=\"mini apps\" trust=\"${Trust.Reference.label}\">\n"))
+        assertEquals("x", ContextBuilder.bodyOf(s.messages[3]))
+        assertTrue(ContextKind.MiniApps.pinned && ContextKind.MiniApps.layer == ContextLayer.Task)
+        // 任务层:总额用完也整段给,不截
+        val big = ContextBuilder(ContextBudget(total = 100)).start("t", memory = "忆".repeat(500), miniapps = "索".repeat(800))
+        assertEquals("索".repeat(800), ContextBuilder.bodyOf(big.messages.single { ContextBuilder.kindOf(it) == ContextKind.MiniApps }))
+        // 不给就没有这一段
+        assertTrue(ContextBuilder().start("t").messages.none { ContextBuilder.kindOf(it) == ContextKind.MiniApps })
+        // 主循环把构造时给的索引原样放进开局
+        val model = FakeModel(com.wangzan101.mika.core.testing.answerReply("ok"))
+        runBlocking { AgentLoop(model, toolDispatcher(FakeScreen()), "B", miniapps = "ledger-3f9a · 账本").run("记一笔") }
+        val first = model.requests.first().withoutRuntime()
+        assertEquals(listOf(null, ContextKind.MiniApps), first.map { ContextBuilder.kindOf(it) })
+        assertEquals("ledger-3f9a · 账本", ContextBuilder.bodyOf(first[1]))
+    }
+
     @Test fun knowledgeItemCappedWithHint() {
         // 上限按 token:汉字约 0.75 个 token,两倍上限的字数一定超
         val long = "字".repeat(KNOWLEDGE_BODY_LIMIT * 2)
@@ -124,6 +146,16 @@ class ContextBuilderTest {
         assertTrue(ContextBuilder.LINKS_HEADER in on && KNOWLEDGE_TRUNCATED_HINT in on)
         val off = ContextBuilder.bodyOf(ContextBuilder().knowledge(e, "", withLinks = false)!!)!!
         assertFalse("someapp://" in off)
+    }
+
+    @Test fun webLinksLineNamesTheAppsOwnSiteOnlyWhenAsked() {
+        val e = app("yt", pkg = "com.yt").copy(webDomains = listOf("yt.com", "y.tu"))
+        val on = ContextBuilder.bodyOf(ContextBuilder().knowledge(e, "", withLinks = true)!!)!!
+        assertTrue(on, "an https link on yt.com, y.tu" in on && "package com.yt" in on && "link_unresolved" in on)
+        val off = ContextBuilder.bodyOf(ContextBuilder().knowledge(e, "", withLinks = false)!!)!!
+        assertFalse("Web links:" in off)
+        // 没有关联站点的 App 不写这一行
+        assertFalse("Web links:" in ContextBuilder.bodyOf(ContextBuilder().knowledge(app("b"), "", withLinks = true)!!)!!)
     }
 
     @Test fun runtimeStateFormats() {

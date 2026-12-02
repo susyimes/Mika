@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">自動</string>
     <string name="phone_transport_wireless">無線偵錯</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">沒能自動完成，請手動操作。</string>
+    <string name="phone_success_note_local">請保持 USB 偵錯開啟。手機重新啟動前，助手停了或 Mika 更新後，Mika 都會自己把它重新啟動，不用接線。手機重新啟動後，先開啟 Mika，再接線執行一次指令。</string>
+    <string name="phone_usage_note_local">Mika 的內建助手是用 USB 啟動指令啟動的，這條指令還讓手機允許 Mika 以後自己啟動助手，你也在手機上點了允許。手機重新啟動前，助手停了或 Mika 更新後，Mika 都會自己重新啟動助手，不需要電腦。「USB 偵錯」（在開發人員選項裡）要一直開著，關掉後手機操作會停下。手機重新啟動後這個許可就失效了：開啟 Mika，接線再執行一次啟動指令（在「設定手機操作」裡可以複製）。</string>
+    <string name="phone_intro_short">配對一次，之後 Mika 自動連線，不需要電腦。</string>
+    <string name="phone_progress">第 %1$d 步，共 %2$d 步</string>
+    <string name="phone_a11y_skip_manual">跳過，自己設定</string>
+    <string name="phone_dev_manual">我自己來</string>
+    <string name="phone_trouble">遇到問題？</string>
+    <string name="phone_trouble_dev">找不到「版本號碼」：可能在「關於手機 › 軟體資訊」裡</string>
+    <string name="phone_trouble_lock">要求驗證螢幕鎖定時，照常輸入密碼</string>
+    <string name="phone_trouble_usb_ok">彈出提示時選「確定」</string>
+    <string name="phone_trouble_usb_cable">不用插傳輸線；開啟後 Wi-Fi 斷線也能繼續用</string>
+    <string name="phone_trouble_a11y_overlay">提示「應用遮擋了權限請求」：先關掉其他 App 的浮動視窗或氣泡</string>
+    <string name="phone_trouble_wireless_allow">問是否允許時選「允許」，勾上「始終允許使用此網路」</string>
+    <string name="phone_trouble_wireless_wifi">不需要能上網，連著 Wi-Fi 就行</string>
+    <string name="phone_success_sub">Mika 可以替你操作 App 了</string>
 </resources>

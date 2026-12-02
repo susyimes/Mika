@@ -41,6 +41,7 @@ object TaskMemoryRecorder {
 
         return TaskMemory(
             id = id,
+            // 照原样存(小应用页面值的标记留着,见 PageValues):按字搜时 TaskMemoryIndex 自己按原字比
             goal = goal.clip(GOAL_MAX),
             conclusion = conclusion(events).clip(CONCLUSION_MAX),
             apps = apps(events, acts),

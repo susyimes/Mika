@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">تلقائي</string>
     <string name="phone_transport_wireless">التصحيح اللاسلكي</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">تعذّر الإكمال تلقائيًا. نفّذ الخطوة يدويًا.</string>
+    <string name="phone_success_note_local">أبقِ تصحيح أخطاء USB مفعّلًا. إلى أن تعيد تشغيل الهاتف، يعيد Mika تشغيل المساعد بنفسه إذا توقف أو بعد تحديث Mika، دون كابل. بعد إعادة التشغيل افتح Mika ووصّل الكابل وشغّل الأمر مرة أخرى.</string>
+    <string name="phone_usage_note_local">بدأ المساعد المدمج في Mika بأمر البدء عبر USB، وقد فتح هذا الأمر أيضًا منفذ adb المحلي في الهاتف وسمحتَ لـ Mika باستخدامه. إلى أن تعيد تشغيل الهاتف، يعيد Mika تشغيل المساعد بنفسه إذا توقف أو بعد تحديث Mika، دون حاسوب. أبقِ «تصحيح أخطاء USB» (في خيارات المطوّرين) مفعّلًا؛ فإيقافه يوقف التحكم في الهاتف. إعادة تشغيل الهاتف تغلق المنفذ: افتح Mika ووصّل الكابل وشغّل أمر البدء مرة أخرى (يمكنك نسخه من «إعداد التحكم في الهاتف»).</string>
+    <string name="phone_intro_short">اقترن مرة واحدة، وبعدها يتصل Mika تلقائيًا دون حاجة إلى كمبيوتر.</string>
+    <string name="phone_progress">الخطوة %1$d من %2$d</string>
+    <string name="phone_a11y_skip_manual">تخطٍّ والإعداد بنفسي</string>
+    <string name="phone_dev_manual">سأفعلها بنفسي</string>
+    <string name="phone_trouble">هل تواجه مشكلة؟</string>
+    <string name="phone_trouble_dev">لا تجد «Build number»؟ جرّب «About phone › Software information»</string>
+    <string name="phone_trouble_lock">إذا طُلب منك التحقق من قفل الشاشة، أدخله كالمعتاد</string>
+    <string name="phone_trouble_usb_ok">انقر على «OK» عند السؤال</string>
+    <string name="phone_trouble_usb_cable">لا حاجة إلى كابل؛ عند التفعيل يواصل Mika العمل دون Wi-Fi</string>
+    <string name="phone_trouble_a11y_overlay">«An app is obscuring a permission request»؟ أغلق النوافذ العائمة أو الفقاعات للتطبيقات الأخرى</string>
+    <string name="phone_trouble_wireless_allow">عند السؤال، اختر «Allow» وحدد «Always allow on this network»</string>
+    <string name="phone_trouble_wireless_wifi">لا حاجة إلى الإنترنت، يكفي Wi-Fi</string>
+    <string name="phone_success_sub">يمكن لـ Mika الآن استخدام التطبيقات نيابةً عنك</string>
 </resources>

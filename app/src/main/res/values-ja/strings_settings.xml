@@ -49,10 +49,12 @@
     <string name="settings_live_task_updates_detail">実行中のタスクをステータスバーに表示するか選べます</string>
     <string name="settings_keep_on">画面をオンのままにする</string>
     <string name="settings_mute">使用中のアプリをミュート</string>
+    <string name="settings_animations_off">作業中はシステムのアニメーションをオフにする</string>
+    <string name="settings_animations_off_summary">画面切り替えが速くなりますが、タスク中はスマホ全体（使用中のアプリも含む）でアニメーションが止まります。タスク終了後に元の設定へ戻します</string>
     <string name="settings_pace">操作のペース</string>
-    <string name="settings_pace_fast">速い</string>
+    <string name="settings_pace_fast">速い(デフォルト)</string>
     <string name="settings_pace_fast_detail">ステップの間に間を置かず、テキストは一度に入力します</string>
-    <string name="settings_pace_standard">標準(デフォルト)</string>
+    <string name="settings_pace_standard">標準</string>
     <string name="settings_pace_standard_detail">人のように入力し、ステップの間に少し間を置きます。速い操作を受け付けないアプリでは、さらにゆっくりになります</string>
     <string name="settings_pace_human">人に近いペース</string>
     <string name="settings_pace_human_detail">どのアプリでもゆっくり進み、各画面を読み取ってから次に進みます</string>
@@ -142,6 +144,9 @@
     <string name="skin_clear">無地の背景に戻す</string>
     <string name="skin_failed">この画像を読み込めませんでした</string>
     <string name="skin_change">別の画像を選ぶ</string>
+    <string name="logo_group">ロゴ</string>
+    <string name="logo_reset">標準のロゴに戻す</string>
+    <string name="logo_about">フローティングカプセルとアプリ内のロゴがこの画像になります。ホーム画面のアイコンは変わりません。</string>
     <string name="skin_scrim">画像の暗さ</string>
     <string name="skin_position">画像の位置</string>
     <string name="skin_blur">ぼかし</string>
@@ -184,6 +189,8 @@
     <string name="mcp_servers_signing_in">ブラウザでのサインインを待っています…</string>
     <string name="mcp_servers_sign_in_ok">サインインしました。「保存してテスト」でツールを確認してください。</string>
     <string name="mcp_servers_sign_in_failed">サインインに失敗:%1$s</string>
+    <string name="mcp_oauth_page_ok">サインインが完了しました。Mika に戻れます。</string>
+    <string name="mcp_oauth_page_failed">サインインに失敗しました。Mika に戻ってもう一度お試しください。</string>
     <string name="mcp_servers_run_failed">MCP サーバーに接続できません:%1$s</string>
     <string name="mcp_servers_status_ok">利用可能 · %1$d 個のツール</string>
     <string name="mcp_servers_status_fail">接続に失敗:%1$s</string>
@@ -264,6 +271,8 @@
     <string name="settings_capabilities">機能</string>
     <string name="settings_preferences">設定</string>
     <string name="settings_data">データ</string>
+    <string name="settings_keep_run_screens">実行時のスクリーンショットを残す</string>
+    <string name="settings_keep_run_screens_sub">実行記録には Mika が読み取った画面が残り、あとから確認できます。オフにすると保存をやめ、保存済みのものも削除します。</string>
     <string name="settings_extensions">拡張と接続</string>
     <string name="settings_network">ネットワーク</string>
     <string name="settings_runtime">ランタイム</string>

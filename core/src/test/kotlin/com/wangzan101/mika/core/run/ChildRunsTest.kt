@@ -147,7 +147,7 @@ class ChildRunsTest {
         assertEquals(15, spec.stepBudget)
         assertTrue(spec.readOnly)
         assertFalse(spec.parallelChild)
-        assertEquals(setOf("web", "sandbox"), spec.capabilities)
+        assertEquals(setOf("web", "sandbox", "miniapp"), spec.capabilities)
         assertEquals(4000, resultLength(content))
         assertEquals("true", content["truncated"].toString())
     }

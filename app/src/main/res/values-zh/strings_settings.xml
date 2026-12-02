@@ -49,10 +49,12 @@
     <string name="settings_live_task_updates_detail">在系统设置中选择是否在状态栏显示进行中的任务</string>
     <string name="settings_keep_on">屏幕保持常亮</string>
     <string name="settings_mute">被操作的 App 静音</string>
+    <string name="settings_animations_off">干活时关掉系统动画</string>
+    <string name="settings_animations_off_summary">切换页面快一些，但任务进行时整台手机都没有动画，包括你正在用的 App；任务结束后还原你原来的设置</string>
     <string name="settings_pace">操作节奏</string>
-    <string name="settings_pace_fast">快</string>
+    <string name="settings_pace_fast">快（默认）</string>
     <string name="settings_pace_fast_detail">步与步之间不停，文字一次填好</string>
-    <string name="settings_pace_standard">标准（默认）</string>
+    <string name="settings_pace_standard">标准</string>
     <string name="settings_pace_standard_detail">像人一样打字，步与步之间稍停；在会拦快速操作的 App 里更慢</string>
     <string name="settings_pace_human">像人</string>
     <string name="settings_pace_human_detail">在所有 App 里都放慢，每一屏先看一会儿再往下点</string>
@@ -142,6 +144,9 @@
     <string name="skin_clear">换回纯色背景</string>
     <string name="skin_failed">这张图片读不出来</string>
     <string name="skin_change">换一张</string>
+    <string name="logo_group">Logo</string>
+    <string name="logo_reset">恢复默认 logo</string>
+    <string name="logo_about">悬浮胶囊和 App 里的 logo 会换成这张图，桌面图标不变。</string>
     <string name="skin_scrim">遮罩浓度</string>
     <string name="skin_position">图片位置</string>
     <string name="skin_blur">模糊</string>
@@ -184,6 +189,8 @@
     <string name="mcp_servers_signing_in">等待浏览器登录…</string>
     <string name="mcp_servers_sign_in_ok">登录成功。用「保存并测试」检查工具。</string>
     <string name="mcp_servers_sign_in_failed">登录失败:%1$s</string>
+    <string name="mcp_oauth_page_ok">登录成功，可以回到 Mika 了。</string>
+    <string name="mcp_oauth_page_failed">登录失败，请回到 Mika 重试。</string>
     <string name="mcp_servers_run_failed">MCP 服务器连接失败:%1$s</string>
     <string name="mcp_servers_status_ok">可用 · %1$d 个工具</string>
     <string name="mcp_servers_status_fail">连接失败:%1$s</string>
@@ -264,6 +271,8 @@
     <string name="settings_capabilities">能力</string>
     <string name="settings_preferences">偏好</string>
     <string name="settings_data">数据</string>
+    <string name="settings_keep_run_screens">保留运行截图</string>
+    <string name="settings_keep_run_screens_sub">运行记录会留下 Mika 读到的屏幕画面，方便事后查看。关掉后不再保存，已存的也会删掉。</string>
     <string name="settings_extensions">扩展与连接</string>
     <string name="settings_network">网络</string>
     <string name="settings_runtime">运行环境</string>

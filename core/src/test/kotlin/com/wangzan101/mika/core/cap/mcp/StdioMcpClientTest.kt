@@ -20,7 +20,10 @@ import java.io.PipedOutputStream
 import kotlin.concurrent.thread
 
 class StdioMcpClientTest {
-    private class FakeProcess(private val strictIds: Boolean = false) : McpStdioProcess, Closeable {
+    private class FakeProcess(
+        private val strictIds: Boolean = false,
+        private val pingBeforeCallResult: Boolean = false,
+    ) : McpStdioProcess, Closeable {
         private val toServer = PipedOutputStream()
         private val fromClient = PipedInputStream(toServer)
         private val fromServer = PipedOutputStream()
@@ -99,6 +102,10 @@ class StdioMcpClientTest {
                             }) else put("result", result)
                         }
                         synchronized(fromServer) {
+                            // 先发一条和这次调用同 id 的服务端请求,再发真正的回复
+                            if (pingBeforeCallResult && method == "tools/call") {
+                                fromServer.write("{\"jsonrpc\":\"2.0\",\"id\":$id,\"method\":\"ping\"}\n".toByteArray())
+                            }
                             fromServer.write((response.toString() + "\n").toByteArray())
                             fromServer.flush()
                         }
@@ -154,6 +161,17 @@ class StdioMcpClientTest {
                     endpoint.call("search", buildJsonObject {})
                 } }.forEach { assertEquals("found", it.await().text) }
             }
+        } finally { endpoint.close() }
+    }
+
+    @Test(timeout = 20_000) fun serverRequestWithSameIdIsNotTakenAsReply() = runBlocking {
+        val process = FakeProcess(pingBeforeCallResult = true)
+        val endpoint = StdioMcpEndpoint.connect("local", listOf("fake-server"),
+            McpStdioLauncher { _, _, _ -> process }, "test", timeoutSec = 5).getOrThrow()
+        try {
+            val result = endpoint.call("search", buildJsonObject {})
+            assertFalse(result.text, result.isError)
+            assertEquals("found", result.text)
         } finally { endpoint.close() }
     }
 

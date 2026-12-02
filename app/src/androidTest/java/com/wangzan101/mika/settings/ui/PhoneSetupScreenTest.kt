@@ -44,6 +44,7 @@ class PhoneSetupScreenTest {
         scanning: Boolean = false,
         assistPairing: Boolean = false,
         assistDeveloperOptions: Boolean = false,
+        assistFailed: Boolean = false,
     ) = compose.setContent {
         PhoneSetupContent(
             view = PhoneSetupFlow.view(inputs),
@@ -65,7 +66,17 @@ class PhoneSetupScreenTest {
             assistPairing = assistPairing,
             assistDeveloperOptions = assistDeveloperOptions,
             onManualDeveloperOptions = { calls += "manual developer" },
+            assistFailed = assistFailed,
         )
+    }
+
+    @Test
+    fun failedAssistFallsBackToTheManualStep() {
+        show(SetupInputs(false, false, BuiltinShellStatus.NotPaired, accessibility = true), assistFailed = true)
+        compose.onNodeWithTag("setup-assist-failed").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(PhoneSetupCopy.step(SetupStep.DeveloperOptions).action!!).performScrollTo().performClick()
+        compose.onNodeWithTag("setup-confirm").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf("step DeveloperOptions"), calls)
     }
 
     /** 连不上:「稍后再说」还在,能照着「无线调试」页面填端口;填错当场提示,不去连。 */

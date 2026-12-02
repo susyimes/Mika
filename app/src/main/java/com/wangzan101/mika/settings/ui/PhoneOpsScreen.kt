@@ -1,7 +1,5 @@
 package com.wangzan101.mika.settings.ui
 
-import android.content.Intent
-import android.provider.Settings
 import android.widget.Toast
 import com.wangzan101.mika.R
 import androidx.compose.ui.res.stringResource
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.wangzan101.mika.assistant.AssistantRole
 import com.wangzan101.mika.core.device.shell.ShellTransport
 import com.wangzan101.mika.ui.components.SelectChip
 import com.wangzan101.mika.ui.components.MikaDialog
@@ -79,8 +78,7 @@ fun PhoneOpsScreen(
             ListRow(
                 MikaIcons.Key, stringResource(R.string.settings_digital_assistant),
                 onClick = {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
-                        .recoverCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                    runCatching { context.startActivity(AssistantRole.settingsIntent(context)) }
                         .onFailure { Toast.makeText(context, R.string.pill_unsupported, Toast.LENGTH_SHORT).show() }
                 },
             ) { RowChevron() }
@@ -149,7 +147,7 @@ fun PhoneOpsScreen(
         }
         if (status.sdkInt >= Prerequisites.MIN_SDK) {
             GroupLabel(stringResource(R.string.phone_transport_title))
-            GroupCard {
+            GroupCard(note = stringResource(R.string.phone_transport_sub)) {
                 Box(Modifier.fillMaxWidth().focusHighlightTarget(SettingsFocusKey.SHELL_TRANSPORT)) {
                     // 固定三选一,和其它页面一样用分段控件
                     val options = listOf(
@@ -166,12 +164,11 @@ fun PhoneOpsScreen(
                     )
                 }
             }
-            FooterNote(stringResource(R.string.phone_transport_sub))
 
             val shizuku = status.shizuku
             val permNeeded = shizuku.running && !shizuku.permissionGranted
             GroupLabel(stringResource(R.string.phone_shizuku_group))
-            GroupCard {
+            GroupCard(note = stringResource(R.string.phone_shizuku_footer)) {
                 val actionTitle = stringResource(
                     if (permNeeded) R.string.phone_shizuku_grant
                     else R.string.phone_shizuku_open_app
@@ -196,7 +193,8 @@ fun PhoneOpsScreen(
                     ) { RowChevron() }
                 }
             }
-            FooterNote(stringResource(R.string.phone_shizuku_footer))
+
+            PhoneDataSection()
 
             GroupLabel(stringResource(R.string.phone_channel))
             GroupCard {

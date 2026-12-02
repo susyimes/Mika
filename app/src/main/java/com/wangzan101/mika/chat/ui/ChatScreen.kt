@@ -236,6 +236,7 @@ fun ChatScreen(
     // 面板开着时选照片会把首页的草稿提升成对话(id 从 null 变成新值),所以不跟对话 id 绑;换对话时用户本来就会先关掉
     var showPlus by rememberSaveable { mutableStateOf(false) }
     var showMainModel by rememberSaveable(ui.conversationId) { mutableStateOf(false) }
+    var showThinking by rememberSaveable(ui.conversationId) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var saveTaskPrompt by remember(ui.conversationId) { mutableStateOf<String?>(null) }
@@ -249,12 +250,6 @@ fun ChatScreen(
             fillTaskTitle = task.title
             fillTaskPrompt = task.prompt
         } else fillDraft(task.prompt)
-    }
-    // 推广卡点了直接发;输入框里已经有草稿、附件或引用,或者此刻发不出去(还没配好模型、正在学习……)时,退回填进输入框
-    val sendTask: (RecommendedTask) -> Unit = { task ->
-        val now = vm.ui.value
-        val clean = now.input.isEmpty() && now.attachments.isEmpty() && now.quote == null
-        if (!clean || !vm.send(task.prompt, check)) pickTask(task)
     }
     var retryFailures by remember { mutableStateOf<Pair<String, String>?>(null) }
     var voiceHolding by remember { mutableStateOf(false) }
@@ -451,13 +446,13 @@ fun ChatScreen(
                 contentPadding = with(density) {
                     PaddingValues(
                         start = if (emptyConversation) 0.dp else 16.dp, end = if (emptyConversation) 0.dp else 16.dp,
-                        top = topHeight.toDp() + 4.dp, bottom = composerHeight.toDp() + 12.dp,
+                                        top = topHeight.toDp() + 4.dp, bottom = composerHeight.toDp() + if (emptyConversation) 0.dp else 12.dp,
                     )
                 },
             ) {
                 if (emptyConversation) {
                     item("empty") {
-                        EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, onPick = pickTask, onSend = sendTask)
+                        EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, inputEmpty = input.isEmpty(), onPick = pickTask)
                     }
                 }
                 ui.exchanges.forEachIndexed { i, ex ->
@@ -658,11 +653,15 @@ fun ChatScreen(
                 onDismiss = { showMainModel = false },
             )
         }
+        if (showThinking) {
+            ThinkingLevelDialog(ui = ui.mainModel, onPick = vm::chooseReasoningEffort, onDismiss = { showThinking = false })
+        }
         if (showPlus) {
             ChatPlusSheet(
                 selected = ui.attachments,
                 mainModel = ui.mainModel,
                 onMainModel = { showPlus = false; showMainModel = true },
+                onThinking = { showPlus = false; showThinking = true },
                 onDismiss = { showPlus = false },
                 onPicked = { uris ->
                     vm.attach(uris, ui.conversationId)

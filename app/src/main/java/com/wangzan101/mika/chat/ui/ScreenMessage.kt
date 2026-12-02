@@ -1,6 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.i18n.tr
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -76,7 +77,7 @@ object ScreenCopy {
      * 不带屏幕的原样返回。
      */
     fun plain(raw: String): String {
-        val text = QuoteMessage.words(AttachedPage.words(raw))
+        val text = QuoteMessage.words(AttachedPage.words(PageValues.plain(raw)))
         val p = UserScreenMessage.parse(text)
         return if (!p.hasScreen) text else p.words.ifEmpty { TAG }
     }
@@ -139,7 +140,8 @@ fun rememberShownScreen(conversationId: String?, id: String): ShownScreen? {
 @Composable
 fun UserMessage(conversationId: String?, raw: String, thumbWidth: Dp, modifier: Modifier = Modifier, bubble: @Composable (String) -> Unit) {
     // 在浏览器页上对着一页问的:页面说明那几行不显示(对话页在上面另画「网页 · 网站」);只带着选中的字时显示那段字
-    val text = AttachedPage.parse(raw).let { pg -> pg.words.ifEmpty { pg.page?.selection?.let { "“$it”" }.orEmpty() } }
+    // 小应用页面派的活：页面填进来的值前后那对看不见的标记去掉，复制出去也是原字（见 [PageValues]）
+    val text = AttachedPage.parse(PageValues.plain(raw)).let { pg -> pg.words.ifEmpty { pg.page?.selection?.let { "“$it”" }.orEmpty() } }
     val p = UserScreenMessage.parse(text)
     if (!p.hasScreen) {
         bubble(text)

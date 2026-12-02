@@ -62,10 +62,12 @@
     <string name="settings_live_task_updates_detail">انتخاب کنید که کارهای در حال اجرا در نوار وضعیت نمایش داده شوند یا نه</string>
     <string name="settings_keep_on">روشن نگه داشتن صفحه</string>
     <string name="settings_mute">بی‌صدا کردن برنامهٔ در حال استفاده</string>
+    <string name="settings_animations_off">خاموش کردن پویانمایی‌ها هنگام کار</string>
+    <string name="settings_animations_off_summary">صفحه‌ها سریع‌تر عوض می‌شوند، اما در حین کار پویانمایی در کل گوشی خاموش است، حتی در برنامه‌هایی که خودتان استفاده می‌کنید؛ تنظیمات شما پس از پایان کار برمی‌گردد</string>
     <string name="settings_pace">سرعت انجام کار</string>
-    <string name="settings_pace_fast">سریع</string>
+    <string name="settings_pace_fast">سریع (پیش‌فرض)</string>
     <string name="settings_pace_fast_detail">بدون مکث بین مراحل؛ متن یک‌جا وارد می‌شود</string>
-    <string name="settings_pace_standard">معمولی (پیش‌فرض)</string>
+    <string name="settings_pace_standard">معمولی</string>
     <string name="settings_pace_standard_detail">مانند انسان تایپ می‌کند و بین مراحل کمی مکث دارد؛ در برنامه‌هایی که استفادهٔ سریع را محدود می‌کنند کندتر است</string>
     <string name="settings_pace_human">شبیه انسان</string>
     <string name="settings_pace_human_detail">در همهٔ برنامه‌ها آهسته عمل می‌کند و پیش از ادامه هر صفحه را می‌خواند</string>
@@ -157,6 +159,9 @@
     <string name="skin_clear">استفاده از پس‌زمینهٔ ساده</string>
     <string name="skin_failed">این تصویر خوانده نشد</string>
     <string name="skin_change">انتخاب تصویر دیگر</string>
+    <string name="logo_group">لوگو</string>
+    <string name="logo_reset">استفاده از لوگوی پیش‌فرض</string>
+    <string name="logo_about">کپسول شناور و لوگوی داخل برنامه از این تصویر استفاده می‌کنند. نماد صفحهٔ اصلی تغییر نمی‌کند.</string>
     <string name="skin_scrim">کم‌رنگ کردن تصویر</string>
     <string name="skin_position">جای تصویر</string>
     <string name="skin_blur">تاری</string>
@@ -199,6 +204,8 @@
     <string name="mcp_servers_signing_in">در انتظار ورود در مرورگر…</string>
     <string name="mcp_servers_sign_in_ok">ورود انجام شد. برای بررسی ابزارها از «ذخیره و آزمون» استفاده کنید.</string>
     <string name="mcp_servers_sign_in_failed">ورود ناموفق بود: %1$s</string>
+    <string name="mcp_oauth_page_ok">ورود انجام شد. می‌توانید به میکا برگردید.</string>
+    <string name="mcp_oauth_page_failed">ورود ناموفق بود. به میکا برگردید و دوباره تلاش کنید.</string>
     <string name="mcp_servers_run_failed">سرورهای MCP در دسترس نیستند: %1$s</string>
     <string name="mcp_servers_status_ok">در دسترس · %1$d ابزار</string>
     <string name="mcp_servers_status_fail">اتصال ناموفق بود: %1$s</string>
@@ -280,6 +287,8 @@
     <string name="settings_capabilities">قابلیت‌ها</string>
     <string name="settings_preferences">ترجیحات</string>
     <string name="settings_data">داده‌ها</string>
+    <string name="settings_keep_run_screens">نگه‌داشتن نماگرفت‌های اجرا</string>
+    <string name="settings_keep_run_screens_sub">سوابق اجرا صفحه‌هایی را که میکا خوانده نگه می‌دارند تا بعداً بتوانید کار را مرور کنید. با خاموش کردن، دیگر ذخیره نمی‌شوند و موارد ذخیره‌شده هم حذف می‌شوند.</string>
     <string name="settings_extensions">افزونه‌ها و اتصالات</string>
     <string name="settings_network">شبکه</string>
     <string name="settings_runtime">محیط اجرا</string>

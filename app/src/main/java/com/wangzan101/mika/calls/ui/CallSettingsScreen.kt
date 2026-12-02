@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.calls.*
+import com.wangzan101.mika.ui.NavSlide
 import com.wangzan101.mika.ui.components.PlainListTheme
 import com.wangzan101.mika.ui.components.*
 import com.wangzan101.mika.ui.theme.MikaIcons
@@ -84,19 +85,29 @@ fun CallSettingsScreen(runtime: CallRuntime, onInstructions: (() -> Unit)? = nul
         instructionsOpen = false
     }
     // 电话几页用简约列表:浅灰页面、纯白分组、图标不垫底块
-    PlainListTheme { when {
-        // 迁移后旧的配置页不再用:在这里从语音目录里选通话用的实时模型,新增/编辑去目录
-        voiceProfilesOpen && runtime.realtimeMigrated -> CallVoiceScreen(
-            runtime, onBack = { voiceProfilesOpen = false }, onOpenServices = onOpenVoiceCatalog,
-        )
-        voiceProfilesOpen -> CallVoiceProfilesScreen(runtime) { voiceProfilesOpen = false }
-        instructionsOpen -> CallInstructionsScreen(runtime) { instructionsOpen = false }
-        else -> workspaceState.SaveableStateProvider("call-workspace") {
-            CallSettingsWorkspace(runtime, taskDraft, onBack, onInstructions ?: { instructionsOpen = true },
-                { voiceProfilesOpen = true }, standalone, onHelperSetup, onAbout, updateAvailable, focusRequest, initialHistoryCallId,
-                openStandbyChecklist, onStandbyChecklistOpened)
+    val subPage = when {
+        voiceProfilesOpen && runtime.realtimeMigrated -> 1
+        voiceProfilesOpen -> 2
+        instructionsOpen -> 3
+        else -> 0
+    }
+    PlainListTheme {
+        NavSlide(subPage, depth = { if (it == 0) 0 else 1 }) { page ->
+            when (page) {
+                // 迁移后旧的配置页不再用:在这里从语音目录里选通话用的实时模型,新增/编辑去目录
+                1 -> CallVoiceScreen(
+                    runtime, onBack = { voiceProfilesOpen = false }, onOpenServices = onOpenVoiceCatalog,
+                )
+                2 -> CallVoiceProfilesScreen(runtime) { voiceProfilesOpen = false }
+                3 -> CallInstructionsScreen(runtime) { instructionsOpen = false }
+                else -> workspaceState.SaveableStateProvider("call-workspace") {
+                    CallSettingsWorkspace(runtime, taskDraft, onBack, onInstructions ?: { instructionsOpen = true },
+                        { voiceProfilesOpen = true }, standalone, onHelperSetup, onAbout, updateAvailable, focusRequest, initialHistoryCallId,
+                        openStandbyChecklist, onStandbyChecklistOpened)
+                }
+            }
         }
-    } }
+    }
 }
 
 @Composable
@@ -254,6 +265,7 @@ private fun CallSettingsWorkspace(
                 onVoiceProfiles = onVoiceProfiles, onChecklist = { checklistOpen = true }, onAudio = { audioOpen = true },
                 onDefaultSim = { id -> scope.launch { save { it.copy(defaultOutgoingSimId = id) } } },
                 onSummaryEnabled = { enabled -> scope.launch { save { it.copy(summaryEnabled = enabled) } } },
+                onRecordAudio = { enabled -> scope.launch { save { it.copy(recordAudio = enabled) } } },
             )
         }
         return
@@ -381,6 +393,9 @@ private fun CallSettingsWorkspace(
                                 onSaveDraft = runtime::saveFollowUpDraft,
                                 focusRecordId = initialHistoryCallId,
                                 onClear = runtime::clearHistory,
+                                recordings = remember(runtime) {
+                                    CallRecordingAccess(runtime.recordings::exists, runtime.recordings::decryptTo, runtime.records::deleteRecording)
+                                },
                                 onReuseTask = if (pendingLockedDial != null || busy || controlBusy) null else { number, brief ->
                                     if (taskDraft.hasContent) pendingReuse = number to brief else reuse(number, brief)
                                 },
@@ -692,6 +707,7 @@ private fun CallPreferencesPage(
     onStop: () -> Unit, onVoiceProfiles: () -> Unit, onChecklist: () -> Unit, onAudio: () -> Unit,
     onDefaultSim: (String?) -> Unit,
     onSummaryEnabled: (Boolean) -> Unit,
+    onRecordAudio: (Boolean) -> Unit,
 ) {
     var simOpen by rememberSaveable { mutableStateOf(false) }
     GroupLabel(stringResource(R.string.calls_settings_sound))
@@ -726,9 +742,15 @@ private fun CallPreferencesPage(
             preferred != null -> stringResource(R.string.calls_sim_unavailable)
             else -> stringResource(R.string.calls_sim_ask_each_time)
         }
-        CallFoldRow(MikaIcons.Phone, stringResource(R.string.calls_default_sim_settings), simOpen, "call-settings-sim",
-            value = summary) { simOpen = !simOpen }
-        if (simOpen) {
+        FoldRow(
+            title = stringResource(R.string.calls_default_sim_settings),
+            expanded = simOpen,
+            onToggle = { simOpen = !simOpen },
+            icon = MikaIcons.Phone,
+            trailingText = summary,
+            headerModifier = Modifier.testTag("call-settings-sim"),
+            stateLabel = stringResource(if (simOpen) R.string.calls_collapse else R.string.calls_expand),
+        ) {
             HorizontalDivider()
             RadioRow(stringResource(R.string.calls_sim_ask_each_time), preferred == null,
                 onClick = { onDefaultSim(null) }, first = true, enabled = canConfigure)
@@ -740,26 +762,31 @@ private fun CallPreferencesPage(
     }
 
     GroupLabel(stringResource(R.string.calls_settings_records))
-    GroupCard {
+    GroupCard(note = stringResource(R.string.calls_summary_cloud_consent)) {
         ListRow(MikaIcons.Spark, stringResource(R.string.calls_summary_enable), first = true,
             modifier = Modifier.toggleable(config.summaryEnabled, enabled = canConfigure, role = Role.Switch,
                 onValueChange = onSummaryEnabled)) {
             MikaSwitch(config.summaryEnabled, null, modifier = Modifier.testTag("call-summary-enabled"), enabled = canConfigure)
         }
     }
-    FooterNote(stringResource(R.string.calls_summary_cloud_consent))
+    GroupCard(note = stringResource(R.string.calls_recording_note)) {
+        ListRow(MikaIcons.Sound, stringResource(R.string.calls_recording_enable), first = true,
+            modifier = Modifier.toggleable(config.recordAudio, enabled = canConfigure, role = Role.Switch,
+                onValueChange = onRecordAudio)) {
+            MikaSwitch(config.recordAudio, null, modifier = Modifier.testTag("call-recording-enabled"), enabled = canConfigure)
+        }
+    }
 
     // 不再有「启用」大开关:做完准备清单就是启用,不想用了在这里停用
     if (config.enabled) {
         Spacer(Modifier.height(16.dp))
-        GroupCard {
+        GroupCard(note = stringResource(R.string.calls_disable_sub)) {
             Box(
                 Modifier.fillMaxWidth().clickable(enabled = !stopBusy, role = Role.Button, onClick = onStop)
                     .heightIn(min = 52.dp).testTag("call-disable"),
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.calls_disable_short), style = MaterialTheme.typography.bodyLarge, color = MikaTheme.colors.bad) }
         }
-        FooterNote(stringResource(R.string.calls_disable_sub))
     }
 }
 
@@ -800,37 +827,6 @@ private fun rulesSummary(config: CallConfig): String = when {
     }
     config.allowedIncomingNumbers.isEmpty() -> stringResource(R.string.calls_allowlist_empty_short)
     else -> stringResource(R.string.calls_list_count_short, config.allowedIncomingNumbers.size)
-}
-
-@Composable
-internal fun CallFoldRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, expanded: Boolean,
-    testTag: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit,
-) {
-    val expansion = stringResource(if (expanded) R.string.calls_collapse else R.string.calls_expand)
-    Row(
-        Modifier.fillMaxWidth().testTag(testTag).clickable(role = Role.Button, onClick = onClick)
-            .semantics { stateDescription = expansion }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        IconTile(icon)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MikaTheme.colors.ink3) }
-        }
-        value?.let {
-            Text(
-                it,
-                Modifier.widthIn(max = 160.dp),
-                style = MikaType.Value,
-                color = MikaTheme.colors.ink3,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        CallExpandIcon(expanded)
-    }
 }
 
 @Composable

@@ -20,6 +20,7 @@
     <string name="gate_finish_app">「%1$s」で画面上の対応が必要です。終わったら「続ける」をタップしてください</string>
     <string name="gate_finish_unknown">今開いたアプリで画面上の対応が必要です。終わったら「続ける」をタップしてください</string>
     <string name="gate_moved_away">このアプリを開きました。終わったら「続ける」をタップしてください</string>
+    <string name="gate_moved_away_gave_up">このアプリを開きました。%1$d 分間「続ける」が押されなかったため、タスクを停止しました。</string>
     <string name="gate_move_back_failed">アプリを Mika の画面に戻せませんでした。「続ける」をタップして、もう一度お試しください</string>
     <string name="gate_shell_down">スマホの操作が切断されました。再接続したら「続ける」をタップしてください(または設定で修正してください)</string>
     <plurals name="queue_ahead">

@@ -82,7 +82,7 @@ fun DeviceAccessSection(settings: DeviceAccessSettings, localTasks: Boolean = fa
     fun closeEditor() { value = ""; repeat = ""; editing = false }
 
     GroupLabel(stringResource(if (localTasks) R.string.device_local_group else R.string.device_access_group))
-    GroupCard {
+    GroupCard(note = stringResource(if (localTasks) R.string.device_local_foot else R.string.device_access_foot)) {
         ListRow(
             if (localTasks) MikaIcons.Phone else MikaIcons.Desktop,
             stringResource(if (localTasks) R.string.device_local_title else R.string.device_access_title),
@@ -119,7 +119,6 @@ fun DeviceAccessSection(settings: DeviceAccessSettings, localTasks: Boolean = fa
             MikaButton(stringResource(R.string.device_access_clear), { change({ settings.clearCredential() }) }, kind = ButtonKind.Tonal, size = ButtonSize.Small, enabled = !busy)
         }
     }
-    FooterNote(stringResource(if (localTasks) R.string.device_local_foot else R.string.device_access_foot))
     if (failed && !editing) FooterNote(stringResource(R.string.device_access_save_failed))
     if (editing) {
         val keyboard = if (kind == CredentialKind.Pin) KeyboardType.NumberPassword else KeyboardType.Password

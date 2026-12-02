@@ -274,7 +274,7 @@ class ConversationStore(
         bumpArchiveVersion(conversationId)
         val main = file(conversationId).name
         val metadata = setOf(titleFile(conversationId).name, pinFile(conversationId).name,
-            pageFile(conversationId).name, branchFile(conversationId).name, archiveFile(conversationId).name,
+            pageFile(conversationId).name, branchFile(conversationId).name, branchFile(conversationId).name + ".tmp", archiveFile(conversationId).name,
             restoreFile(conversationId).name, personaFile(conversationId).name, personaFile(conversationId).name + ".tmp",
             projectFile(conversationId).name, projectFile(conversationId).name + ".tmp", deskParentFile(conversationId).name,
             settingsFile(conversationId).name, settingsFile(conversationId).name + ".tmp")
@@ -289,7 +289,7 @@ class ConversationStore(
         usageRevision.value++
         deleted += safe(conversationId)
         liveDeskParents.remove(safe(conversationId))
-        pendingMainChoices.remove(safe(conversationId))
+        pendingSettings.remove(safe(conversationId))
         firstMessages.remove(main)
         messageTimes.remove(main)
         // 删掉的正是用户此刻在的那个:不再指着它,胶囊回落到最近那个
@@ -506,6 +506,19 @@ class ConversationStore(
     fun deskParent(id: String): String? =
         runCatching { deskParentFile(id).takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.let(::safe)?.takeIf(String::isNotEmpty)
 
+    /**
+     * 前台对话 [parent] 派活开的子对话(存下来了、没删掉的)。删前台对话不连带删它们,它们回到对话列表里(见 [hiddenDeskChild]);
+     * 删除确认要照实写明会留下几个。
+     */
+    @Synchronized
+    fun deskChildren(parent: String): List<String> {
+        val p = safe(parent).ifEmpty { return emptyList() }
+        return dir.listFiles { f -> f.name.endsWith(DESK_PARENT_SUFFIX) }.orEmpty()
+            .filter { f -> runCatching { safe(f.readText().trim()) }.getOrNull() == p }
+            .map { it.name.removeSuffix(DESK_PARENT_SUFFIX) }
+            .filter { it !in deleted && file(it).isFile }
+    }
+
     /** 这个进程里派过活的前台对话:它的第一轮可能还没存下来,子对话照样藏在它下面。 */
     private val liveDeskParents = mutableSetOf<String>()
 
@@ -562,24 +575,30 @@ class ConversationStore(
      * 未物化对话的主模型选择；进程内保存，null 键表示尚未编号的新对话。
      * 与旁文件同属这个进程级存储，界面重建不会丢掉，也不会把 ViewModel 生命周期带进模型设置。
      */
-    private val pendingMainChoices = mutableMapOf<String?, ModelChoice?>()
+    private val pendingSettings = mutableMapOf<String?, ConversationSettings>()
 
-    @Synchronized internal fun hasPendingMainChoice(id: String?): Boolean = pendingMainChoices.containsKey(id)
+    @Synchronized internal fun hasPendingMainChoice(id: String?): Boolean = pendingSettings.containsKey(id)
 
-    @Synchronized internal fun pendingMainChoice(id: String?): ModelChoice? = pendingMainChoices[id]
+    @Synchronized internal fun pendingMainChoice(id: String?): ModelChoice? = pendingSettings[id]?.main
+
+    /** 未物化对话暂存的整份设置（主模型、思考档位）；没有为 null。 */
+    @Synchronized internal fun pendingSettings(id: String?): ConversationSettings? = pendingSettings[id]
+
+    @Synchronized internal fun setPendingSettings(id: String?, settings: ConversationSettings) {
+        pendingSettings[id] = settings
+    }
 
     @Synchronized internal fun setPendingMainChoice(id: String?, choice: ModelChoice?) {
-        pendingMainChoices[id] = choice
+        pendingSettings[id] = (pendingSettings[id] ?: ConversationSettings()).copy(main = choice)
     }
 
     @Synchronized internal fun clearPendingMainChoice(id: String?) {
-        pendingMainChoices.remove(id)
+        pendingSettings.remove(id)
     }
 
     @Synchronized internal fun movePendingMainChoice(from: String?, to: String?) {
-        if (!pendingMainChoices.containsKey(from)) return
-        val choice = pendingMainChoices.remove(from)
-        pendingMainChoices[to] = choice
+        val settings = pendingSettings.remove(from) ?: return
+        pendingSettings[to] = settings
     }
 
     /** 全局角色、备援或组成员变动时，对话直接引用的模型配置仍属于有效所有权。 */
@@ -589,7 +608,7 @@ class ConversationStore(
             val id = f.name.removeSuffix(SETTINGS_SUFFIX)
             (settings(id).main as? ModelChoice.Model)?.configId
         }
-        val pending = pendingMainChoices.values.mapNotNull { (it as? ModelChoice.Model)?.configId }
+        val pending = pendingSettings.values.mapNotNull { (it.main as? ModelChoice.Model)?.configId }
         return (saved + pending).toSet()
     }
 
@@ -602,6 +621,13 @@ class ConversationStore(
         settings(conversationId).main?.let { return it }
         val parent = deskParent(conversationId)?.takeIf { it != safe(conversationId) } ?: return null
         return if (hasPendingMainChoice(parent)) pendingMainChoice(parent) else settings(parent).main
+    }
+
+    /** 这个对话下一次任务主模型的思考档位，规则同 [runMainChoice]；还没写进旁文件的选择也算。null 跟随全局。 */
+    fun runReasoningEffort(conversationId: String): String? {
+        (pendingSettings(conversationId) ?: settings(conversationId)).effort?.let { return it }
+        val parent = deskParent(conversationId)?.takeIf { it != safe(conversationId) } ?: return null
+        return (pendingSettings(parent) ?: settings(parent)).effort
     }
 
     /** 这个对话自己的运行设置；没有旁文件或读不懂时全部跟随全局。 */
@@ -617,7 +643,7 @@ class ConversationStore(
                 else -> null
             }
         }
-        ConversationSettings(main)
+        ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty))
     }.getOrDefault(ConversationSettings())
 
     /**
@@ -643,6 +669,7 @@ class ConversationStore(
                             })
                         })
                     }
+                    settings.effort?.let { put("effort", it) }
                 }
                 AtomicFiles.write(f, json.toString(), durable = false)
                 true
@@ -697,7 +724,7 @@ class ConversationStore(
         persona(sourceId)?.let { setPersona(targetId, it.personaId) }
         projectId(sourceId)?.let { setProject(targetId, it) }
         // 分支只复制创建时的选择；之后源对话和分支各自独立修改。
-        settings(sourceId).main?.let { setSettings(targetId, ConversationSettings(it)) }
+        settings(sourceId).takeIf { it != ConversationSettings() }?.let { setSettings(targetId, it) }
         origin?.let { writeBranchOrigin(targetId, it) }
         return true
     }
@@ -816,6 +843,7 @@ class ConversationStore(
                 audios = objects(o, "audios").mapNotNull(::audioOf),
                 photos = objects(o, "photos").mapNotNull(::photoOf),
                 videos = objects(o, "videos").mapNotNull(::videoOf),
+                miniapps = objects(o, "miniapps").mapNotNull(::miniAppOf),
                 verified = field("verified")?.toBooleanStrictOrNull(),
                 remoteTaskId = field("remoteTaskId"),
                 outcomeSystemType = field("outcomeSystemType"),
@@ -846,6 +874,11 @@ class ConversationStore(
     private fun photoOf(o: JsonObject): GeneratedPhoto? {
         val path = str(o, "path") ?: return null
         return GeneratedPhoto(path, str(o, "width")?.toIntOrNull() ?: 0, str(o, "height")?.toIntOrNull() ?: 0, str(o, "prompt"), str(o, "atMs")?.toLongOrNull())
+    }
+
+    private fun miniAppOf(o: JsonObject): com.wangzan101.mika.core.miniapp.MiniAppMark? {
+        val id = str(o, "id") ?: return null
+        return com.wangzan101.mika.core.miniapp.MiniAppMark(id, str(o, "name") ?: id, str(o, "batch")?.toLongOrNull())
     }
 
     private fun videoOf(o: JsonObject): com.wangzan101.mika.core.agent.GeneratedVideo? {
@@ -958,6 +991,9 @@ class ConversationStore(
                         v.prompt?.let { t -> put("prompt", t) }; v.atMs?.let { t -> put("atMs", t) }
                     }
                 }))
+                if (it.miniapps.isNotEmpty()) put("miniapps", JsonArray(it.miniapps.map { m ->
+                    buildJsonObject { put("id", m.id); put("name", m.name); m.batch?.let { b -> put("batch", b) } }
+                }))
                 if (it.skillNotes.isNotEmpty()) put("skillNotes", JsonArray(it.skillNotes.map { n ->
                     buildJsonObject { put("text", n.text); n.draftId?.let { d -> put("draftId", d) }; n.suspended?.let { x -> put("suspended", x) } }
                 }))
@@ -1000,6 +1036,7 @@ class ConversationStore(
         private const val MAX_PERSONA_HISTORY = 50
         /** 对话自己的运行设置；不是一轮对话，不进入列表、归档或导出。 */
         private const val SETTINGS_SUFFIX = ".settings.json"
+        private const val DESK_PARENT_SUFFIX = ".desk_parent"
     }
 
     // id 来自 newConversation 或外部传入,只留安全字符,免得拼出目录外的路径
@@ -1012,7 +1049,7 @@ class ConversationStore(
     private fun restoreFile(id: String) = File(dir, "${safe(id)}.restored")
     private fun personaFile(id: String) = File(dir, "${safe(id)}.persona")
     private fun projectFile(id: String) = File(dir, "${safe(id)}.project")
-    private fun deskParentFile(id: String) = File(dir, "${safe(id)}.desk_parent")
+    private fun deskParentFile(id: String) = File(dir, "${safe(id)}$DESK_PARENT_SUFFIX")
     private fun settingsFile(id: String) = File(dir, "${safe(id)}$SETTINGS_SUFFIX")
 
     /** 用户此刻在哪个对话,见 [CurrentChat];不是 `.json`,不进 [list]。 */
@@ -1046,7 +1083,7 @@ data class PersonaSwitch(val at: Long, val from: String?, val to: String)
 data class BranchOrigin(val parentId: String, val parentTurn: Int, val afterTurn: Boolean, val at: Long)
 
 /**
- * 用户此刻在哪个对话:App 里新开、还没说过话的是 [Fresh],正在看的是 [Open];没有记录(没进过 Mika、旧版本)为 null。
+ * 用户此刻在哪个对话:App 里新开、还没说过话的是 [Fresh],正在看的(或在悬浮胶囊里刚开始、接着说的)是 [Open];没有记录(没进过 Mika、旧版本)为 null。
  * 悬浮胶囊据此接着该接的那个,而不是按「哪个对话文件最后被写过」去猜——新开的对话还没有文件,猜出来的会是上一个。
  */
 sealed interface CurrentChat {

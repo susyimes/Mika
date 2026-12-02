@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">برنامه‌های کوچک</string>
+    <string name="miniapp_library_empty">هنوز برنامهٔ کوچکی وجود ندارد. در گفتگو از Mika بخواهید یکی بسازد.</string>
+    <string name="miniapp_not_found">این برنامهٔ کوچک پیدا نشد.</string>
+    <string name="html_miniapp_delete_title">این برنامهٔ کوچک حذف شود؟</string>
+    <string name="html_miniapp_delete_body">«%1$s» از فایل‌ها و نوار کناری حذف می‌شود. این کار قابل بازگشت نیست.</string>
+    <string name="miniapp_delete_conflict">این برنامهٔ کوچک به‌روزرسانی شده است. برای تأیید، دوباره آن را لمس کنید و نگه دارید.</string>
+    <string name="html_miniapp_delete_failed">این برنامهٔ کوچک حذف نشد. دوباره تلاش کنید.</string>
+</resources>

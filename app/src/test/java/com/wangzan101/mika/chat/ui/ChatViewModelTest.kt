@@ -3729,6 +3729,25 @@ class ChatViewModelTest {
         assertEquals("m1", vm.ui.value.mainModel.label)
     }
 
+    @Test fun thinkingEffortIsKeptWithTheModelChoiceAndFollowGlobalClearsIt() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val choice = ModelChoice.Model("cfg-2")
+        val catalog = FakeMainModelCatalog(global = "m1", options = listOf(MainModelOption(choice, "m2")),
+            labels = mapOf(choice to "m2"), allowed = setOf(choice))
+        val vm = ChatViewModel(backgroundScope, state, stage, actions, store, mainModels = catalog, shownTask = shown, activeConversations = active).also { runCurrent() }
+
+        vm.chooseReasoningEffort("high")
+        vm.chooseMainModel(choice)
+        assertEquals("high", vm.ui.value.mainModel.effort)
+        assertTrue(vm.send("想深一点", ok))
+        val id = vm.ui.value.conversationId!!
+        assertEquals(com.wangzan101.mika.chat.ConversationSettings(choice, "high"), store.settings(id))
+        assertEquals("high", store.runReasoningEffort(id))
+        vm.chooseReasoningEffort(null)
+        assertEquals(com.wangzan101.mika.chat.ConversationSettings(choice), store.settings(id))
+        assertNull(vm.ui.value.mainModel.effort)
+    }
+
     @Test fun assignedButUnmaterializedConversationDoesNotGetEarlySidecar() = runTest {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir)

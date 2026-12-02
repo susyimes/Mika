@@ -103,6 +103,8 @@ internal fun ChatPlusSheet(
     /** 第二块第一行「换模型」:右边写当前用的模型;没配模型时这一行不出现。 */
     mainModel: MainModelUi = MainModelUi(),
     onMainModel: () -> Unit = {},
+    /** 「换模型」下面一行「思考程度」:当前主模型有思考档位时才出现。 */
+    onThinking: () -> Unit = {},
     onDismiss: () -> Unit,
     onPicked: (List<String>) -> Unit,
     onToggle: (PendingAttachment) -> Boolean,
@@ -184,6 +186,17 @@ internal fun ChatPlusSheet(
                                     },
                                 )
                                 first = false
+                                if (mainModel.efforts.isNotEmpty() || mainModel.effort != null) {
+                                    PlusRow(
+                                        MikaIcons.Leaf, stringResource(R.string.chat_thinking_switch), null,
+                                        onClick = onThinking, tag = "plus-thinking",
+                                        trailing = {
+                                            Text(thinkingLevelText(mainModel), Modifier.widthIn(max = 160.dp), style = MikaType.Caption,
+                                                color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            RowChevron()
+                                        },
+                                    )
+                                }
                             }
                             onTeach?.let { teach ->
                                 PlusRow(MikaIcons.Hand, stringResource(R.string.teach_menu), stringResource(R.string.plus_sub_teach), first = first, onClick = teach, tag = "plus-teach")

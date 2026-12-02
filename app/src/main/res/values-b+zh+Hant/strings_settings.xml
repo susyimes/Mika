@@ -49,10 +49,12 @@
     <string name="settings_live_task_updates_detail">在系統設定中選擇是否在狀態列顯示進行中的任務</string>
     <string name="settings_keep_on">螢幕保持常亮</string>
     <string name="settings_mute">被操作的 App 靜音</string>
+    <string name="settings_animations_off">工作時關掉系統動畫</string>
+    <string name="settings_animations_off_summary">切換頁面快一些，但任務進行時整支手機都沒有動畫，包括你正在用的 App；任務結束後還原你原來的設定</string>
     <string name="settings_pace">操作節奏</string>
-    <string name="settings_pace_fast">快</string>
+    <string name="settings_pace_fast">快（預設）</string>
     <string name="settings_pace_fast_detail">步與步之間不停，文字一次填好</string>
-    <string name="settings_pace_standard">標準（預設）</string>
+    <string name="settings_pace_standard">標準</string>
     <string name="settings_pace_standard_detail">像人一樣打字，步與步之間稍停；在會攔快速操作的 App 裡更慢</string>
     <string name="settings_pace_human">像人</string>
     <string name="settings_pace_human_detail">在所有 App 裡都放慢，每個畫面先看一會兒再往下點</string>
@@ -142,6 +144,9 @@
     <string name="skin_clear">換回純色背景</string>
     <string name="skin_failed">這張圖片讀不出來</string>
     <string name="skin_change">換一張</string>
+    <string name="logo_group">Logo</string>
+    <string name="logo_reset">恢復預設 logo</string>
+    <string name="logo_about">懸浮膠囊和 App 裡的 logo 會換成這張圖，桌面圖示不變。</string>
     <string name="skin_scrim">遮罩濃度</string>
     <string name="skin_position">圖片位置</string>
     <string name="skin_blur">模糊</string>
@@ -184,6 +189,8 @@
     <string name="mcp_servers_signing_in">等待瀏覽器登入…</string>
     <string name="mcp_servers_sign_in_ok">登入成功。用「儲存並測試」檢查工具。</string>
     <string name="mcp_servers_sign_in_failed">登入失敗:%1$s</string>
+    <string name="mcp_oauth_page_ok">登入成功，可以回到 Mika 了。</string>
+    <string name="mcp_oauth_page_failed">登入失敗，請回到 Mika 重試。</string>
     <string name="mcp_servers_run_failed">MCP 伺服器連線失敗:%1$s</string>
     <string name="mcp_servers_status_ok">可用 · %1$d 個工具</string>
     <string name="mcp_servers_status_fail">連線失敗:%1$s</string>
@@ -264,6 +271,8 @@
     <string name="settings_capabilities">能力</string>
     <string name="settings_preferences">偏好</string>
     <string name="settings_data">資料</string>
+    <string name="settings_keep_run_screens">保留執行截圖</string>
+    <string name="settings_keep_run_screens_sub">執行記錄會留下 Mika 讀到的螢幕畫面，方便事後查看。關閉後不再儲存，已存的也會刪除。</string>
     <string name="settings_extensions">擴充與連線</string>
     <string name="settings_network">網路</string>
     <string name="settings_runtime">執行環境</string>

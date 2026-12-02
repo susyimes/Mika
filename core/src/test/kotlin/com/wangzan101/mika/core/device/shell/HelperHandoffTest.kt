@@ -209,11 +209,14 @@ class HelperHandoffTest {
 
     @Test
     fun usbCommandUsesTheShortSdcardPathForTheMainUser() {
-        assertEquals("adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/usb-start.sh", HelperHandoff.usbCommand(scriptPath))
+        assertEquals(
+            "adb tcpip 5555; sleep 3; adb wait-for-device; adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/usb-start.sh",
+            HelperHandoff.usbCommand(scriptPath),
+        )
         // 别的用户的存储照实际路径写
         assertEquals(
             "adb shell sh /storage/emulated/10/Android/data/com.wangzan101.mika/files/usb-start.sh",
-            HelperHandoff.usbCommand("/storage/emulated/10/Android/data/com.wangzan101.mika/files/usb-start.sh"),
+            HelperHandoff.usbScriptCommand("/storage/emulated/10/Android/data/com.wangzan101.mika/files/usb-start.sh"),
         )
     }
 

@@ -64,9 +64,14 @@ internal fun TaskService.begin(newGoal: String, requestedConversation: String?,
     provenance: RunProvenance = RunProvenance(), triggerKey: String? = null,
     triggerActionGoal: String? = null, triggerThreadId: String? = null, mcpExternalId: String? = null, messageId: String? = null,
     channelPeer: ChannelPeer? = null, channelMessageId: String? = null, triggerCondition: String? = null, workflowAttemptId: String? = null,
-    brief: String? = null, preauthorizedCallNumber: String? = null) {
+    brief: String? = null, preauthorizedCallNumber: String? = null, miniappScope: String? = null, miniappFeed: String? = null) {
     if (pausedBlocks()) {
         finishPausedStart(provenance, triggerKey, mcpExternalId, workflowAttemptId, channelPeer, channelMessageId, followUp = null)
+        return
+    }
+    // 小应用总开关关着:数据来源的计划照旧在,跑起来这一次直接以失败结束(设计稿 §9、总开关)
+    if (miniAppsOff(miniappScope)) {
+        finishMiniAppsOffStart(triggerKey)
         return
     }
     if (teachingBlocks()) {
@@ -100,7 +105,40 @@ internal fun TaskService.begin(newGoal: String, requestedConversation: String?,
     }
     startNew(newGoal, requestedConversation, provenance, triggerKey, triggerActionGoal, triggerThreadId, mcpExternalId,
         triggerCondition = triggerCondition, channelPeer = channelPeer, channelMessageId = channelMessageId, workflowAttemptId = workflowAttemptId,
-        brief = brief, preauthorizedCallNumber = preauthorizedCallNumber)
+        brief = brief, preauthorizedCallNumber = preauthorizedCallNumber, miniappScope = miniappScope, miniappFeed = miniappFeed)
+}
+
+/** 数据来源的 Run([scope] 不为 null)碰上总开关关着:进门时和排队放出来开跑时都问。 */
+private fun TaskService.miniAppsOff(scope: String?): Boolean =
+    com.wangzan101.mika.miniapp.MiniApps.feedRunBlocked(scope) { com.wangzan101.mika.miniapp.MiniApps.get(this).enabled() }
+
+/** 数据来源的 Run（[scope] 不为 null）给人看的那句，见 [TaskRun.feedTitle]；别的 Run 不读清单，为 null。 */
+private fun TaskService.feedTitle(scope: String?, goal: String): String? = scope?.let {
+    runCatching { com.wangzan101.mika.miniapp.MiniApps.get(this).feedRunTitle(it, goal) }.getOrNull()
+}
+
+/**
+ * 进门时开关还开着、排队等着的时候关掉了的数据来源 Run:不跑,时段记失败「小应用已关闭」(和进门时被挡的一样),
+ * 放开它占的位置,让后面排着的接着开。
+ */
+private fun TaskService.endMiniAppsOff(run: TaskRun, store: ConversationStore) {
+    val reason = tr(R.string.miniapp_feed_off)
+    run.triggerWindowKey?.let { key ->
+        runCatching { TriggerRuntime.actionFailed(this, key, reason) }.onFailure { Log.w(TAG, "could not record trigger result", it) }
+    }
+    run.end(TaskState.Failed(reason, FailKind.Environment))
+    center.markDelivered(run)
+    onRunEnded(run, store)
+}
+
+/** 小应用关着时到门口的数据来源 Run:时段记失败「小应用已关闭」,兑现前台启动的约定后撤下。 */
+private fun TaskService.finishMiniAppsOffStart(triggerKey: String?) {
+    triggerKey?.let { TriggerRuntime.actionFailed(this, it, tr(R.string.miniapp_feed_off)) }
+    if (foreground != null || taskState._busy.value) keepForeground()
+    else {
+        startInForeground(null, preparingNotification())
+        stopForeground(android.app.Service.STOP_FOREGROUND_REMOVE)
+    }
 }
 
 /**
@@ -112,7 +150,7 @@ internal fun TaskService.startNew(newGoal: String, requestedConversation: String
     triggerActionGoal: String? = null, triggerThreadId: String? = null, mcpExternalId: String? = null,
     followUp: QueuedFollowUp? = null, triggerCondition: String? = null,
     channelPeer: ChannelPeer? = null, channelMessageId: String? = null, workflowAttemptId: String? = null,
-    brief: String? = null, preauthorizedCallNumber: String? = null) {
+    brief: String? = null, preauthorizedCallNumber: String? = null, miniappScope: String? = null, miniappFeed: String? = null) {
     if (pausedBlocks()) {
         finishPausedStart(provenance, triggerKey, mcpExternalId, workflowAttemptId, channelPeer, channelMessageId, followUp)
         return
@@ -143,6 +181,9 @@ internal fun TaskService.startNew(newGoal: String, requestedConversation: String
             r.run.triggerCondition = triggerCondition
             r.run.triggerThreadId = triggerThreadId
             r.run.preauthorizedCallNumber = preauthorizedCallNumber
+            r.run.miniappScope = miniappScope
+            r.run.miniappFeed = miniappFeed
+            r.run.feedTitle = feedTitle(miniappScope, newGoal)
             if (triggerKey != null) center.store.get(com.wangzan101.mika.core.run.RunId(r.run.key))?.let {
                 center.store.save(it.copy(triggerWindowKey = triggerKey, userText = triggerCondition))
             }
@@ -174,6 +215,9 @@ internal fun TaskService.startNew(newGoal: String, requestedConversation: String
             run.triggerCondition = triggerCondition
             run.triggerThreadId = triggerThreadId
             run.preauthorizedCallNumber = preauthorizedCallNumber
+            run.miniappScope = miniappScope
+            run.miniappFeed = miniappFeed
+            run.feedTitle = feedTitle(miniappScope, newGoal)
             if (triggerKey != null) center.store.get(com.wangzan101.mika.core.run.RunId(run.key))?.let {
                 center.store.save(it.copy(triggerWindowKey = triggerKey, userText = triggerCondition))
             }
@@ -241,6 +285,11 @@ internal fun TaskService.launch(run: TaskRun, store: ConversationStore) {
     val meter = store.meter(run.conversationId)
     run.job = scope.launch(meter) {
         center.markRunning(run)
+        // 排队放出来的不再经过 begin:开跑这一刻再看一次小应用开关
+        if (miniAppsOff(run.miniappScope)) {
+            endMiniAppsOff(run, store)
+            return@launch
+        }
         // 定时任务没人在场,卡住了没人停:跑过设置里的最长运行时间就停下(默认不限制)
         val limitMinutes = if (run.triggerWindowKey != null) FeatureFlags.get(service).triggerRunMinutes() else null
         val result = try {
@@ -255,6 +304,8 @@ internal fun TaskService.launch(run: TaskRun, store: ConversationStore) {
             run.shellDied = true
             TaskState.Failed(SHELL_DIED, FailKind.Environment)
         } catch (e: UnattendedLockException) {
+            TaskState.Failed(e.message.orEmpty(), FailKind.Environment)
+        } catch (e: UnattendedPauseException) {
             TaskState.Failed(e.message.orEmpty(), FailKind.Environment)
         } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
             val reason = when (e.code) {

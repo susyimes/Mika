@@ -73,6 +73,7 @@ internal object SettingsSearchIndex {
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.POCKET_GUARD, R.string.pocket_guard_title, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.POCKET_COMPLETION_LOCK, R.string.pocket_completion_lock_title, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.MUTE_TARGET, R.string.settings_mute, listOf(PREFERENCES, R.string.settings_during_work)),
+        pageItem(SettingsPage.DuringWork, SettingsFocusKey.ANIMATIONS_OFF, R.string.settings_animations_off, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.STEP_LIMIT, R.string.settings_step_limit, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.TRIGGER_RUN_LIMIT, R.string.settings_trigger_run_limit, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.SANDBOX_BUDGET, R.string.settings_sandbox_budget, listOf(PREFERENCES, R.string.settings_during_work)),
@@ -96,6 +97,8 @@ internal object SettingsSearchIndex {
         pageItem(SettingsPage.Capsule, SettingsFocusKey.CAPSULE_HIDE_AT_EDGE, R.string.capsule_hide_at_edge, listOf(PREFERENCES, R.string.capsule_settings_title)),
         pageItem(SettingsPage.Capsule, SettingsFocusKey.CAPSULE_HIDE_FULLSCREEN, R.string.capsule_hide_fullscreen, listOf(PREFERENCES, R.string.capsule_settings_title)),
         pageItem(SettingsPage.Capsule, SettingsFocusKey.CAPSULE_QUICK_SETTINGS, R.string.capsule_tile_enabled, listOf(PREFERENCES, R.string.capsule_settings_title)),
+        SettingsSearchEntry("capsule_entries", Page(SettingsPage.CapsuleEntries), R.string.capsule_entries_title, listOf(PREFERENCES, R.string.capsule_settings_title)),
+        pageItem(SettingsPage.CapsuleEntries, SettingsFocusKey.CAPSULE_HOLD_TO_TALK, R.string.capsule_entries_hold_to_talk, listOf(PREFERENCES, R.string.capsule_settings_title, R.string.capsule_entries_title)),
 
         SettingsSearchEntry("language", Page(SettingsPage.Language), R.string.settings_language_appearance, listOf(PREFERENCES)),
         pageItem(
@@ -107,6 +110,7 @@ internal object SettingsSearchIndex {
         ),
         pageItem(SettingsPage.Language, SettingsFocusKey.ACCENT_COLOR, R.string.accent_group, listOf(PREFERENCES, R.string.settings_language_appearance)),
         pageItem(SettingsPage.Language, SettingsFocusKey.BACKGROUND_SKIN, R.string.skin_group, listOf(PREFERENCES, R.string.settings_language_appearance)),
+        pageItem(SettingsPage.Language, SettingsFocusKey.CUSTOM_LOGO, R.string.logo_group, listOf(PREFERENCES, R.string.settings_language_appearance)),
         pageItem(SettingsPage.Language, SettingsFocusKey.APP_LANGUAGE, R.string.language_title, listOf(PREFERENCES, R.string.settings_language_appearance)),
 
         SettingsSearchEntry("personas", SettingsDestination.Personas, R.string.persona_title, listOf(PREFERENCES), SettingsRequirement.Personas),

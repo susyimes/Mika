@@ -22,10 +22,11 @@ fun deskModel(
     context: Context,
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
+    mainEffort: String? = null,
 ): ChatModel? {
     val selections = VoiceModelEnvironment.get(context).catalog.state.value.selections
     val store = ProviderStore.get(context)
-    return resolveDeskModel(store, selections, session, mainOverride)
+    return resolveDeskModel(store, selections, session, mainOverride, mainEffort)
 }
 
 internal fun resolveDeskModel(
@@ -33,8 +34,9 @@ internal fun resolveDeskModel(
     selections: VoiceSelections,
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
+    mainEffort: String? = null,
 ): ChatModel? {
-    val models = resolveDeskModelList(store, selections, session, mainOverride)
+    val models = resolveDeskModelList(store, selections, session, mainOverride, mainEffort)
     return when {
         models.isEmpty() -> null
         models.size == 1 -> models.first()
@@ -47,6 +49,7 @@ internal fun resolveDeskModelList(
     selections: VoiceSelections,
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
+    mainEffort: String? = null,
 ): List<ChatModel> {
     val useChain = selections.thinkUseFallbackChain
     return when (selections.think) {
@@ -63,19 +66,19 @@ internal fun resolveDeskModelList(
             listOf(primary) + backups
         }
         ThinkModel.Main -> {
-            val primary = store.modelFor(ModelRole.Main, session, mainOverride) ?: return emptyList()
+            val primary = store.modelFor(ModelRole.Main, session, mainOverride, mainEffort) ?: return emptyList()
             if (!useChain) return listOf(primary)
-            listOf(primary) + store.fallbackChain(ModelRole.Main, session, mainOverride).first
+            listOf(primary) + store.fallbackChain(ModelRole.Main, session, mainOverride, mainEffort).first
         }
         ThinkModel.Light -> {
-            val light = store.modelFor(ModelRole.Light, session, mainOverride)
+            val light = store.modelFor(ModelRole.Light, session, mainOverride, mainEffort)
             if (light != null) {
                 if (!useChain) return listOf(light)
-                listOf(light) + store.fallbackChain(ModelRole.Light, session, mainOverride).first
+                listOf(light) + store.fallbackChain(ModelRole.Light, session, mainOverride, mainEffort).first
             } else {
-                val main = store.modelFor(ModelRole.Main, session, mainOverride) ?: return emptyList()
+                val main = store.modelFor(ModelRole.Main, session, mainOverride, mainEffort) ?: return emptyList()
                 if (!useChain) return listOf(main)
-                listOf(main) + store.fallbackChain(ModelRole.Main, session, mainOverride).first
+                listOf(main) + store.fallbackChain(ModelRole.Main, session, mainOverride, mainEffort).first
             }
         }
     }

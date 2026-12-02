@@ -66,6 +66,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.wangzan101.mika.chat.ui.draft
 import com.wangzan101.mika.settings.ui.models.refresh
+import kotlinx.coroutines.delay
 
 /**
  * 已保存的定时任务:分「进行中」「已停用」两段,每条三行(做什么、什么时候与下次、上次结果),右边开关。
@@ -100,6 +101,15 @@ fun PlansScreen(
         onPauseOrDispose {}
     }
     fun refresh() { snapshot = TriggerRuntime.snapshot(context) }
+    // 计划的结果由任务服务在后台写回,列表不会自己知道:有计划的结果还没定下来(「执行中」「结果待确认」)时隔一会儿重读,
+    // 定下来(比如小应用关着时一开始就失败、判完结局送达)就换成结果,不用退出再进
+    LaunchedEffect(Unit) {
+        val runs = PlanRunsInFlight()
+        while (true) {
+            delay(PLAN_POLL_MS)
+            if (runs.check(snapshot, System.currentTimeMillis())) refresh()
+        }
+    }
     fun act(block: () -> Unit = {}): Boolean =
         runCatching { block(); refresh(); error = null }
             .onFailure { error = it.message ?: tr(R.string.op_failed) }
@@ -130,6 +140,9 @@ fun PlansScreen(
         2 -> completed
         else -> stopped
     }
+    // 小应用数据来源的计划标「属于 <名字>」:名字按 miniappId 现查(改名后也对),查不到用 id
+    val miniAppNames = remember(snapshot) { miniAppNames(context, snapshot.triggers) }
+    val feedTitles = remember(snapshot) { feedPlanTitles(context, snapshot.triggers) }
 
     SubPage(
         tr(R.string.drawer_plans), onBack,
@@ -174,19 +187,31 @@ fun PlansScreen(
                     // nextAtMs is in the past, and enabling them would immediately misfire or be a
                     // no-op. The user should use "Copy as new plan" to reschedule instead.
                     val canToggleHere = segment != 2 && plan.canToggle(snapshot.windows)
-                    PlanRow(plan, last, first = i == 0, canToggle = canToggleHere,
+                    PlanRow(plan, feedTitles[plan.id] ?: plan.reminderText ?: plan.goal, last, first = i == 0, canToggle = canToggleHere,
+                        miniApp = plan.miniappId?.let { miniAppNames[it] ?: it },
                         onClick = { acting = plan }, onToggle = { on -> act { TriggerRuntime.setEnabled(context, plan.id, on) } })
                 }
             }
         }
         FooterNote(tr(R.string.plans_footer))
+        // 定时任务跑完后退出 Mika(#962):默认关,闹钟照排
+        var exitAfter by remember { mutableStateOf(com.wangzan101.mika.settings.FeatureFlags.get(context).exitAfterScheduled()) }
+        GroupLabel("")
+        GroupCard {
+            ListRow(null, tr(R.string.plans_exit_after_title), tr(R.string.plans_exit_after_sub), first = true) {
+                MikaSwitch(exitAfter, { on ->
+                    com.wangzan101.mika.settings.FeatureFlags.get(context).setExitAfterScheduled(on)
+                    exitAfter = on
+                })
+            }
+        }
         // 精确闹钟没开时顶上已有提示卡,这里只列电池和解锁
         if (deviceAccess != null) ScreenOffSetupCard(deviceAccess, showAlarm = false)
     }
 
     acting?.let { plan ->
         ActionSheet(
-            plan.reminderText ?: plan.goal,
+            feedTitles[plan.id] ?: plan.reminderText ?: plan.goal,
             listOf(
                 SheetAction(tr(R.string.plans_open_chat)) { onOpenConversation(plan.threadId) },
                 SheetAction(tr(R.string.plans_run_history)) {
@@ -251,7 +276,7 @@ fun PlansScreen(
     }
     deleting?.let { plan ->
         MikaDialog(onDismissRequest = { deleting = null }, title = { Text(tr(R.string.plans_delete_title)) },
-            text = { Text(plan.goal) },
+            text = { Text(feedTitles[plan.id] ?: plan.goal) },
             confirmButton = { TextButton(onClick = { act { TriggerRuntime.remove(context, plan.id) }; deleting = null }) {
                 Text(tr(R.string.confirm_delete), color = MikaTheme.colors.bad)
             } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.cancel)) } })
@@ -286,8 +311,8 @@ private fun PlanRunHistoryDialog(snapshot: TriggerSnapshot, planId: String, onDi
 }
 
 @Composable
-private fun PlanRow(plan: TriggerDefinition, last: TriggerWindow?, first: Boolean, canToggle: Boolean,
-    onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
+private fun PlanRow(plan: TriggerDefinition, title: String, last: TriggerWindow?, first: Boolean, canToggle: Boolean,
+    miniApp: String?, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
     val status = when {
         plan.enabled -> tr(R.string.drawer_running)
         last?.state == TriggerWindowState.Delivered -> tr(R.string.plans_done)
@@ -312,7 +337,8 @@ private fun PlanRow(plan: TriggerDefinition, last: TriggerWindow?, first: Boolea
     val subtitle = plan.conditionGoal?.let {
         tr(if (plan.notifyWhen == ConditionNotify.EachTimeMet) R.string.plans_condition_each else R.string.plans_condition, it, when_)
     } ?: when_
-    val sourceSubtitle = "${planSourceLabel(plan.source)} · $subtitle"
+    val sourceSubtitle = listOfNotNull(planSourceLabel(plan.source), miniApp?.let { tr(R.string.miniapp_plan_belongs, it) }, subtitle)
+        .joinToString(" · ")
     val c = MikaTheme.colors
     val detailColor = when {
         last?.state == TriggerWindowState.Delivered -> c.ok
@@ -321,7 +347,7 @@ private fun PlanRow(plan: TriggerDefinition, last: TriggerWindow?, first: Boolea
         else -> c.ink3
     }
     ListRow(
-        null, plan.reminderText ?: plan.goal, sourceSubtitle, first = first,
+        null, title, sourceSubtitle, first = first,
         detail = last?.let { lastResult(plan, it, is24Hour) } ?: tr(R.string.plans_never_run),
         detailColor = detailColor,
         onClick = onClick,
@@ -333,6 +359,27 @@ internal fun formatPlanTime(ms: Long, use24Hour: Boolean): String {
     val zdt = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
     val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(uiLocale()).format(zdt)
     return "$date ${PlanTimeFormat.formatTime(zdt.toLocalTime(), use24Hour, uiLocale())}"
+}
+
+/** 列表里用到的小应用 id → 名字;没有小应用的计划时不去读登记,读不出来就都用 id。 */
+private fun miniAppNames(context: Context, plans: List<TriggerDefinition>): Map<String, String> {
+    if (plans.none { it.miniappId != null }) return emptyMap()
+    return runCatching { com.wangzan101.mika.miniapp.MiniApps.get(context).store.list().associate { it.id to it.name } }
+        .getOrDefault(emptyMap())
+}
+
+/**
+ * 数据来源排的计划 id → 给人看的标题（数据来源自己的名字，见 [com.wangzan101.mika.core.miniapp.Feeds.planTitle]）；
+ * 计划的 goal 是给无人在场的 Run 的，带着固定收尾和小应用 id。没有这类计划时不读清单，读不出来的就不在表里、照旧显示 goal。
+ */
+private fun feedPlanTitles(context: Context, plans: List<TriggerDefinition>): Map<String, String> {
+    val feedPlans = plans.filter { it.miniappId != null && it.miniappFeed != null }
+    if (feedPlans.isEmpty()) return emptyMap()
+    val store = runCatching { com.wangzan101.mika.miniapp.MiniApps.get(context).store }.getOrNull() ?: return emptyMap()
+    val manifests = feedPlans.mapNotNull { it.miniappId }.distinct().associateWith { id -> runCatching { store.manifest(id) }.getOrNull() }
+    return feedPlans.mapNotNull { plan ->
+        com.wangzan101.mika.core.miniapp.Feeds.planTitle(plan, manifests[plan.miniappId])?.let { plan.id to it }
+    }.toMap()
 }
 
 /** 计划是谁建的,列表里标出来源好追溯。 */
@@ -357,7 +404,42 @@ private fun windowLabel(w: TriggerWindow): String = when (w.state) {
         PauseFlag.REASON -> tr(R.string.plans_skipped_paused)
         else -> tr(R.string.plans_unchanged)
     }
-    TriggerWindowState.Failed -> tr(R.string.step_failed)
+    TriggerWindowState.Failed -> failedReason(w)?.let { tr(R.string.plans_failed_reason, it) } ?: tr(R.string.step_failed)
     TriggerWindowState.Unknown -> tr(R.string.plans_result_pending)
     TriggerWindowState.Claimed, TriggerWindowState.Dispatched, TriggerWindowState.ActionDispatched -> tr(R.string.plans_running_now)
 }
+
+/** 没成功的那一次记下的原因（设计稿 §17：计划页显示失败原因），压成一行；没记、只有空白或不是失败时为 null，照旧只写「没成功」。 */
+internal fun failedReason(w: TriggerWindow): String? =
+    w.reason?.takeIf { w.state == TriggerWindowState.Failed }?.trim()?.replace(Regex("\\s*\\n\\s*"), " ")?.ifBlank { null }
+
+/**
+ * 计划页要不要接着重读：有计划的最近一次（和列表的「上次」同一次）还没有定下来——领到了、交出去了、动作已发出，或「结果待确认」。
+ * 只有送达、跳过、失败不会再变（和 `TriggerStore.mark` 一样）。
+ * 「结果待确认」有两种：任务服务在结果存下后先停了，判完结局几秒内就改成送达或失败，要接着重读；
+ * 派发前进程重启、派发出错记的那种永远定不下来。分不出是哪种，就从页面头一次看到它待确认算起，最多再重读 [pendingMaxMs]，过了当它定下了。
+ */
+internal class PlanRunsInFlight(private val pendingMaxMs: Long = PENDING_POLL_MAX_MS) {
+    private val pendingSince = mutableMapOf<String, Long>()
+
+    fun check(snapshot: TriggerSnapshot, nowMs: Long): Boolean {
+        val latest = snapshot.windows.groupBy { it.triggerId }.values.mapNotNull { ws -> ws.maxByOrNull { it.dueAtMs } }
+        val pending = latest.filter { it.state == TriggerWindowState.Unknown }.map { it.key }.toSet()
+        pendingSince.keys.retainAll(pending)
+        return latest.any { w ->
+            when (w.state) {
+                in SETTLED -> false
+                TriggerWindowState.Unknown -> nowMs - pendingSince.getOrPut(w.key) { nowMs } < pendingMaxMs
+                else -> true
+            }
+        }
+    }
+}
+
+private val SETTLED = setOf(TriggerWindowState.Delivered, TriggerWindowState.Skipped, TriggerWindowState.Failed)
+
+/** 「结果待确认」最多跟着重读这么久：判结局（可能要再问一次模型）一般远用不了这么久。 */
+private const val PENDING_POLL_MAX_MS = 3 * 60_000L
+
+/** 有计划在跑时重读的间隔。 */
+private const val PLAN_POLL_MS = 2_000L

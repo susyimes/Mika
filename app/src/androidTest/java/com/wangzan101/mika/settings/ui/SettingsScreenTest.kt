@@ -313,7 +313,7 @@ class SettingsScreenTest {
         assertEquals(listOf("screen:false", "mute:false"), changes)
     }
 
-    /** 干活时 › 操作节奏:快、标准(默认)、像人三选一,点了回调新值。 */
+    /** 干活时 › 操作节奏:快(默认)、标准、像人三选一,点了回调新值。 */
     @Test
     fun operatingPaceIsOneChoiceOfThree() {
         val picked = mutableListOf<OperatingPace>()
@@ -321,10 +321,10 @@ class SettingsScreenTest {
             DuringWorkScreen(true, {}, true, {}, parallel = seats, onParallelMax = {}, onBack = {}, onOperatingPace = { picked += it })
         }
         compose.onNodeWithText("操作节奏").assertIsDisplayed()
-        compose.onNodeWithText("快").assertIsDisplayed()
-        compose.onNodeWithText("标准（默认）").assertIsDisplayed()
+        compose.onNodeWithText("快（默认）").assertIsDisplayed()
+        compose.onNodeWithText("标准").assertIsDisplayed()
         compose.onNodeWithText("像人").performClick()
-        compose.onNodeWithText("快").performClick()
+        compose.onNodeWithText("快（默认）").performClick()
         assertEquals(listOf(OperatingPace.HUMAN, OperatingPace.FAST), picked)
     }
 

@@ -55,6 +55,11 @@ enum class SttProtocol {
     TencentSentence,
     /** iFlytek dictation WebSocket (signed URL). */
     XfyunDictation,
+    /**
+     * Alibaba Cloud DashScope Qwen ASR (qwen3-asr-flash, Qwen-Audio-ASR such as Token Plan's qwen-audio-3.0-asr-flash):
+     * the whole clip as a base64 data URI to `multimodal-generation/generation`. `endpoint` is that URL (or its host).
+     */
+    BailianQwenAsr,
     /** 本机离线识别(已安装的语音包,`endpoint` 是包 id);整段录音转写,不联网。 */
     OnDevice,
 }

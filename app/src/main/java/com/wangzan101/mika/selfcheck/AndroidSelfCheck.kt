@@ -351,6 +351,8 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
 
     // ---------- 3 内置助手 ----------
 
+    private var helperUid = -1
+
     private suspend fun helper(): CheckOutcome {
         val st = status().builtinShell
         // 没配过对就不去连(连的时候会提示去设置);配过对的,看门狗可能正在起它,等一会儿
@@ -361,6 +363,7 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
         shell = sh
         return withContext(Dispatchers.IO) {
             val uid = sh.identity().getOrNull(0) ?: -1
+            helperUid = uid
             val path = when {
                 uid == ROOT_UID -> "root"
                 phone.shellControl.paired -> "paired wireless debugging"
@@ -386,7 +389,11 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
         val made = withContext(NonCancellable + Dispatchers.IO) {
             runCatching { AgentDisplay(sh, m.widthPixels, m.heightPixels, m.densityDpi, app.getSystemService(DisplayManager::class.java)) }.onSuccess { display = it }
         }
-        val d = made.getOrElse { return CheckOutcome.fail("could not be created (${it.javaClass.simpleName})", Advice.DisplayFailed) }
+        val d = made.getOrElse {
+            // 经 Shizuku 的 root 模式起的助手是 uid 0:安卓建虚拟屏要核对「包名属于调用方 uid」,root 名下没有包,一定建不成
+            if (helperUid == ROOT_UID) return CheckOutcome.fail("could not be created: Android does not allow a root (uid 0) helper to create virtual displays", Advice.RootHelper)
+            return CheckOutcome.fail("could not be created (${it.javaClass.simpleName})", Advice.DisplayFailed)
+        }
         val flags = runCatching { app.getSystemService(DisplayManager::class.java).getDisplay(d.displayId)?.flags }.getOrNull()
         val own = flags?.let { it and ownFocusFlag() != 0 }
         val detail = "created ${d.width}x${d.height}, own focus " + when (own) { true -> "yes"; false -> "no"; null -> "unknown" }
@@ -633,8 +640,10 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
         when (val st = state.status.value) {
             is SandboxStatus.Unsupported -> return CheckOutcome.skipped("not supported on ${Build.SUPPORTED_ABIS.firstOrNull() ?: "this device"}", Advice.SandboxUnsupported)
             is SandboxStatus.Ready -> Unit
-            // 不为自检现装运行环境(要好几分钟)
-            else -> return CheckOutcome.partial("runtime not prepared (${st.javaClass.simpleName})", Advice.SandboxNotPrepared)
+            // 不为自检现装运行环境(要好几分钟);坏了的把记下的原因带出来
+            is SandboxStatus.Broken -> return CheckOutcome.partial("runtime broken: ${st.reason}", Advice.SandboxNotPrepared)
+            is SandboxStatus.Installing -> return CheckOutcome.partial("runtime preparing (${st.percent}%, ${st.step})", Advice.SandboxNotPrepared)
+            SandboxStatus.NotInstalled -> return CheckOutcome.partial("runtime not prepared (NotInstalled)", Advice.SandboxNotPrepared)
         }
         val box = AndroidSandbox(app, state)
         // 命令出错(比如断网过滤装不上被拒)照实记下;取消照常往外抛

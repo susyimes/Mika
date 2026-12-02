@@ -68,6 +68,10 @@
         <item quantity="one">%1$d کار زمان‌بندی‌شده در این گفتگو حفظ می‌شود.</item>
         <item quantity="other">%1$d کار زمان‌بندی‌شده در این گفتگو حفظ می‌شود.</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">%1$d گفتگویی که این گفتگو برای انجام کارها باز کرده نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
+        <item quantity="other">%1$d گفتگویی که این گفتگو برای انجام کارها باز کرده نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
+    </plurals>
     <string name="drawer_select">انتخاب</string>
     <string name="drawer_selected_count">%1$d مورد انتخاب شده</string>
     <string name="drawer_select_all">انتخاب همه</string>
@@ -84,6 +88,10 @@
     <plurals name="drawer_delete_many_schedules">
         <item quantity="one">%1$d کار زمان‌بندی‌شده در آن‌ها حفظ می‌شود.</item>
         <item quantity="other">%1$d کار زمان‌بندی‌شده در آن‌ها حفظ می‌شود.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">%1$d گفتگویی که این گفتگوها برای انجام کارها باز کرده‌اند نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
+        <item quantity="other">%1$d گفتگویی که این گفتگوها برای انجام کارها باز کرده‌اند نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">در حال حذف %1$d گفتگو…</item>
@@ -283,7 +291,7 @@
     <string name="chat_example_schedule_title">تنظیم یادآور روزانه</string>
     <string name="chat_example_pdf">PDFای که میفرستم را در یک خلاصه کوتاه جمعبندی کن</string>
     <string name="chat_example_schedule">هر روز صبح ساعت ۸ یادم بینداز هوا را چک کنم</string>
-    <string name="chat_empty_value">یک جمله بگو، بقیه‌اش با من روی گوشی</string>
+    <string name="chat_empty_value">یک جمله بگو، Mika کار را تمام می‌کند</string>
     <string name="saved_task_save">ذخیره به‌عنوان کار</string>
     <string name="task_field_add">افزودن فیلد</string>
     <string name="task_field_name">نام فیلد</string>

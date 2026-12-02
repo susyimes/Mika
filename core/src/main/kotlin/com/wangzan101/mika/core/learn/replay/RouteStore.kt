@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.learn.replay
 
+import com.wangzan101.mika.core.miniapp.PageValues
+
 /** 已学会的做法。 */
 interface RouteStore {
     fun all(): List<Route>
@@ -13,13 +15,16 @@ interface RouteStore {
         all().firstOrNull { it.id == id }?.let(change)?.let(::put)
     }
 
-    /** 同一模板已有路线时用新路线替换旧的(见 [replacing])。并发使用的实现要整体加锁。 */
+    /** 同一模板(按原字比,页面值的标记不算不同,见 [sameTemplate])已有路线时用新路线替换旧的(见 [replacing])。并发使用的实现要整体加锁。 */
     fun putReplacing(r: Route) {
-        val old = all().filter { it.template == r.template }
+        val old = all().filter { sameTemplate(it, r) }
         put(replacing(r, old))
         old.filter { it.id != r.id }.forEach { remove(it.id) }
     }
 }
+
+/** 同一个模板:按原字比(小应用页面值带着一对看不见的标记,见 [PageValues])。 */
+fun sameTemplate(a: Route, b: Route): Boolean = PageValues.plain(a.template) == PageValues.plain(b.template)
 
 /** 同一条路:每步的工具、参数、目标都一样(锚点每次读屏略有出入,不算)。 */
 fun samePath(a: Route, b: Route): Boolean =

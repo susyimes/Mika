@@ -2,6 +2,7 @@ package com.wangzan101.mika.chat.ui
 
 import com.wangzan101.mika.core.agent.QuoteMessage
 import com.wangzan101.mika.core.agent.AttachedPage
+import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.screen.user.UserScreenMessage
 
 /**
@@ -51,7 +52,7 @@ internal fun retryableTurn(exchanges: List<Exchange>, key: String, blocked: Bool
 
 /** 原来那句话里能重新问的文字:去掉网页说明、引用、附件行和屏幕行;只发了附件/屏幕时为空。 */
 internal fun retryText(raw: String): String =
-    UserScreenMessage.parse(AttachmentMessage.parse(QuoteMessage.words(AttachedPage.words(raw))).words).words.trim()
+    UserScreenMessage.parse(AttachmentMessage.parse(QuoteMessage.words(AttachedPage.words(PageValues.plain(raw)))).words).words.trim()
 
 /** 原话带了附件或屏幕:重新问时不会自动带上,界面据此提示重新添加。 */
 internal fun needsReattach(raw: String): Boolean {

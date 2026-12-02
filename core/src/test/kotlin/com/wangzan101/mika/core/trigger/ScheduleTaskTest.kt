@@ -197,10 +197,25 @@ class ScheduleTaskTest {
         val tools = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { saved = it; Scheduled(true) })
         assertTrue(tools.definitions().any { it.name == "schedule_task" })
         val result = tools.execute(Part.ToolCall("s", "schedule_task",
-            """{"goal":"明天查天气","at":"2026-10-26T09:00:00+08:00","intervalMinutes":1440}"""), ActionPass())
+            """{"goal":"明天查天气","at":"2099-10-26T09:00:00+08:00","intervalMinutes":1440}"""), ActionPass())
         assertEquals(true, result.content["scheduled"]?.toString()?.toBoolean())
         assertEquals("conversation", saved?.threadId)
         assertEquals(86_400_000L, saved?.intervalMs)
+    }
+
+    // 一次性计划时间已过:和改时间、手动编辑、外部广播一样拒绝,不存下也不马上执行;固定间隔的照收(「从现在开始每 N 分钟」)
+    @Test fun createRejectsAOneTimePlanWhoseTimeHasPassed() = runBlocking {
+        var saved: TriggerDefinition? = null
+        val tools = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { saved = it; Scheduled(true) })
+        val once = tools.execute(Part.ToolCall("s", "schedule_task", """{"goal":"查天气","at":"2000-01-01T09:00:00+08:00"}"""), ActionPass())
+        assertEquals("false", once.content["scheduled"].toString())
+        assertEquals("\"time_not_future\"", once.content["reason"].toString())
+        assertEquals(null, saved)
+
+        val every = tools.execute(Part.ToolCall("s", "schedule_task",
+            """{"goal":"查天气","at":"2000-01-01T09:00:00+08:00","intervalMinutes":60}"""), ActionPass())
+        assertEquals(true, every.content["scheduled"]?.toString()?.toBoolean())
+        assertEquals(3_600_000L, saved?.intervalMs)
     }
 
     // 没有准时闹钟权限:照样存下,但结果里明说,模型据此告诉用户,不等到点才悄悄失败
@@ -208,7 +223,7 @@ class ScheduleTaskTest {
         var saved: TriggerDefinition? = null
         val tools = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { saved = it; Scheduled(false, userNotified = true) })
         val result = tools.execute(Part.ToolCall("s", "schedule_task",
-            """{"goal":"明天查天气","at":"2026-10-26T09:00:00+08:00"}"""), ActionPass())
+            """{"goal":"明天查天气","at":"2099-10-26T09:00:00+08:00"}"""), ActionPass())
         assertEquals(true, result.content["scheduled"]?.toString()?.toBoolean())
         assertEquals(false, result.content["exactAlarm"]?.toString()?.toBoolean())
         assertEquals(true, result.content["userNotified"]?.toString()?.toBoolean())
@@ -217,12 +232,12 @@ class ScheduleTaskTest {
 
         // 这次没发出提示(提示过了或通知被关):结果照实说
         val silent = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { Scheduled(false) })
-            .execute(Part.ToolCall("s", "schedule_task", """{"goal":"明天查天气","at":"2026-10-26T09:00:00+08:00"}"""), ActionPass())
+            .execute(Part.ToolCall("s", "schedule_task", """{"goal":"明天查天气","at":"2099-10-26T09:00:00+08:00"}"""), ActionPass())
         assertEquals(false, silent.content["userNotified"]?.toString()?.toBoolean())
         assertTrue(silent.content["message"].toString().contains("has not been shown"))
 
         val granted = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { Scheduled(true) })
-            .execute(Part.ToolCall("s", "schedule_task", """{"goal":"明天查天气","at":"2026-10-26T09:00:00+08:00"}"""), ActionPass())
+            .execute(Part.ToolCall("s", "schedule_task", """{"goal":"明天查天气","at":"2099-10-26T09:00:00+08:00"}"""), ActionPass())
         assertTrue(granted.content["exactAlarm"] == null)
     }
 

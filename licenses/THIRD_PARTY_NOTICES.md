@@ -63,6 +63,14 @@ This product includes software developed at
 The Apache Software Foundation (https://www.apache.org/).
 ```
 
+## SnakeYAML Engine
+
+- Project: https://bitbucket.org/snakeyaml/snakeyaml-engine
+- Artifact: `org.snakeyaml:snakeyaml-engine:2.10`
+- License: Apache-2.0
+- Usage: 以库的形式依赖,导入别家技能时解析 SKILL.md 头部的 YAML
+  (`core/src/main/kotlin/com/wangzan101/mika/core/learn/skills/SkillYaml.kt`)。
+
 ## Apache Commons Codec
 
 - Project: https://commons.apache.org/
@@ -527,6 +535,37 @@ FunASR 模型开源协议
 MIT License
 
 Copyright (c) 2022 OpenAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## models.dev
+
+- Project: https://models.dev
+- License: MIT
+- Usage: 内置的模型资料(上下文、看图、工具调用、思考)由 models.dev 的数据生成,只补服务商模型列表没给的字段:
+  - `core/src/main/resources/models/catalog.json`(由 `tools/models/refresh-catalog.py` 生成)
+
+```
+MIT License
+
+Copyright (c) 2025 models.dev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

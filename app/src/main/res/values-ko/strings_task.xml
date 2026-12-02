@@ -20,6 +20,7 @@
     <string name="gate_finish_app">“%1$s”에서 직접 처리해야 해요. 끝나면 계속을 누르세요</string>
     <string name="gate_finish_unknown">방금 연 앱에서 직접 처리해야 해요. 끝나면 계속을 누르세요</string>
     <string name="gate_moved_away">이 앱을 직접 열었어요. 끝나면 계속을 누르세요</string>
+    <string name="gate_moved_away_gave_up">이 앱을 직접 열었어요. %1$d분 동안 계속을 누르는 사람이 없어서 작업을 멈췄어요.</string>
     <string name="gate_move_back_failed">앱을 Mika 화면으로 되돌리지 못했어요. 계속을 눌러 다시 시도하세요</string>
     <string name="gate_shell_down">휴대전화 제어 연결이 끊겼어요. 다시 연결되면 계속을 누르세요 (또는 설정에서 해결하세요)</string>
     <plurals name="queue_ahead">

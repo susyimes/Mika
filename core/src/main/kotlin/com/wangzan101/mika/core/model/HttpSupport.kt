@@ -10,7 +10,13 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MediaType
 import okhttp3.Response
+import okhttp3.ResponseBody
+import okio.Buffer
+import okio.BufferedSource
+import okio.ForwardingSource
+import okio.buffer
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -53,14 +59,33 @@ internal object HttpSupport {
         return response
     }
 
-    private suspend fun countAttempt(req: Request) {
+    /** 记一次请求(推理请求计进 [ModelHttpAttempts]);有人在等进展([ModelProgress])时交回它,收到回复、正文每来一块字节也记。 */
+    private suspend fun countAttempt(req: Request): ModelProgress? {
         if (req.tag(InferenceRequest::class.java) != null) {
             currentCoroutineContext()[ModelHttpAttempts]?.start()
+        }
+        return currentCoroutineContext()[ModelProgress]?.also { it.tick() }
+    }
+
+    /**
+     * 回复正文每读到一块字节记一次进展([ModelProgress]):不分流的正文、流里的一行慢慢来时也算在动
+     * (OkHttp 的读超时是按每次读算的,字节一直在来就一直等,这边也得一样)。进展计数各次调用各有一份、可以跨线程记;没人等进展原样返回。
+     */
+    private fun ResponseBody.counted(progress: ModelProgress?): ResponseBody {
+        if (progress == null) return this
+        val inner = this
+        val source = object : ForwardingSource(inner.source()) {
+            override fun read(sink: Buffer, byteCount: Long): Long = super.read(sink, byteCount).also { if (it > 0) progress.tick() }
+        }.buffer()
+        return object : ResponseBody() {
+            override fun contentType(): MediaType? = inner.contentType()
+            override fun contentLength(): Long = inner.contentLength()
+            override fun source(): BufferedSource = source
         }
     }
 
     private suspend fun executeRaw(http: OkHttpClient, req: Request, attempt: TraceCall.Attempt?): RawResponse {
-        countAttempt(req)
+        val progress = countAttempt(req)
         return suspendCancellableCoroutine { cont ->
             val call = http.newCall(req)
             cont.invokeOnCancellation { call.cancel() }
@@ -70,10 +95,11 @@ internal object HttpSupport {
                 }
 
                 override fun onResponse(call: Call, response: Response) {
+                    progress?.tick()
                     response.use {
                         attempt?.httpStatus(it.code)
                         try {
-                            val raw = RawResponse(it.code, it.header("retry-after"), it.body?.string().orEmpty())
+                            val raw = RawResponse(it.code, it.header("retry-after"), it.body?.counted(progress)?.string().orEmpty())
                             if (cont.isActive) cont.resume(raw)
                         } catch (e: IOException) {
                             if (cont.isActive) cont.resumeWithException(ModelError.Network(e))
@@ -96,7 +122,7 @@ internal object HttpSupport {
         observe(req) { attempt -> streamRaw(http, req, attempt, onEvent) }.also(::requireProxyAccepted)
 
     private suspend fun streamRaw(http: OkHttpClient, req: Request, attempt: TraceCall.Attempt?, onEvent: (String) -> Boolean): RawResponse {
-        countAttempt(req)
+        val progress = countAttempt(req)
         return suspendCancellableCoroutine { cont ->
             val call = http.newCall(req)
             cont.invokeOnCancellation { call.cancel() }
@@ -106,19 +132,20 @@ internal object HttpSupport {
                 }
 
                 override fun onResponse(call: Call, response: Response) {
+                    progress?.tick()
                     response.use {
                         attempt?.httpStatus(it.code)
                         try {
                             if (it.code !in 200..299) {
-                                val error = RawResponse(it.code, it.header("retry-after"), it.body?.string().orEmpty())
+                                val error = RawResponse(it.code, it.header("retry-after"), it.body?.counted(progress)?.string().orEmpty())
                                 if (cont.isActive) cont.resume(error)
                                 return
                             }
                             if (it.header("Content-Type")?.contains("application/json", ignoreCase = true) == true) {
-                                if (cont.isActive) cont.resume(RawResponse(it.code, it.header("retry-after"), it.body?.string().orEmpty()))
+                                if (cont.isActive) cont.resume(RawResponse(it.code, it.header("retry-after"), it.body?.counted(progress)?.string().orEmpty()))
                                 return
                             }
-                            val source = it.body?.source() ?: throw ModelError.BadResponse("流式响应没有内容")
+                            val source = it.body?.counted(progress)?.source() ?: throw ModelError.BadResponse("流式响应没有内容")
                             val framer = SseFramer()
                             // 套接字的读超时只看字节;网关在等上游时发 SSE 注释保活,字节不断它就不触发
                             val stall = SseStallWatch(http.readTimeoutMillis.toLong())

@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">Otomatis</string>
     <string name="phone_transport_wireless">Wireless debugging</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">Tidak bisa selesai otomatis. Silakan lakukan manual.</string>
+    <string name="phone_success_note_local">Biarkan debugging USB tetap aktif. Sampai ponsel dimulai ulang, Mika akan memulai ulang asisten sendiri jika berhenti atau setelah Mika diperbarui, tanpa kabel. Setelah memulai ulang, buka Mika, colokkan kabel, dan jalankan perintahnya lagi.</string>
+    <string name="phone_usage_note_local">Asisten bawaan Mika dimulai dengan perintah mulai lewat USB, yang juga membuka port adb lokal ponsel, dan Anda telah mengizinkan Mika menggunakannya. Sampai ponsel dimulai ulang, Mika akan memulai ulang asisten sendiri jika berhenti atau setelah Mika diperbarui, tanpa komputer. Biarkan \"Debugging USB\" (di Opsi developer) tetap aktif; jika dimatikan, kontrol ponsel berhenti. Memulai ulang ponsel menutup port: buka Mika, colokkan kabel, dan jalankan lagi perintah mulai (bisa disalin di \"Siapkan kontrol ponsel\").</string>
+    <string name="phone_intro_short">Pasangkan sekali, lalu Mika terhubung sendiri seterusnya — tanpa komputer.</string>
+    <string name="phone_progress">Langkah %1$d dari %2$d</string>
+    <string name="phone_a11y_skip_manual">Lewati, atur sendiri</string>
+    <string name="phone_dev_manual">Saya atur sendiri</string>
+    <string name="phone_trouble">Ada masalah?</string>
+    <string name="phone_trouble_dev">Tidak menemukan “Nomor build”? Coba Tentang ponsel › Informasi software</string>
+    <string name="phone_trouble_lock">Jika diminta verifikasi kunci layar, masukkan seperti biasa</string>
+    <string name="phone_trouble_usb_ok">Ketuk “OK” saat diminta</string>
+    <string name="phone_trouble_usb_cable">Tanpa kabel; saat aktif, Mika tetap bekerja tanpa Wi-Fi</string>
+    <string name="phone_trouble_a11y_overlay">“Aplikasi menghalangi permintaan izin”? Tutup jendela mengambang atau gelembung aplikasi lain</string>
+    <string name="phone_trouble_wireless_allow">Saat diminta, pilih “Izinkan” dan centang “Selalu izinkan di jaringan ini”</string>
+    <string name="phone_trouble_wireless_wifi">Tidak perlu internet, cukup Wi-Fi</string>
+    <string name="phone_success_sub">Mika kini bisa memakai aplikasi untuk Anda</string>
 </resources>

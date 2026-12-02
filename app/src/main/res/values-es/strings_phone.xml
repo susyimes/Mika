@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">Automático</string>
     <string name="phone_transport_wireless">Depuración inalámbrica</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">No se pudo completar automáticamente. Hazlo manualmente.</string>
+    <string name="phone_success_note_local">Mantén activada la depuración USB. Hasta que reinicies el teléfono, Mika vuelve a iniciar el asistente por sí sola si se detiene o tras actualizar Mika, sin cable. Después de reiniciar, abre Mika, conecta el cable y ejecuta el comando otra vez.</string>
+    <string name="phone_usage_note_local">El asistente integrado de Mika se inició con el comando de inicio por USB, que también abrió el puerto adb local del teléfono, y permitiste que Mika lo use. Hasta que reinicies el teléfono, Mika vuelve a iniciar el asistente por sí sola si se detiene o tras actualizar Mika, sin ordenador. Mantén activada la «Depuración USB» (en Opciones de desarrollador); si la desactivas, el control del teléfono se detiene. Reiniciar el teléfono cierra el puerto: abre Mika, conecta el cable y vuelve a ejecutar el comando de inicio (puedes copiarlo en «Configurar control del teléfono»).</string>
+    <string name="phone_intro_short">Vincula una vez y Mika se conectará sola desde entonces, sin ordenador.</string>
+    <string name="phone_progress">Paso %1$d de %2$d</string>
+    <string name="phone_a11y_skip_manual">Omitir y configurar yo</string>
+    <string name="phone_dev_manual">Lo haré yo</string>
+    <string name="phone_trouble">¿Problemas?</string>
+    <string name="phone_trouble_dev">¿No encuentras “Número de compilación”? Prueba en Acerca del teléfono › Información del software</string>
+    <string name="phone_trouble_lock">Si te pide verificar el bloqueo de pantalla, introdúcelo como siempre</string>
+    <string name="phone_trouble_usb_ok">Toca “Aceptar” cuando te lo pida</string>
+    <string name="phone_trouble_usb_cable">No hace falta cable; activada, Mika sigue funcionando sin Wi-Fi</string>
+    <string name="phone_trouble_a11y_overlay">¿“Una app está tapando una solicitud de permiso”? Cierra las ventanas flotantes o burbujas de otras apps</string>
+    <string name="phone_trouble_wireless_allow">Cuando pregunte, elige “Permitir” y marca “Permitir siempre en esta red”</string>
+    <string name="phone_trouble_wireless_wifi">No hace falta internet, solo Wi-Fi</string>
+    <string name="phone_success_sub">Mika ya puede usar apps por ti</string>
 </resources>

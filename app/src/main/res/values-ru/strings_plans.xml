@@ -76,6 +76,7 @@
     <string name="plans_next">%1$s · следующий запуск: %2$s</string>
     <string name="plans_condition">Запускается, только если: %1$s · %2$s</string>
     <string name="plans_last">Последний раз: %1$s · %2$s</string>
+    <string name="plans_failed_reason">Не удалось: %1$s</string>
     <string name="plans_never_run">Ещё не запускалась</string>
     <string name="plans_source_user">Вручную</string>
     <string name="plans_source_model">Модель</string>
@@ -136,4 +137,6 @@
     <string name="plans_preauth_call_invalid">Введите номер телефона: от 7 до 15 цифр, можно начать с +</string>
     <string name="plans_completed_n">Выполнено %1$d</string>
     <string name="plans_none_completed">Завершённых разовых заданий пока нет</string>
+    <string name="plans_exit_after_title">Выходить из Mika после запланированных задач</string>
+    <string name="plans_exit_after_sub">Когда запланированная задача завершена и других задач нет, Mika закрывается и останавливает фоновые службы, включая подключение к компьютеру и WeChat. Следующая запланированная задача выполнится вовремя; откройте Mika, чтобы всё вернуть.</string>
 </resources>

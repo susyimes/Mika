@@ -95,6 +95,11 @@
         <item quantity="many">Se conservarán %1$d tareas programadas de este chat.</item>
         <item quantity="other">Se conservarán %1$d tareas programadas de este chat.</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">Se conservará %1$d chat que abrió para hacer tareas y aparecerá en la barra lateral.</item>
+        <item quantity="many">Se conservarán %1$d chats que abrió para hacer tareas y aparecerán en la barra lateral.</item>
+        <item quantity="other">Se conservarán %1$d chats que abrió para hacer tareas y aparecerán en la barra lateral.</item>
+    </plurals>
     <string name="drawer_select">Seleccionar</string>
     <string name="drawer_selected_count">%1$d seleccionados</string>
     <string name="drawer_select_all">Seleccionar todo</string>
@@ -114,6 +119,11 @@
         <item quantity="one">Se conservará %1$d tarea programada.</item>
         <item quantity="many">Se conservarán %1$d tareas programadas.</item>
         <item quantity="other">Se conservarán %1$d tareas programadas.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">Se conservará %1$d chat que abrieron para hacer tareas y aparecerá en la barra lateral.</item>
+        <item quantity="many">Se conservarán %1$d chats que abrieron para hacer tareas y aparecerán en la barra lateral.</item>
+        <item quantity="other">Se conservarán %1$d chats que abrieron para hacer tareas y aparecerán en la barra lateral.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">Eliminando %1$d chat…</item>
@@ -296,7 +306,7 @@
     <string name="chat_example_schedule_title">Pon un recordatorio diario</string>
     <string name="chat_example_pdf">Resume el PDF que te envío en un resumen corto.</string>
     <string name="chat_example_schedule">Cada mañana a las 8, recuérdame consultar el tiempo.</string>
-    <string name="chat_empty_value">Dímelo una vez y lo hago en tu teléfono</string>
+    <string name="chat_empty_value">Dilo una vez y Mika lo resuelve</string>
     <string name="saved_task_save">Guardar como tarea</string>
     <string name="task_field_add">Añadir campo</string>
     <string name="task_field_name">Nombre del campo</string>

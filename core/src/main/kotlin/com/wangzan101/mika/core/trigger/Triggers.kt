@@ -56,6 +56,10 @@ data class TriggerDefinition(
     /** 模型任务允许执行的当地窗口；空表示随时执行。固定提醒和手动立即执行不受此限制。 */
     val executionWindowZone: String? = null,
     val executionWindows: List<ExecutionWindow> = emptyList(),
+    /** 小应用数据来源排上的计划(设计稿 §9.1):所属小应用的 id;普通计划为 null。 */
+    val miniappId: String? = null,
+    /** 同上:那条数据来源的 id。 */
+    val miniappFeed: String? = null,
 ) {
     init {
         require(id.isNotBlank() && threadId.isNotBlank() && goal.isNotBlank())
@@ -266,13 +270,24 @@ fun normalizedCalendarTimes(times: List<String>): List<String> {
     }.distinct().sorted()
 }
 
-/** 修改下次时间时,日历计划也改用新钟点重复;保存与预览必须共用这份转换。 */
+/**
+ * 修改下次时间时,日历计划把被挪的那个钟点(当前下次时间对应的钟点)换成新钟点,其他钟点保留;
+ * 对不上任何钟点时,只有一个钟点就换掉它,有多个就都保留、加上新钟点。保存与预览必须共用这份转换。
+ */
 fun TriggerDefinition.rescheduledTo(nextAtMs: Long): TriggerDefinition {
     val local = calendarZone?.let { zone ->
         CALENDAR_CLOCK.format(Instant.ofEpochMilli(nextAtMs).atZone(ZoneId.of(zone)))
     }
+    val clocks = calendarClocks()
+    // 按下次时间那天的当地日期比瞬间,夏令时跳时被顺延的钟点也认得出;钟点只到分钟,下次时间先截到分钟再比
+    val minute = this.nextAtMs - Math.floorMod(this.nextAtMs, 60_000L)
+    val moved = calendarZone?.let { zone ->
+        val zoneId = ZoneId.of(zone)
+        val day = Instant.ofEpochMilli(minute).atZone(zoneId).toLocalDate()
+        clocks.firstOrNull { day.atTime(LocalTime.parse(it)).atZone(zoneId).toInstant().toEpochMilli() == minute }
+    } ?: clocks.singleOrNull()
     val times = if (calendarTime == null) emptyList()
-        else normalizedCalendarTimes(listOfNotNull(local) + calendarTimes.drop(1))
+        else normalizedCalendarTimes(listOfNotNull(local) + (clocks - setOfNotNull(moved)))
     return copy(nextAtMs = nextAtMs, enabled = true, calendarTime = times.firstOrNull(), calendarTimes = times)
 }
 

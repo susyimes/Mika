@@ -49,10 +49,12 @@
     <string name="settings_live_task_updates_detail">Pilih apakah tugas yang sedang berjalan ditampilkan di bilah status</string>
     <string name="settings_keep_on">Biarkan layar menyala</string>
     <string name="settings_mute">Bisukan aplikasi yang dipakai</string>
+    <string name="settings_animations_off">Matikan animasi sistem saat bekerja</string>
+    <string name="settings_animations_off_summary">Layar berpindah lebih cepat, tetapi animasi mati di seluruh ponsel selama tugas berjalan, termasuk di aplikasi yang Anda pakai; pengaturan dipulihkan saat tugas selesai</string>
     <string name="settings_pace">Kecepatan pengoperasian</string>
-    <string name="settings_pace_fast">Cepat</string>
+    <string name="settings_pace_fast">Cepat (default)</string>
     <string name="settings_pace_fast_detail">Tanpa jeda antarlangkah; teks langsung diisi sekaligus</string>
-    <string name="settings_pace_standard">Standar (default)</string>
+    <string name="settings_pace_standard">Standar</string>
     <string name="settings_pace_standard_detail">Mengetik seperti manusia dan jeda singkat antarlangkah; lebih lambat di aplikasi yang memblokir pemakaian cepat</string>
     <string name="settings_pace_human">Seperti manusia</string>
     <string name="settings_pace_human_detail">Lambat di semua aplikasi, membaca tiap layar sebelum lanjut</string>
@@ -142,6 +144,9 @@
     <string name="skin_clear">Pakai latar polos</string>
     <string name="skin_failed">Gambar itu tidak bisa dibaca</string>
     <string name="skin_change">Pilih gambar lain</string>
+    <string name="logo_group">Logo</string>
+    <string name="logo_reset">Pakai logo bawaan</string>
+    <string name="logo_about">Kapsul mengambang dan logo di dalam aplikasi memakai gambar ini. Ikon layar utama tidak berubah.</string>
     <string name="skin_scrim">Redupkan gambar</string>
     <string name="skin_position">Posisi gambar</string>
     <string name="skin_blur">Buram</string>
@@ -184,6 +189,8 @@
     <string name="mcp_servers_signing_in">Menunggu login di browser…</string>
     <string name="mcp_servers_sign_in_ok">Berhasil masuk. Gunakan Simpan &amp; uji untuk memeriksa alat.</string>
     <string name="mcp_servers_sign_in_failed">Gagal masuk: %1$s</string>
+    <string name="mcp_oauth_page_ok">Berhasil masuk. Anda bisa kembali ke Mika.</string>
+    <string name="mcp_oauth_page_failed">Gagal masuk. Kembali ke Mika dan coba lagi.</string>
     <string name="mcp_servers_run_failed">Server MCP tidak tersedia: %1$s</string>
     <string name="mcp_servers_status_ok">Tersedia · %1$d alat</string>
     <string name="mcp_servers_status_fail">Gagal terhubung: %1$s</string>
@@ -264,6 +271,8 @@
     <string name="settings_capabilities">Kemampuan</string>
     <string name="settings_preferences">Preferensi</string>
     <string name="settings_data">Data</string>
+    <string name="settings_keep_run_screens">Simpan tangkapan layar proses</string>
+    <string name="settings_keep_run_screens_sub">Catatan proses menyimpan layar yang dibaca Mika agar tugas bisa ditinjau nanti. Matikan untuk berhenti menyimpannya dan menghapus yang sudah tersimpan.</string>
     <string name="settings_extensions">Ekstensi &amp; koneksi</string>
     <string name="settings_network">Jaringan</string>
     <string name="settings_runtime">Runtime</string>

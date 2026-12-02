@@ -97,6 +97,12 @@
         <item quantity="many">В этом чате будут сохранены %1$d задач по расписанию.</item>
         <item quantity="other">В этом чате будет сохранена %1$d задача по расписанию.</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">%1$d чат, открытый им для задач, останется и появится на боковой панели.</item>
+        <item quantity="few">%1$d чата, открытых им для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="many">%1$d чатов, открытых им для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="other">%1$d чатов, открытых им для задач, останутся и появятся на боковой панели.</item>
+    </plurals>
     <string name="drawer_select">Выбрать</string>
     <string name="drawer_selected_count">Выбрано: %1$d</string>
     <string name="drawer_select_all">Выбрать все</string>
@@ -119,6 +125,12 @@
         <item quantity="few">Будут сохранены %1$d задачи по расписанию в них.</item>
         <item quantity="many">Будет сохранено %1$d задач по расписанию в них.</item>
         <item quantity="other">Будет сохранено %1$d задачи по расписанию в них.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">%1$d чат, открытый ими для задач, останется и появится на боковой панели.</item>
+        <item quantity="few">%1$d чата, открытых ими для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="many">%1$d чатов, открытых ими для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="other">%1$d чатов, открытых ими для задач, останутся и появятся на боковой панели.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">Удаление %1$d чата…</item>
@@ -309,7 +321,7 @@
     <string name="chat_example_schedule_title">Установите ежедневное напоминание</string>
     <string name="chat_example_pdf">Суммируй PDF, который я пришлю, в короткую выжимку.</string>
     <string name="chat_example_schedule">Каждое утро в 8 напоминай мне проверить погоду.</string>
-    <string name="chat_empty_value">Скажи одну фразу — я всё сделаю на телефоне</string>
+    <string name="chat_empty_value">Скажи одну фразу — Mika всё сделает</string>
     <string name="saved_task_save">Сохранить как задачу</string>
     <string name="task_field_add">Добавить поле</string>
     <string name="task_field_name">Название поля</string>

@@ -85,6 +85,7 @@
     <string name="skills_changed_lines">خط‌های تغییرکرده:</string>
     <string name="skills_get">دریافت مهارت‌ها</string>
     <string name="skills_share">اشتراک‌گذاری مهارت</string>
+    <string name="skills_edit_full">ویرایش متن کامل</string>
     <string name="skills_import">وارد کردن مهارت</string>
     <string name="skills_import_hint">ابتدا به بخش «در انتظار بررسی» می‌رود و تا زمانی که آن را بخوانید و بپذیرید استفاده نمی‌شود.</string>
     <string name="skills_import_confirm">وارد کردن</string>
@@ -94,7 +95,4 @@
     <string name="skill_draft_pending">پیش‌نویسی با این نام از قبل در انتظار بررسی است. ابتدا به آن رسیدگی کنید.</string>
     <string name="market_title">بازار مهارت‌ها</string>
     <string name="market_source">منبع مهارت‌ها</string>
-    <string name="market_add">افزودن برای بررسی</string>
-    <string name="market_network_error">بارگیری نشد. مخزن و اتصال را بررسی و دوباره تلاش کنید.</string>
-    <string name="market_invalid">محتوا نامعتبر است یا تغییر کرده است. بازار را دوباره باز کنید.</string>
 </resources>

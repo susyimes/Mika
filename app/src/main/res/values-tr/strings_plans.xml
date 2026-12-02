@@ -74,6 +74,7 @@
     <string name="plans_next">%1$s · sonraki %2$s</string>
     <string name="plans_condition">Yalnızca şu durumda çalışır: %1$s · %2$s</string>
     <string name="plans_last">Son %1$s · %2$s</string>
+    <string name="plans_failed_reason">Başarısız: %1$s</string>
     <string name="plans_never_run">Henüz çalışmadı</string>
     <string name="plans_source_user">Manuel</string>
     <string name="plans_source_model">Model</string>
@@ -134,4 +135,6 @@
     <string name="plans_preauth_call_invalid">Bir telefon numarası girin: 7–15 rakam, + ile başlayabilir</string>
     <string name="plans_completed_n">Tamamlandı %1$d</string>
     <string name="plans_none_completed">Henüz tamamlanmış tek seferlik görev yok</string>
+    <string name="plans_exit_after_title">Zamanlanmış görevler bitince Mika\'dan çık</string>
+    <string name="plans_exit_after_sub">Zamanlanmış bir görev bittiğinde ve başka görev çalışmıyorsa Mika kapanır ve bilgisayar bağlantısı ile WeChat dahil arka plan hizmetlerini durdurur. Sonraki zamanlanmış görev yine zamanında çalışır; her şeyi geri getirmek için Mika\'yı açın.</string>
 </resources>

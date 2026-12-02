@@ -20,6 +20,7 @@
     <string name="gate_finish_app">“%1$s” cần bạn thao tác trên màn hình. Nhấn Tiếp tục khi xong</string>
     <string name="gate_finish_unknown">Ứng dụng vừa mở cần bạn thao tác trên màn hình. Nhấn Tiếp tục khi xong</string>
     <string name="gate_moved_away">Bạn đã mở ứng dụng này. Nhấn Tiếp tục khi bạn xong</string>
+    <string name="gate_moved_away_gave_up">Bạn đã mở ứng dụng này. Không ai nhấn Tiếp tục trong %1$d phút, nên tác vụ đã dừng.</string>
     <string name="gate_move_back_failed">Không chuyển được ứng dụng trở lại màn hình của Mika. Nhấn Tiếp tục để thử lại</string>
     <string name="gate_shell_down">Điều khiển điện thoại đã mất kết nối. Nhấn Tiếp tục khi nó kết nối lại (hoặc sửa trong Cài đặt)</string>
     <plurals name="queue_ahead">

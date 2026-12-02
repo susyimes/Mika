@@ -54,6 +54,17 @@ class BuiltinShellEngineTest {
         var usb = false
         override fun usbStarted() = usb
         override fun setUsbStarted(on: Boolean) { usb = on }
+        var localPort = false
+        var localPortAccepts = false
+        var localPortResult: AdbConnectionException.Reason? = null
+        override fun localPortAuthorized() = localPort
+        override fun setLocalPortAuthorized(on: Boolean) { localPort = on }
+        override suspend fun authorizeLocalPort(): Boolean { calls += "authorizeLocal"; return localPortAccepts }
+        override suspend fun launchHelperViaLocalPort() {
+            calls += "local"
+            localPortResult?.let { throw AdbConnectionException(it, "x") }
+            helper.value = "local"
+        }
 
         /** 「用 root 启动」:是否请求过、有没有 su、su 记下的明确答复;[suAnswers] 是每次经 su 起助手时 su 的答复,用完后一直答应。 */
         var rootOn = false
@@ -480,6 +491,41 @@ class BuiltinShellEngineTest {
         assertEquals(BuiltinShellStatus.Running, e.status.value)
         assertTrue(platform.usb)
         assertEquals(false, e.paired)
+        assertEquals(0, launches())
+    }
+
+    /** 电脑起的助手来了:顺带请本机端口认下钥匙,认下后记住,只问一次。 */
+    @Test
+    fun usbHandoffAsksLocalPortOnce() = runTest {
+        platform.localPortAccepts = true
+        val e = engine()
+        e.start()
+        helper.value = "usb"
+        advanceUntilIdle()
+        assertTrue(platform.localPort)
+        assertEquals(HelperRestart.LocalPort, e.restart)
+        helper.value = null
+        advanceUntilIdle()
+        helper.value = "usb"
+        advanceUntilIdle()
+        assertEquals(1, platform.calls.count { it == "authorizeLocal" })
+    }
+
+    /** 本机端口认过钥匙、没配对:助手停了 Mika 自己经端口起回来;端口没了(重启过)就让用户再运行命令。 */
+    @Test
+    fun localPortRestartsHelperAndFallsBackToUsbCommand() = runTest {
+        platform.localPort = true
+        val e = engine()
+        e.start()
+        advanceUntilIdle()
+        assertEquals(BuiltinShellStatus.Running, e.status.value)
+        assertEquals(1, platform.calls.count { it == "local" })
+        assertEquals(0, launches())
+
+        platform.localPortResult = AdbConnectionException.Reason.CONNECT_FAILED
+        helper.value = null
+        advanceUntilIdle()
+        assertEquals(BuiltinShellFailure.UsbHelperStopped, (e.status.value as BuiltinShellStatus.Failed).reason)
         assertEquals(0, launches())
     }
 

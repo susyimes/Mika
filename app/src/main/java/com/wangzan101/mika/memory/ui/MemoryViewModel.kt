@@ -14,6 +14,8 @@ import com.wangzan101.mika.core.learn.memory.TaskMemoryStore
 import com.wangzan101.mika.core.learn.knowledge.FrontMatter
 import com.wangzan101.mika.core.learn.skills.SkillDrafter
 import com.wangzan101.mika.core.learn.skills.SkillImport
+import com.wangzan101.mika.core.learn.skills.SkillMeta
+import com.wangzan101.mika.skills.SkillImportFlow
 import com.wangzan101.mika.core.assembly.knownToolNames
 import com.wangzan101.mika.core.learn.skills.PersonalSkill
 import com.wangzan101.mika.core.learn.skills.PersonalSkills
@@ -122,8 +124,14 @@ class MemoryViewModel(
         if (store.forget(id).isSuccess) onForgotten(id)
     }
     fun approve(id: String) { store.approve(id) }
-    /** 待批准的做法点「不要」= 删除。 */
-    fun reject(id: String) = delete(id)
+    /**
+     * 待批准的做法点「不要」:改已有条目的,恢复原来那份并保持生效;新条目没有旧内容,才删除。
+     */
+    fun reject(id: String) {
+        val item = store.items.value.firstOrNull { it.id == id } ?: return
+        if (item.status != MemoryStatus.pending) return
+        if (item.replaces.isNullOrBlank()) delete(id) else store.revertPending(id)
+    }
 
     fun add(kind: MemoryKind, content: String, keywords: List<String>) =
         report(store.add(kind, content, keywords, MemorySource("manual", atMs = clock())).exceptionOrNull())
@@ -170,7 +178,9 @@ class MemoryViewModel(
      */
     fun approveSkill(draftId: String, edited: String? = null) {
         val p = skills ?: return
-        val checked = edited ?: p.drafts()[draftId]?.takeIf { it.imported }?.markdown
+        // 别家标准格式的导入技能原样保存,不按 Mika 的五小节校验(敏感内容导入时只提示)
+        val checked = if (p.drafts()[draftId]?.standardImport == true) null
+            else edited ?: p.drafts()[draftId]?.takeIf { it.imported }?.markdown
         val problem = checked?.let { SkillDrafter.validate(it, toolNames, scriptTool, runnableScripts) }
         if (problem != null) {
             local.update { it.copy(message = SKILL_PROBLEMS[problem] ?: tr(R.string.skill_bad_format)) }
@@ -206,6 +216,21 @@ class MemoryViewModel(
         }
     }
 
+    /** 「导入技能」页、技能市场用的流程(找技能、加入试用、查更新、导出 zip)。 */
+    val importFlow: SkillImportFlow? by lazy {
+        skills?.let { SkillImportFlow(it, builtinSkillNames, toolNames, scriptTool, runnableScripts, clock = clock) }
+    }
+
+    /** 导入页加入了 [count] 份:刷新列表、切到「技能」段并说一声。 */
+    fun importedSkills(count: Int) {
+        skillsChanged()
+        if (count > 0) local.update { it.copy(segment = Segment.Skills, message = tr(R.string.skill_import_added, count)) }
+    }
+
+    fun skill(name: String): PersonalSkill? = skills?.get(name)
+
+    fun say(message: String) = local.update { it.copy(message = message) }
+
     fun approveAppDraft(id: String) { appDrafts?.approve(id); skillsChanged() }
     fun rejectAppDraft(id: String) { appDrafts?.reject(id); skillsChanged() }
 
@@ -221,6 +246,24 @@ class MemoryViewModel(
         skills?.remove(name)
         before?.let(onSkillRetired)
         skillsChanged()
+    }
+
+    /**
+     * 直接改一份已收下技能的全文(#956):过和收下、导入同一道校验,不过返回原因(编辑框里显示,字不丢);
+     * 头部名字对齐目录名,来源、结果、状态都不动;旧版由 update 先归档,「恢复上一版」照常可用。
+     */
+    fun editSkill(name: String, text: String): String? {
+        val p = skills ?: return tr(R.string.skill_bad_format)
+        // 导入的标准技能:原文怎么改都照存,标「本机改过」(查上游更新时提醒会被换掉)
+        if (p.get(name)?.standardImport == true) {
+            p.update(name) { it.copy(markdown = text, origin = it.origin?.copy(edited = true)) } ?: return tr(R.string.skill_changed)
+            skillsChanged()
+            return null
+        }
+        SkillDrafter.validate(text, toolNames, scriptTool, runnableScripts)?.let { return SKILL_PROBLEMS[it] ?: tr(R.string.skill_bad_format) }
+        p.update(name) { it.copy(markdown = PersonalSkills.withName(text, name)) } ?: return tr(R.string.skill_changed)
+        skillsChanged()
+        return null
     }
 
     fun restorePreviousSkill(name: String) {
@@ -290,6 +333,18 @@ data class SkillsUi(val drafts: List<SkillRow> = emptyList(), val installed: Lis
         }
 
         private fun row(id: String, s: PersonalSkill, skills: PersonalSkills? = null): SkillRow {
+            val origin = s.origin
+            if (s.standardImport && origin != null) {
+                val meta = SkillMeta.of(s.markdown)
+                return SkillRow(
+                    id, s.name, origin.display ?: meta.display ?: meta.name?.takeIf { it != s.name } ?: s.name, meta.description,
+                    s.markdown, suspended = s.status == SkillStatus.suspended, trial = s.status == SkillStatus.trial,
+                    canRestore = skills?.revisions(s.name)?.isNotEmpty() == true,
+                    recent = s.outcomes.takeLast(3).map(::outcomeLabel), imported = true,
+                    standard = true, origin = origin.label().takeIf { origin.url != null }, fixes = origin.adapters, edited = origin.edited,
+                    files = skills?.files(s.name).orEmpty(), canUpdate = origin.url?.startsWith("http") == true,
+                )
+            }
             val meta = FrontMatter.parse(s.markdown).first
             return SkillRow(
                 id, s.name, (meta["display"] as? String)?.takeIf { it.isNotBlank() } ?: s.name, meta["description"] as? String ?: "",
@@ -298,6 +353,8 @@ data class SkillsUi(val drafts: List<SkillRow> = emptyList(), val installed: Lis
                 recent = s.outcomes.takeLast(3).map(::outcomeLabel),
                 userCreated = s.createdByUser,
                 imported = s.imported,
+                origin = origin?.label()?.takeIf { origin.url != null },
+                canUpdate = origin?.url?.startsWith("http") == true,
             )
         }
 
@@ -326,4 +383,16 @@ data class SkillRow(
     val userCreated: Boolean = false,
     /** 从别人分享的全文导入的。 */
     val imported: Boolean = false,
+    /** 别家标准格式、原样保存的导入技能。 */
+    val standard: Boolean = false,
+    /** 来源(如 `github.com/anthropics/skills · skills/pdf`)。 */
+    val origin: String? = null,
+    /** 导入时做过的修正码。 */
+    val fixes: List<String> = emptyList(),
+    /** 导入后在本机改过。 */
+    val edited: Boolean = false,
+    /** SKILL.md 之外的附件。 */
+    val files: List<String> = emptyList(),
+    /** 从链接导入,能查上游更新。 */
+    val canUpdate: Boolean = false,
 )

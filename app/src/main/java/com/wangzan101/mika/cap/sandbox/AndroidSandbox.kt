@@ -605,6 +605,9 @@ private class SandboxProcessHandle(
     override val stdout: java.io.InputStream get() = process.inputStream
     override val stderr: java.io.InputStream get() = process.errorStream
 
+    override fun awaitExit(timeoutMs: Long): Int? =
+        if (process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) process.exitValue() else null
+
     override fun close() {
         runCatching { process.outputStream.close() }
         runCatching { process.destroy() }

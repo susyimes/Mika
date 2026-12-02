@@ -10,4 +10,7 @@
     <string name="chat_model_unavailable">این انتخاب دیگر در دسترس نیست؛ کار بعدی از تنظیمات پیروی می‌کند.</string>
     <string name="chat_model_switch">تغییر مدل اصلی</string>
     <string name="chat_model_reset">استفاده از پیش‌فرض</string>
+    <string name="chat_thinking_switch">میزان تفکر</string>
+    <string name="chat_thinking_title">میزان تفکر این گفتگو</string>
+    <string name="chat_thinking_note">فقط روی کار بعدی این گفتگو اثر دارد. با پیروی از تنظیمات، میزان مدل اصلی به کار می‌رود.</string>
 </resources>

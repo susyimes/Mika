@@ -31,6 +31,8 @@ sealed interface Outcome {
  * [place]:这次调用之后任务在哪(由能力一侧按结果给出);没说为 null(沿用之前的)。
  * [waitMs]:这次调用里能力为了节奏有意停下的时间(网页一页没看够就换页时补的停留);运行记录把它算作等待。
  * [followUpTools]: actions made useful by this result; expose their tools for the next model turn.
+ * [committed]:这次调用本身把改动落定在用户的数据里了(存好小应用、记进或撤销一批、存或改了记忆、建或改了定时任务、改了 Mika 自己的设置);由工具在成功的结果上自己声明。
+ *   跑成了不等于改成了:命令退出码 0、点按成功、派出子任务都不算。Agent 循环据此判断「刚改成了又说没办成」(见 AgentLoop 里的 end_not_done)。
  */
 class ToolExecution(
     val content: JsonObject,
@@ -47,6 +49,7 @@ class ToolExecution(
     val waitMs: Long = 0,
     val followUpTools: List<Verb> = emptyList(),
     val playback: com.wangzan101.mika.core.run.record.PlaybackCapture? = null,
+    val committed: Boolean = false,
 ) {
     val image: ByteArray? get() = images.firstOrNull()
 
@@ -57,8 +60,13 @@ class ToolExecution(
         observations: List<Observation> = this.observations, place: Place? = this.place, waitMs: Long = this.waitMs,
         followUpTools: List<Verb> = this.followUpTools,
         playback: com.wangzan101.mika.core.run.record.PlaybackCapture? = this.playback,
+        committed: Boolean = this.committed,
     ) = ToolExecution(content, changed = changed, outcome = outcome, frame = frame, images = images, record = record,
-        screenElements = screenElements, imageIds = imageIds, observations = observations, place = place, waitMs = waitMs, followUpTools = followUpTools, playback = playback)
+        screenElements = screenElements, imageIds = imageIds, observations = observations, place = place, waitMs = waitMs, followUpTools = followUpTools,
+        playback = playback, committed = committed)
+
+    /** 这次调用把改动落定了(见 [committed])。 */
+    fun committing(): ToolExecution = with(committed = true)
 
     /** 另读到了 [more]。 */
     fun observing(vararg more: Observation?): ToolExecution = more.filterNotNull().let { if (it.isEmpty()) this else with(observations = observations + it) }

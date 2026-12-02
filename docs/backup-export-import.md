@@ -21,11 +21,13 @@ under the fresh install's KeyStore keys.
 
 Included: providers and keys, chats, personas, skills, memory, workflows, saved
 checklists, task runs, proactive data, and settings (including web search/fetch,
-voice/speech, calls, SMS login consent, and device directory settings).
+voice/speech, call history and settings, SMS login consent, and device directory
+settings).
 Not included: wireless-debugging pairing (re-pair after import), the accessibility
-service setting (turn it back on in Android Settings), the sandbox workspace, and
-file library attachments. The sandbox workspace and library attachments are
-deliberately left out because they can be very large.
+service setting (turn it back on in Android Settings), the sandbox workspace,
+file library attachments, and call recordings. The sandbox workspace, library
+attachments and call recordings are deliberately left out because they can be
+very large.
 
 The ZIP contains all secrets in plaintext. The screen warns the user to keep it
 private, not share it, and delete it after importing. Nothing is uploaded anywhere.

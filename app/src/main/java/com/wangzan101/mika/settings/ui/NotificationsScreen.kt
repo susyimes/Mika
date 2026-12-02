@@ -19,7 +19,6 @@ import com.wangzan101.mika.settings.ScheduledQuietHours
 import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.settings.notificationOverview
 import com.wangzan101.mika.task.ParallelLimit
-import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
@@ -35,7 +34,7 @@ import java.time.format.DateTimeFormatter
 import com.wangzan101.mika.memory.ui.Link
 
 /**
- * 设置 › 通知:显示系统通知频道状态，并设置定时任务的免打扰时段。
+ * 设置 › 通知:显示系统通知频道状态，并设置任务结果提醒和定时任务的免打扰时段。
  */
 @Composable
 fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -> Unit) {
@@ -63,7 +62,7 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
             }
         }
         GroupLabel(stringResource(R.string.settings_task_notifs))
-        GroupCard {
+        GroupCard(note = StatusCopy.NOTIF_FOOTER) {
             ChannelRowItem(StatusCopy.ATTENTION_CHANNEL, StatusCopy.NOTIF_ATTENTION_WHEN, o.attention, Fix.OpenAttentionChannel, onFix, first = true)
             ChannelRowItem(StatusCopy.RESULT_CHANNEL, StatusCopy.NOTIF_RESULT_WHEN, o.result, Fix.OpenResultChannel, onFix)
             ChannelRowItem(StatusCopy.PROGRESS_CHANNEL, StatusCopy.NOTIF_PROGRESS_WHEN, o.progress, Fix.OpenProgressChannel, onFix)
@@ -76,8 +75,10 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
                 }
             }
         }
-        FooterNote(StatusCopy.NOTIF_FOOTER)
-        GroupCard {
+        val quietHoursNote = if (quietHours.enabled && quietHours.start == quietHours.end) {
+            stringResource(R.string.settings_scheduled_quiet_equal)
+        } else null
+        GroupCard(note = quietHoursNote) {
             ListRow(MikaIcons.Bell, stringResource(R.string.notif_task_result_alerts),
                 first = true, onClick = { updateResultAlerts(!resultAlerts) }) {
                 MikaSwitch(resultAlerts, ::updateResultAlerts, Modifier.testTag("task-result-alerts-switch"))
@@ -98,9 +99,6 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
                     updateQuietHours(quietHours.copy(end = it))
                 }
             }
-        }
-        if (quietHours.enabled && quietHours.start == quietHours.end) {
-            FooterNote(stringResource(R.string.settings_scheduled_quiet_equal))
         }
     }
 }

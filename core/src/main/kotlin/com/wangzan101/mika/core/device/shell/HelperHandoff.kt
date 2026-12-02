@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.device.shell
 
+import com.wangzan101.mika.core.device.adb.AdbConnectPort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,8 +72,18 @@ object HelperHandoff {
     /** 主用户的外部存储在 shell 里也叫 /sdcard;给用户看的命令用这个短写法。别的用户照实际路径写。 */
     private const val PRIMARY_STORAGE = "/storage/emulated/0/"
 
-    /** 电脑上要跑的那条命令。[scriptPath] 是脚本在手机上的实际路径。 */
+    /**
+     * 电脑上要跑的那条命令。[scriptPath] 是脚本在手机上的实际路径。
+     * 先 `adb tcpip` 打开本机 adb 端口(到下次重启前一直开着,adbd 重启时会带走正在跑的助手),等 adbd 回来再起助手;
+     * 助手起来后 Mika 让这个端口认下自己的钥匙,之后助手停了、Mika 更新了都能自己经它再起。
+     * `adb tcpip` 返回时 adbd 往往还没重启,`wait-for-device` 会马上放行、下一条撞上「closed」:先停 3 秒
+     * (bash、zsh、PowerShell 都认 `sleep 3`)。`adb tcpip` 不成也不拦着:用分号连,照旧起助手。
+     */
     fun usbCommand(scriptPath: String): String =
+        "adb tcpip ${AdbConnectPort.TCPIP_PORT}; sleep 3; adb wait-for-device; " + usbScriptCommand(scriptPath)
+
+    /** 只起助手、不动本机端口的那一段(脚本里提示「再运行一次」时也用它)。 */
+    fun usbScriptCommand(scriptPath: String): String =
         "adb shell sh " + (if (scriptPath.startsWith(PRIMARY_STORAGE)) "/sdcard/" + scriptPath.removePrefix(PRIMARY_STORAGE) else scriptPath)
 
     /**

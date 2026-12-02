@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import com.wangzan101.mika.ui.theme.accentTone
 import com.wangzan101.mika.ui.theme.SkinImage
+import com.wangzan101.mika.ui.theme.LogoImage
+import com.wangzan101.mika.ui.components.MikaLogo
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -79,6 +81,12 @@ fun LanguageScreen(language: AppLanguage, onLanguage: (AppLanguage) -> Unit, onB
             if (!SkinImage.import(context, uri)) Toast.makeText(context, R.string.skin_failed, Toast.LENGTH_SHORT).show()
         }
     }
+    val logoVersion by remember(flags) { flags.logoVersionChanges() }.collectAsState(flags.logoVersion())
+    val pickLogo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            if (!LogoImage.import(context, uri)) Toast.makeText(context, R.string.skin_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
     val focusManager = LocalFocusManager.current
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     PageScaffold(stringResource(R.string.appearance_title), onBack, modifier = Modifier.imePadding()) {
@@ -124,6 +132,18 @@ fun LanguageScreen(language: AppLanguage, onLanguage: (AppLanguage) -> Unit, onB
                     onClick = { pickSkin.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 )
                 if (skin.active) SkinControls(skin, flags::setSkin, onClear = { SkinImage.clear(context) })
+            }
+        }
+        GroupLabel(stringResource(R.string.logo_group))
+        GroupCard {
+            Column(Modifier.fillMaxWidth().focusHighlightTarget(SettingsFocusKey.CUSTOM_LOGO)) {
+                // 悬浮胶囊和 App 内的 logo 换成用户的图;关于页和桌面图标不变
+                ListRow(
+                    null, stringResource(if (logoVersion != 0L) R.string.skin_change else R.string.skin_pick), first = true,
+                    note = stringResource(R.string.logo_about),
+                    onClick = { pickLogo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                ) { MikaLogo(28.dp) }
+                if (logoVersion != 0L) ListRow(null, stringResource(R.string.logo_reset), onClick = { LogoImage.clear(context) })
             }
         }
         GroupLabel(stringResource(R.string.language_title))

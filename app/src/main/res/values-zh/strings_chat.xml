@@ -91,6 +91,9 @@
     <plurals name="drawer_delete_schedules">
         <item quantity="other">这个对话里的 %1$d 条定时任务会保留。</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">它为办事开的 %1$d 个对话会留着，删完出现在侧栏里。</item>
+    </plurals>
     <string name="drawer_select">多选</string>
     <string name="drawer_selected_count">已选 %1$d 条</string>
     <string name="drawer_select_all">全选</string>
@@ -104,6 +107,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">里面的 %1$d 条定时任务会保留。</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">它们为办事开的 %1$d 个对话会留着，删完出现在侧栏里。</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">正在删除 %1$d 个对话…</item>
@@ -270,7 +276,7 @@
     <string name="chat_example_schedule_title">设置定时提醒</string>
     <string name="chat_example_pdf">把发来的 PDF 整理成一段摘要</string>
     <string name="chat_example_schedule">每天早上 8 点提醒我查今天的天气</string>
-    <string name="chat_empty_value">说一句话，我帮你操作手机</string>
+    <string name="chat_empty_value">说一句话，Mika 帮你把事办成</string>
     <string name="saved_task_save">存为常用任务</string>
     <string name="task_field_add">添加填写项</string>
     <string name="task_field_name">填写项名称</string>

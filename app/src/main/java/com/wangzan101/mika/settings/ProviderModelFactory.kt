@@ -16,6 +16,7 @@ import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.ModelSession
 import com.wangzan101.mika.core.model.OpenAiCompatModel
 import com.wangzan101.mika.core.model.ResponsesModel
+import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.model.usage.UsagePurpose
 import com.wangzan101.mika.core.model.usage.UsageSource
 import com.wangzan101.mika.core.model.usage.metered
@@ -53,9 +54,14 @@ fun ProviderStore.usableMainChoice(choice: ModelChoice?): ModelChoice? = when (c
     null -> null
 }
 
-/** 主模型、SameAsMain、备援和提示元数据共用的唯一覆盖解析入口。 */
-internal fun ProviderStore.effectiveRoles(mainOverride: ModelChoice? = null): RoleChoices {
-    val current = _roles.value
+/**
+ * 主模型、SameAsMain、备援和提示元数据共用的唯一覆盖解析入口。
+ * [mainEffort] 是对话自己选的主模型思考档位，替换全局的主模型档位（「用主模型」的用途跟着它）；null 跟随全局。
+ */
+internal fun ProviderStore.effectiveRoles(mainOverride: ModelChoice? = null, mainEffort: String? = null): RoleChoices {
+    val current = _roles.value.let { r ->
+        if (mainEffort == null) r else r.copy(reasoningEfforts = r.reasoningEfforts + (ModelRole.Main to mainEffort))
+    }
     return when (val usable = usableMainChoice(mainOverride)) {
         is ModelChoice.Model -> current.copy(main = usable.configId, mainGroup = null)
         is ModelChoice.Group -> current.copy(main = null, mainGroup = usable.groupId)
@@ -82,8 +88,9 @@ fun ProviderStore.modelFor(
     role: ModelRole,
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
+    mainEffort: String? = null,
 ): ChatModel? {
-    val choices = effectiveRoles(mainOverride)
+    val choices = effectiveRoles(mainOverride, mainEffort)
     // 无论组来自对话覆盖还是全局设置，都必须满足这个用途（例如 Vision 至少一个成员能看图）。
     choices.resolveGroup(role)?.let(::group)?.let { group ->
         if (!groupUsable(group, role)) return null
@@ -93,6 +100,22 @@ fun ProviderStore.modelFor(
     val effort = choices.reasoningEffort(role)?.takeIf { ReasoningOptions.of(cfg, listedOf(cfg))?.levels?.contains(it) == true }
     return meteredWith(cfg, role, session, UsagePurpose.of(role), ::checkDailyBudget,
         effortOverride = effort, useRoleEffort = false)
+}
+
+/**
+ * [modelFor] 这个用途建出来的模型,一次请求最多等多久(毫秒):配置单独设了读超时的按它(慢速本地推理可调大,#295),
+ * 没设的是全局默认;选了模型组时取启用成员里最长的(转移到哪个成员都等得起)。解析和 [modelFor] 一样,建不出模型时为 null。
+ */
+fun ProviderStore.readTimeoutMsFor(role: ModelRole): Long? {
+    val choices = effectiveRoles()
+    val configs = choices.resolveGroup(role)?.let(::group)?.let { g ->
+        if (!groupUsable(g, role)) return null
+        g.members.filter { it.enabled }.mapNotNull { m -> _configs.value.firstOrNull { it.id == m.configId }?.takeIf { provider(it.providerId) != null } }
+    } ?: listOfNotNull(configFor(role, choices))
+    return configs.maxOfOrNull { cfg ->
+        val seconds = provider(cfg.providerId)?.contextSettings?.get(cfg.model)?.readTimeoutSeconds?.takeIf { it in MODEL_READ_TIMEOUT_SECONDS }
+        (seconds ?: DEFAULT_MODEL_READ_TIMEOUT_SECONDS) * 1_000L
+    }
 }
 
 /** 按组的成员顺序建出每个成员;成员的上下文设置、思考档位、请求头都按各自的配置来。 */
@@ -142,7 +165,12 @@ internal fun ProviderStore.asRole(cfg: ProviderConfig, role: ModelRole): Provide
  * 按配置 id 建一个当指定角色用的模型(备援链用):计量、每日预算检查都和该角色同一条路。
  * 配置不存在为 null。
  */
-fun ProviderStore.modelForRoleConfig(role: ModelRole, configId: String, session: ModelSession = ModelSession.fresh()): ChatModel? {
+fun ProviderStore.modelForRoleConfig(
+    role: ModelRole,
+    configId: String,
+    session: ModelSession = ModelSession.fresh(),
+    roleEffort: String? = _roles.value.reasoningEffort(role),
+): ChatModel? {
     val raw = configById(configId) ?: return null
     if (!raw.canUseForChat() && configId !in _roles.value.referenced) return null
     val p = provider(raw.providerId)
@@ -157,7 +185,6 @@ fun ProviderStore.modelForRoleConfig(role: ModelRole, configId: String, session:
         compactionTriggerTokens = settings.triggerTokens,
         compactionEveryRounds = TEMP_COMPACTION_EVERY_ROUNDS,
     ))
-    val roleEffort = _roles.value.reasoningEffort(role)
     val effort = roleEffort?.takeIf { ReasoningOptions.of(configured, listed)?.levels?.contains(it) == true }
     return modelFactory(configured, apiKey(raw.id), listed?.endpoint, ClientSetup(
         headers(p?.sessionHeader, session), reasoningEffort = effort, thinkingTypes = listed?.thinkingTypes,
@@ -181,15 +208,16 @@ fun ProviderStore.fallbackChain(
     role: ModelRole,
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
+    mainEffort: String? = null,
 ): Pair<List<ChatModel>, List<String?>> {
     val models = ArrayList<ChatModel>()
     val providerIds = ArrayList<String>()
-    val choices = effectiveRoles(mainOverride)
+    val choices = effectiveRoles(mainOverride, mainEffort)
     val rolePrimaryId = choices.resolve(role)
     for (id in choices.fallbacks(role)) {
         if (id == rolePrimaryId) continue
         val cfg = configById(id) ?: continue
-        val m = modelForRoleConfig(role, id, session) ?: continue
+        val m = modelForRoleConfig(role, id, session, choices.reasoningEffort(role)) ?: continue
         models += m
         providerIds += cfg.providerId
     }
@@ -202,19 +230,22 @@ fun ProviderStore.fallbackChain(
 fun ProviderStore.mainFallbackChain(
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
-): Pair<List<ChatModel>, List<String?>> = fallbackChain(ModelRole.Main, session, mainOverride)
+    mainEffort: String? = null,
+): Pair<List<ChatModel>, List<String?>> = fallbackChain(ModelRole.Main, session, mainOverride, mainEffort)
 
 /** 视觉模型备援链；SameAsMain 按本次有效主模型排除主配置自身。 */
 fun ProviderStore.visionFallbackChain(
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
-): List<ChatModel> = fallbackChain(ModelRole.Vision, session, mainOverride).first
+    mainEffort: String? = null,
+): List<ChatModel> = fallbackChain(ModelRole.Vision, session, mainOverride, mainEffort).first
 
 /** 轻量模型备援链；SameAsMain 按本次有效主模型排除主配置自身。 */
 fun ProviderStore.lightFallbackChain(
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
-): List<ChatModel> = fallbackChain(ModelRole.Light, session, mainOverride).first
+    mainEffort: String? = null,
+): List<ChatModel> = fallbackChain(ModelRole.Light, session, mainOverride, mainEffort).first
 
 fun ProviderStore.mainProviderId(mainOverride: ModelChoice? = null): String? =
     configFor(ModelRole.Main, effectiveRoles(mainOverride))?.providerId
@@ -239,8 +270,12 @@ fun ProviderStore.clientHeaders(p: Provider): Map<String, String> = headers(p.se
  * 连接测试就会误报),Responses 也不给(ChatGPT 套餐那条路不收 `max_output_tokens`)。
  * 读超时([ClientSetup.readTimeoutSeconds])配置了的按它派生 client(共享连接池与代理),慢速本地推理可调大(#295);
  * 没配置用全局默认(120 秒)。派生只在建模型时发生一次,不影响别的模型。
+ * 每个适配器外面套 [PageValues.rendering]:小应用页面填进目标的值存的是带不可见标记的原字,发给服务商前才在这一处包成不可信数据。
  */
-internal fun ProviderStore.buildModel(cfg: ProviderConfig, apiKey: String?, endpoint: ModelEndpoint?, setup: ClientSetup): ChatModel {
+internal fun ProviderStore.buildModel(cfg: ProviderConfig, apiKey: String?, endpoint: ModelEndpoint?, setup: ClientSetup): ChatModel =
+    PageValues.rendering(adapter(cfg, apiKey, endpoint, setup))
+
+private fun ProviderStore.adapter(cfg: ProviderConfig, apiKey: String?, endpoint: ModelEndpoint?, setup: ClientSetup): ChatModel {
     val (kind, adapterBase) = adapterFor(cfg, endpoint)
     // 订阅登录用服务商当前的地址(登录时可能换过),配置里存的是添加时的
     val baseUrl = if (cfg.kind == ProviderConfig.Kind.Xai) {

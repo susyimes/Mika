@@ -10,4 +10,7 @@
     <string name="chat_model_unavailable">Этот вариант больше недоступен; следующая задача будет по настройкам.</string>
     <string name="chat_model_switch">Сменить основную модель</string>
     <string name="chat_model_reset">Вернуть по умолчанию</string>
+    <string name="chat_thinking_switch">Глубина размышлений</string>
+    <string name="chat_thinking_title">Глубина размышлений для этого чата</string>
+    <string name="chat_thinking_note">Действует на следующую задачу в этом чате. По настройкам — как у основной модели.</string>
 </resources>

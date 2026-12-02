@@ -20,6 +20,7 @@
     <string name="gate_finish_app">«%1$s» به اقدام شما روی صفحه نیاز دارد. پس از پایان روی «ادامه» بزنید</string>
     <string name="gate_finish_unknown">برنامه‌ای که باز شد به اقدام شما روی صفحه نیاز دارد. پس از پایان روی «ادامه» بزنید</string>
     <string name="gate_moved_away">شما این برنامه را باز کردید. پس از پایان کار روی «ادامه» بزنید</string>
+    <string name="gate_moved_away_gave_up">شما این برنامه را باز کردید. هیچ‌کس به مدت %1$d دقیقه روی «ادامه» نزد، بنابراین کار متوقف شد.</string>
     <string name="gate_move_back_failed">بازگرداندن برنامه به صفحهٔ میکا ممکن نشد. برای تلاش دوباره روی «ادامه» بزنید</string>
     <string name="gate_shell_down">اتصال کنترل گوشی قطع شد. پس از اتصال دوباره روی «ادامه» بزنید یا مشکل را در تنظیمات رفع کنید</string>
     <plurals name="queue_ahead">

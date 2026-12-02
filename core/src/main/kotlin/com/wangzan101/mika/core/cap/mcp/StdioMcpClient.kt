@@ -257,6 +257,8 @@ class StdioMcpEndpoint private constructor(
                     val line = readLine(reader) ?: break
                     if (line.isBlank()) continue
                     val message = runCatching { json.parseToJsonElement(line) as? JsonObject }.getOrNull() ?: continue
+                    // 带 method 的是服务端发来的请求,id 可能和我们待回复的请求相同;既没有 result 也没有 error 的也不是回复
+                    if ("method" in message || ("result" !in message && "error" !in message)) continue
                     val id = (message["id"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: continue
                     pending.remove(id)?.complete(message)
                 }

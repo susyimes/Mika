@@ -20,6 +20,7 @@
     <string name="gate_finish_app">“%1$s” needs you on screen. Tap Continue when done</string>
     <string name="gate_finish_unknown">The app just opened needs you on screen. Tap Continue when done</string>
     <string name="gate_moved_away">You opened this app. Tap Continue when you’re done</string>
+    <string name="gate_moved_away_gave_up">You opened this app. Nobody tapped Continue for %1$d minutes, so the task stopped.</string>
     <string name="gate_move_back_failed">Couldn’t move the app back to Mika’s screen. Tap Continue to retry</string>
     <string name="gate_shell_down">Phone control disconnected. Tap Continue once it reconnects (or fix it in Settings)</string>
     <plurals name="queue_ahead">

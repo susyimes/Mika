@@ -70,6 +70,19 @@
     <string name="mcp_cli_connection_check">يتحقق connect من الاتصال. يؤدي نجاح الطلب إلى تحديث الوقت أعلاه.</string>
     <string name="mcp_history_title">السماح بعرض السجل</string>
     <string name="mcp_history_detail">السماح لأجهزة الكمبيوتر الموثقة عبر USB والشبكة الخاصة بقراءة المحادثات والتتبع التفصيلي. الإعداد متوقف افتراضيًا.</string>
+    <string name="mcp_notif_setting_title">إشعار الاتصال بالكمبيوتر</string>
+    <string name="mcp_notif_setting_detail">يفتح مفتاح Android الخاص بهذا الإشعار وحده. أخفِه أو اطوِه هناك؛ يستمر الاتصال بالكمبيوتر والإشعارات الأخرى في العمل.</string>
     <string name="progress_calling_mcp">جارٍ استدعاء %1$s عبر MCP…</string>
     <string name="progress_called_mcp">تم استدعاء %1$s عبر MCP</string>
+    <string name="mcp_task_log_title">سجل المهام عن بُعد</string>
+    <string name="mcp_task_log_sub">المهام التي بدأتها أجهزة الكمبيوتر على هذا الهاتف: متى وكيف وماذا</string>
+    <string name="mcp_task_log_empty">لم يبدأ أي كمبيوتر مهمة بعد</string>
+    <string name="mcp_task_log_foot">يُحتفظ بآخر %1$d فقط. السجل لا يمنع أي مهمة.</string>
+    <string name="mcp_task_log_clear">مسح السجل</string>
+    <string name="mcp_task_log_clear_confirm">حذف سجل المهام عن بُعد بالكامل من هذا الهاتف؟ لن تتأثر سجلات التشغيل.</string>
+    <string name="mcp_task_log_open_run">عرض التشغيل</string>
+    <string name="mcp_task_log_close">إغلاق</string>
+    <string name="mcp_task_log_via_usb">USB</string>
+    <string name="mcp_task_log_via_network">Wi-Fi / VPN</string>
+    <string name="mcp_task_log_via_relay">البوابة البعيدة</string>
 </resources>

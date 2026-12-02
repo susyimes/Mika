@@ -3,6 +3,7 @@ package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.BranchWorkspace
 import com.wangzan101.mika.chat.RetryAttachmentStatus
+import com.wangzan101.mika.chat.SharedFile
 import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.agent.Turn
@@ -20,6 +21,7 @@ import com.wangzan101.mika.core.frontdesk.ReplyContext
 import com.wangzan101.mika.core.general.MikaAppToolPort
 import com.wangzan101.mika.core.general.SideChatPort
 import com.wangzan101.mika.frontdesk.DeskNotifier
+import com.wangzan101.mika.frontdesk.TaskOutput
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.settings.Problem
@@ -396,8 +398,10 @@ internal class DeskChatOps(
             }
             kept()
             withContext(NonCancellable) {
-                update(runId) { it.copy(deskReply = text, status = ExchangeStatus.Done(text, null)) }
-                persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = startedAt, deskTasks = tasks))
+                val output = taskOutput(taskId)
+                update(runId) { it.copy(deskReply = text, status = ExchangeStatus.Done(text, null), files = output.files, miniapps = output.miniapps) }
+                autoRead(runId)
+                persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = startedAt, deskTasks = tasks, miniapps = output.miniapps), output.files)
             }
             true
         }
@@ -413,8 +417,12 @@ internal class DeskChatOps(
             else it.copy(exchanges = it.exchanges + Exchange("", emptyList(), ExchangeStatus.Done(text, null), live = true, runId = runId,
                 startedAt = at, deskReply = text, deskTasks = listOf(taskId)))
         }
+        autoRead(runId)
         withContext(NonCancellable) {
-            persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = at, deskTasks = listOf(taskId)))
+            // 文件卡片、小应用卡片后补:读子会话要走 IO,不能挡在结果原文前面,也不随停止丢掉
+            val output = taskOutput(taskId)
+            if (output.files.isNotEmpty() || output.miniapps.isNotEmpty()) update(runId) { it.copy(files = output.files, miniapps = output.miniapps) }
+            persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = at, deskTasks = listOf(taskId), miniapps = output.miniapps), output.files)
         }
         return true
     }
@@ -447,6 +455,7 @@ internal class DeskChatOps(
         update(runId) {
             it.copy(deskReply = spoken, status = failure?.let(ExchangeStatus::Failed) ?: ExchangeStatus.Done(spoken, null))
         }
+        autoRead(runId)
         persist(Turn(text, spoken, DeskTurn.STATUS, note = failure, runId = runId, atMs = startedAt, deskTasks = tasks))
     }
 
@@ -535,6 +544,19 @@ internal class DeskChatOps(
         }
     }
 
+    /**
+     * 正常说完的这一轮按设置自动朗读;停下的不读(任务路径停下的一轮为 Cancelled,也不读)。
+     * 只派了任务、没说话的一轮不读:迁移后的朗读入口对空文本也会先解析朗读模型,解析失败会报错。
+     * 汇报在后台线程上收尾;去重键和任务路径一样在 [ChatViewModel.scope] 里读写,所以切回那里再做。
+     */
+    private fun autoRead(runId: String) {
+        vm.scope.launch {
+            val ui = _ui.value
+            if (ui.conversationId != conversationId) return@launch
+            ui.exchanges.firstOrNull { it.runId == runId && !it.deskReply.isNullOrBlank() }?.let(vm.live::maybeAutoRead)
+        }
+    }
+
     private fun remove(runId: String) = _ui.update { ui ->
         if (ui.conversationId != conversationId) ui else ui.copy(exchanges = ui.exchanges.filterNot { it.runId == runId })
     }
@@ -557,9 +579,13 @@ internal class DeskChatOps(
         }
     }
 
-    private suspend fun persist(turn: Turn) {
-        withContext(vm.io) { runCatching { vm.store.append(conversationId, turn) } }
+    private suspend fun persist(turn: Turn, files: List<SharedFile> = emptyList()) {
+        withContext(vm.io) { runCatching { vm.store.append(conversationId, turn, files) } }
     }
+
+    /** 后台任务 [taskId](它的子会话)最近一轮的文件和小应用:汇报那一行跟着出文件卡片、小应用卡片,和在子会话里看到的一样。 */
+    private suspend fun taskOutput(taskId: String): TaskOutput =
+        withContext(vm.io) { DeskNotifier.taskOutput(vm.store, taskId) }
 
     private fun newRunId() = DeskTurn.RUN_PREFIX + UUID.randomUUID()
 

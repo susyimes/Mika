@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">Ứng dụng nhỏ</string>
+    <string name="miniapp_library_empty">Chưa có ứng dụng nhỏ. Bạn có thể nhờ Mika tạo một ứng dụng trong cuộc trò chuyện.</string>
+    <string name="miniapp_not_found">Không tìm thấy ứng dụng nhỏ này.</string>
+    <string name="html_miniapp_delete_title">Xóa ứng dụng nhỏ này?</string>
+    <string name="html_miniapp_delete_body">“%1$s” sẽ bị xóa khỏi Tệp và thanh bên. Bạn không thể hoàn tác thao tác này.</string>
+    <string name="miniapp_delete_conflict">Ứng dụng nhỏ này đã được cập nhật. Hãy nhấn và giữ lại để xác nhận.</string>
+    <string name="html_miniapp_delete_failed">Không thể xóa ứng dụng nhỏ này. Vui lòng thử lại.</string>
+</resources>

@@ -75,6 +75,7 @@
     <string name="plans_next">%1$s · próxima %2$s</string>
     <string name="plans_condition">Se ejecuta solo si: %1$s · %2$s</string>
     <string name="plans_last">Última %1$s · %2$s</string>
+    <string name="plans_failed_reason">No se pudo: %1$s</string>
     <string name="plans_never_run">Aún no se ha ejecutado</string>
     <string name="plans_source_user">Manual</string>
     <string name="plans_source_model">Modelo</string>
@@ -135,4 +136,6 @@
     <string name="plans_preauth_call_invalid">Introduce un número de teléfono: de 7 a 15 dígitos, puede empezar con +</string>
     <string name="plans_completed_n">Listo %1$d</string>
     <string name="plans_none_completed">No hay tareas puntuales completadas aún</string>
+    <string name="plans_exit_after_title">Salir de Mika al terminar las tareas programadas</string>
+    <string name="plans_exit_after_sub">Cuando termina una tarea programada y no hay otra en curso, Mika se cierra y detiene sus servicios en segundo plano, incluida la conexión con el ordenador y WeChat. La siguiente tarea programada se ejecuta a su hora; abre Mika para restaurarlo todo.</string>
 </resources>

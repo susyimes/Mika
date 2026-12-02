@@ -101,6 +101,14 @@
         <item quantity="many">سيتم الاحتفاظ بـ %1$d مهمة مجدولة في هذه المحادثة.</item>
         <item quantity="other">سيتم الاحتفاظ بـ %1$d مهمة مجدولة في هذه المحادثة.</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="zero">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="one">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="two">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="few">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="many">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="other">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+    </plurals>
     <string name="drawer_select">تحديد</string>
     <string name="drawer_selected_count">تم تحديد %1$d</string>
     <string name="drawer_select_all">تحديد الكل</string>
@@ -129,6 +137,14 @@
         <item quantity="few">سيتم الاحتفاظ بـ %1$d مهام مجدولة بداخلها.</item>
         <item quantity="many">سيتم الاحتفاظ بـ %1$d مهمة مجدولة بداخلها.</item>
         <item quantity="other">سيتم الاحتفاظ بـ %1$d مهمة مجدولة بداخلها.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="zero">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="one">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="two">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="few">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="many">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="other">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="zero">جارٍ حذف %1$d محادثة…</item>
@@ -335,7 +351,7 @@
     <string name="chat_example_schedule_title">اضبط تذكيرًا يوميًا</string>
     <string name="chat_example_pdf">لخّص ملف PDF الذي سأرسله في ملخص قصير</string>
     <string name="chat_example_schedule">كل صباح في الثامنة، ذكّرني بمراجعة الطقس</string>
-    <string name="chat_empty_value">قل جملة واحدة وسأتولى الأمر على هاتفك</string>
+    <string name="chat_empty_value">قل جملة واحدة، وMika ينجز الأمر</string>
     <string name="saved_task_save">حفظ كمهمة</string>
     <string name="task_field_add">إضافة حقل</string>
     <string name="task_field_name">اسم الحقل</string>

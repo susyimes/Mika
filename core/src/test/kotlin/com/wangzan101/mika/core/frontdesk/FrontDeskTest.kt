@@ -266,6 +266,8 @@ class FrontDeskTest {
         )
         assertEquals(DeskNeed("要订「三楼」还是「五楼」那间?", listOf("三楼", "五楼")), view.need)
         assertEquals(15_000L, view.updatedAt)
+        // 前台看的任务板上问题照原文(引号里的、选项都在),不是剥过的那句
+        assertTrue(DeskBoard.render(desk.active.value)!!, "要订「三楼」还是「五楼」那间? (options: 三楼 | 五楼)" in DeskBoard.render(desk.active.value)!!)
 
         now = 20_000L
         state.value = TaskState.WaitingTakeover("pay", "要你本人确认付款")

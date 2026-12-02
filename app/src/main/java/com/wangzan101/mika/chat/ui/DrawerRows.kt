@@ -226,7 +226,7 @@ internal fun RenameConversationDialog(title: String, onSave: (String) -> Unit, o
 }
 
 /**
- * 删对话前的确认:写明删的是哪个对话;有任务在跑会停掉,绑着定时任务则写明计划会保留。
+ * 删对话前的确认:写明删的是哪个对话;有任务在跑会停掉,绑着定时任务则写明计划会保留,派活开过子对话则写明它们会留着。
  * 和别处删东西的确认一样:右边红字「删除」,左边「取消」。
  */
 @Composable
@@ -235,6 +235,7 @@ internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onCon
         stringResource(R.string.drawer_delete_body, title),
         if (impact.runningTask) stringResource(R.string.drawer_delete_running) else null,
         if (impact.schedules > 0) trPlural(R.plurals.drawer_delete_schedules, impact.schedules) else null,
+        if (impact.keptChildren > 0) trPlural(R.plurals.drawer_delete_children, impact.keptChildren, impact.keptChildren) else null,
     ).joinToString("\n")
     MikaDialog(
         onDismissRequest = onDismiss,
@@ -257,11 +258,13 @@ internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onCon
 internal fun DeleteManyConversationsDialog(
     count: Int, runningTasks: Int, schedules: Int,
     onConfirm: () -> Unit, onDismiss: () -> Unit,
+    keptChildren: Int = 0,
 ) {
     val body = listOfNotNull(
         trPlural(R.plurals.drawer_delete_many_body, count, count),
         if (runningTasks > 0) trPlural(R.plurals.drawer_delete_many_running, runningTasks, runningTasks) else null,
         if (schedules > 0) trPlural(R.plurals.drawer_delete_many_schedules, schedules, schedules) else null,
+        if (keptChildren > 0) trPlural(R.plurals.drawer_delete_many_children, keptChildren, keptChildren) else null,
     ).joinToString("\n")
     MikaDialog(
         onDismissRequest = onDismiss,

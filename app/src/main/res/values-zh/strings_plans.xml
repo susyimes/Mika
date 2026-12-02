@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · 下次 %2$s</string>
     <string name="plans_condition">满足条件才执行：%1$s · %2$s</string>
     <string name="plans_last">上次 %1$s · %2$s</string>
+    <string name="plans_failed_reason">没成功：%1$s</string>
     <string name="plans_never_run">还没执行过</string>
     <string name="plans_source_user">手动</string>
     <string name="plans_source_model">模型</string>
@@ -133,4 +134,6 @@
     <string name="plans_preauth_call_invalid">请填电话号码：7–15 位数字，可以 + 开头</string>
     <string name="plans_completed_n">已完成 %1$d</string>
     <string name="plans_none_completed">还没有已完成的单次任务</string>
+    <string name="plans_exit_after_title">定时任务跑完后退出 Mika</string>
+    <string name="plans_exit_after_sub">定时任务跑完、没有别的任务在跑时，Mika 自动退出并停掉后台服务（包括电脑连接和微信）。下一个定时任务照常准时运行；打开 Mika 就全部恢复。</string>
 </resources>

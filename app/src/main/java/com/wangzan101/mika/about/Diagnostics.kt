@@ -208,6 +208,7 @@ object Diagnostics {
         line("helper restart", when (i.restart) {
             HelperRestart.Wireless -> "wireless debugging (paired)"
             HelperRestart.UsbCommand -> "USB start command"
+            HelperRestart.LocalPort -> "local adb tcpip port (authorized)"
             HelperRestart.Shizuku -> "Shizuku"
             HelperRestart.None -> "not set up"
         })

@@ -10,4 +10,7 @@
     <string name="chat_model_unavailable">Lựa chọn này không còn khả dụng; tác vụ tiếp theo sẽ theo Cài đặt.</string>
     <string name="chat_model_switch">Đổi mô hình chính</string>
     <string name="chat_model_reset">Dùng mặc định</string>
+    <string name="chat_thinking_switch">Mức suy nghĩ</string>
+    <string name="chat_thinking_title">Mức suy nghĩ cho cuộc trò chuyện này</string>
+    <string name="chat_thinking_note">Áp dụng cho tác vụ tiếp theo trong cuộc trò chuyện này. Khi theo cài đặt, dùng mức của mô hình chính.</string>
 </resources>

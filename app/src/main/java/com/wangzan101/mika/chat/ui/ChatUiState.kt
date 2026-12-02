@@ -120,6 +120,8 @@ data class Exchange(
     val photos: List<com.wangzan101.mika.core.agent.GeneratedPhoto> = emptyList(),
     /** 这一轮 Mika 生成并留在工作区里的视频,显示成视频卡片。 */
     val videos: List<com.wangzan101.mika.core.agent.GeneratedVideo> = emptyList(),
+    /** 这一轮 Mika 存的小应用、往小应用里写的几批,显示成小应用卡片和「已记进…」那一行。 */
+    val miniapps: List<com.wangzan101.mika.core.miniapp.MiniAppMark> = emptyList(),
     /** 这次打开 App 后开始跟的时刻(毫秒);不知道时为 0。 */
     val startedAt: Long = 0L,
     /** 结束时算出的用时;没结束或不知道开始时刻时为 null。 */

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.core.miniapp.PageValues
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.util.Log
@@ -69,7 +70,7 @@ class RemoteTaskHub(
         require(spec.provenance.origin == RunOrigin.Mcp)
         val thread = spec.threadId.takeIf(RemoteTaskService::isConversation)
         val bus = buses.getOrPut(spec.id) { RunEventBus() }
-        try { launch(null, spec.id.value, spec.goal, thread, spec.provenance.attendance) }
+        try { launch(null, spec.id.value, PageValues.plain(spec.goal), thread, spec.provenance.attendance) }
         catch (e: Exception) { buses.remove(spec.id); throw e }
         return McpTaskLink(spec.id, bus) { cancel(spec.id.value) }
     }
@@ -77,7 +78,9 @@ class RemoteTaskHub(
     override fun start(goal: String, conversation: String?, requestId: String?, attachments: List<String>) =
         startOwned(null, goal, conversation, requestId, attachments)
 
-    private fun startOwned(owner: String?, goal: String, conversation: String?, requestId: String?, attachments: List<String>): StartOutcome = try {
+    private fun startOwned(owner: String?, said: String, conversation: String?, requestId: String?, attachments: List<String>): StartOutcome = try {
+        // 电脑交来的字:去掉小应用页面值的标记(从 Mika 拷出去的字可能带着,见 PageValues),不能被当成页面填进来的值
+        val goal = PageValues.plain(said)
         val id = requestId ?: UUID.randomUUID().toString()
         // 带附件的要先用掉上传的文件:暂停时在这之前就拒,文件留着,恢复后同一请求还能再发
         if (attachments.isNotEmpty()) refuseWhilePaused()
@@ -152,7 +155,7 @@ class RemoteTaskHub(
     override fun answer(id: String, text: String): Boolean {
         val run = live(id) ?: return false
         if (run.state.value !is TaskState.WaitingInput) return false
-        run.answer(text) {}
+        run.answer(PageValues.plain(text)) {}
         return true
     }
 
@@ -165,7 +168,7 @@ class RemoteTaskHub(
 
     override fun steer(id: String, text: String): String? {
         if (get(id)?.state !is TaskState.Running) return null
-        return live(id)?.steerRemote(text)
+        return live(id)?.steerRemote(PageValues.plain(text))
     }
 
     private fun live(id: String): TaskRun? = runs().firstOrNull { it.mcpExternalId == id }

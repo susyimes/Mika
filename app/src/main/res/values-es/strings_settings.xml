@@ -53,10 +53,12 @@
     <string name="settings_live_task_updates_detail">Elige si quieres mostrar las tareas en curso en la barra de estado</string>
     <string name="settings_keep_on">Mantener la pantalla encendida</string>
     <string name="settings_mute">Silenciar la app en uso</string>
+    <string name="settings_animations_off">Desactivar animaciones mientras trabaja</string>
+    <string name="settings_animations_off_summary">Cambia de pantalla más rápido, pero las animaciones se apagan en todo el teléfono mientras trabaja, también en las apps que usas; tu configuración se restaura al terminar</string>
     <string name="settings_pace">Ritmo de manejo</string>
-    <string name="settings_pace_fast">Rápido</string>
+    <string name="settings_pace_fast">Rápido (predeterminado)</string>
     <string name="settings_pace_fast_detail">Sin pausas entre pasos; el texto se rellena de golpe</string>
-    <string name="settings_pace_standard">Estándar (predeterminado)</string>
+    <string name="settings_pace_standard">Estándar</string>
     <string name="settings_pace_standard_detail">Escribe como una persona y hace pausas breves entre pasos; más lento en apps que bloquean el uso rápido</string>
     <string name="settings_pace_human">Como una persona</string>
     <string name="settings_pace_human_detail">Lento en todas las apps, leyendo cada pantalla antes de seguir</string>
@@ -150,6 +152,9 @@
     <string name="skin_clear">Usar el fondo liso</string>
     <string name="skin_failed">No se pudo leer esa imagen</string>
     <string name="skin_change">Elegir otra imagen</string>
+    <string name="logo_group">Logotipo</string>
+    <string name="logo_reset">Usar el logotipo predeterminado</string>
+    <string name="logo_about">La cápsula flotante y el logotipo dentro de la app usarán esta imagen. El icono de la pantalla de inicio no cambia.</string>
     <string name="skin_scrim">Oscurecer la imagen</string>
     <string name="skin_position">Posición de la imagen</string>
     <string name="skin_blur">Desenfoque</string>
@@ -192,6 +197,8 @@
     <string name="mcp_servers_signing_in">Esperando el inicio de sesión en el navegador…</string>
     <string name="mcp_servers_sign_in_ok">Sesión iniciada. Usa Guardar y probar para comprobar las herramientas.</string>
     <string name="mcp_servers_sign_in_failed">Error al iniciar sesión: %1$s</string>
+    <string name="mcp_oauth_page_ok">Sesión iniciada. Ya puedes volver a Mika.</string>
+    <string name="mcp_oauth_page_failed">Error al iniciar sesión. Vuelve a Mika e inténtalo de nuevo.</string>
     <string name="mcp_servers_run_failed">Servidores MCP no disponibles: %1$s</string>
     <string name="mcp_servers_status_ok">Disponible · %1$d herramientas</string>
     <string name="mcp_servers_status_fail">Error de conexión: %1$s</string>
@@ -274,6 +281,8 @@
     <string name="settings_capabilities">Capacidades</string>
     <string name="settings_preferences">Preferencias</string>
     <string name="settings_data">Datos</string>
+    <string name="settings_keep_run_screens">Guardar capturas de las ejecuciones</string>
+    <string name="settings_keep_run_screens_sub">Los registros de ejecución guardan las pantallas que leyó Mika para que puedas revisar la tarea después. Desactívalo para dejar de guardarlas y borrar las ya guardadas.</string>
     <string name="settings_extensions">Extensiones y conexiones</string>
     <string name="settings_network">Red</string>
     <string name="settings_runtime">Entorno de ejecución</string>

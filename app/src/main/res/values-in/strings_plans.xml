@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · berikutnya %2$s</string>
     <string name="plans_condition">Hanya berjalan jika: %1$s · %2$s</string>
     <string name="plans_last">Terakhir %1$s · %2$s</string>
+    <string name="plans_failed_reason">Gagal: %1$s</string>
     <string name="plans_never_run">Belum pernah berjalan</string>
     <string name="plans_source_user">Manual</string>
     <string name="plans_source_model">Model</string>
@@ -133,4 +134,6 @@
     <string name="plans_preauth_call_invalid">Masukkan nomor telepon: 7–15 digit, boleh diawali +</string>
     <string name="plans_completed_n">Selesai %1$d</string>
     <string name="plans_none_completed">Belum ada tugas sekali yang selesai</string>
+    <string name="plans_exit_after_title">Keluar dari Mika setelah tugas terjadwal selesai</string>
+    <string name="plans_exit_after_sub">Saat tugas terjadwal selesai dan tidak ada tugas lain yang berjalan, Mika keluar dan menghentikan layanan latar belakang, termasuk koneksi komputer dan WeChat. Tugas terjadwal berikutnya tetap berjalan tepat waktu; buka Mika untuk memulihkan semuanya.</string>
 </resources>

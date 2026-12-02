@@ -93,6 +93,10 @@
         <item quantity="one">Bu sohbetteki %1$d zamanlanmış görev korunacak.</item>
         <item quantity="other">Bu sohbetteki %1$d zamanlanmış görev korunacak.</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">Bu sohbetin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
+        <item quantity="other">Bu sohbetin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
+    </plurals>
     <string name="drawer_select">Seç</string>
     <string name="drawer_selected_count">%1$d seçildi</string>
     <string name="drawer_select_all">Tümünü seç</string>
@@ -109,6 +113,10 @@
     <plurals name="drawer_delete_many_schedules">
         <item quantity="one">İçlerindeki %1$d zamanlanmış görev korunacak.</item>
         <item quantity="other">İçlerindeki %1$d zamanlanmış görev korunacak.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">Bu sohbetlerin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
+        <item quantity="other">Bu sohbetlerin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">%1$d sohbet siliniyor…</item>
@@ -283,7 +291,7 @@
     <string name="chat_example_schedule_title">Günlük bir hatırlatıcı kur</string>
     <string name="chat_example_pdf">Gönderdiğiniz PDF\'i kısa bir özete dönüştürün.</string>
     <string name="chat_example_schedule">Her sabah 8\'de hava durumunu kontrol etmemi hatırlat.</string>
-    <string name="chat_empty_value">Bir cümle söyle, telefonda gerisini ben hallederim</string>
+    <string name="chat_empty_value">Bir cümle söyle, Mika halletsin</string>
     <string name="saved_task_save">Görev olarak kaydet</string>
     <string name="task_field_add">Doldurulacak alan ekle</string>
     <string name="task_field_name">Alan adı</string>

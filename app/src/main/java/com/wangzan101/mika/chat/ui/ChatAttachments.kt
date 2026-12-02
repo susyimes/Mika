@@ -78,6 +78,16 @@ import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.ui.theme.MikaRadius
 import com.wangzan101.mika.ui.theme.MikaShapes
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.wangzan101.mika.core.miniapp.AppOrigin
+import com.wangzan101.mika.core.miniapp.MiniAppPackage
+import com.wangzan101.mika.miniapp.MiniAppImportActivity
+import com.wangzan101.mika.miniapp.MiniAppTransfer
+import com.wangzan101.mika.miniapp.MiniApps
+import com.wangzan101.mika.ui.components.ButtonKind
+import com.wangzan101.mika.ui.components.ButtonSize
+import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.browser.ui.findActivity
 import com.wangzan101.mika.settings.ui.models.refresh
 
@@ -340,8 +350,43 @@ internal fun PendingTray(
 internal fun SentAttachments(parsed: AttachmentMessage.Parsed, conversationId: String?, maxWidth: Dp, onOpen: (AttachmentMessage.Item) -> Unit) {
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (parsed.photos.isNotEmpty()) SentPhotos(parsed.photos, conversationId, maxWidth, onOpen)
-        for (f in parsed.files) SentFileCard(f, maxWidth) { onOpen(f) }
+        for (f in parsed.files) {
+            SentFileCard(f, maxWidth) { onOpen(f) }
+            if (conversationId != null && f.name.endsWith(".mikaapp", ignoreCase = true)) ImportMiniApp(conversationId, f)
+        }
     }
+}
+
+/**
+ * 发出的 `.mikaapp` 附件下面的「导入为小应用」（小应用开关开着才有）：读出附件交给导入页，先给人看再装。
+ * 开关在后台读，读附件也在后台。
+ */
+@Composable
+private fun ImportMiniApp(conversationId: String, f: AttachmentMessage.Item) {
+    val context = LocalContext.current
+    val on by produceState(false) { value = withContext(Dispatchers.IO) { MiniApps.get(context).enabled() } }
+    if (!on) return
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    MikaButton(
+        stringResource(R.string.miniapp_import_card),
+        {
+            busy = true
+            scope.launch {
+                val bytes = AttachFiles.readSent(context, conversationId, f.path, MiniAppPackage.MAX_BYTES)
+                busy = false
+                if (bytes == null) {
+                    Toast.makeText(context, R.string.miniapp_import_card_failed, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                MiniAppImportActivity.openHanded(context, MiniAppTransfer.handoff(bytes, AppOrigin.Imported))
+            }
+        },
+        Modifier.testTag("sent-file-import-miniapp"),
+        kind = ButtonKind.Secondary,
+        size = ButtonSize.Small,
+        enabled = !busy,
+    )
 }
 
 /** 回答里模型产出的 `/workspace/...` 引用:照片排格子、文件画卡片,和回答一起左对齐。 */

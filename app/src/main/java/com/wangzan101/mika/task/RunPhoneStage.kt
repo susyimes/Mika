@@ -136,7 +136,7 @@ internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan
             // 只用 USB 命令起过的助手停了:照实说要再运行命令,不让人去找无线调试
             throw PhoneUnavailable(
                 when (phoneServices.shellControl.restart) {
-                    HelperRestart.UsbCommand -> NO_PHONE_HELPER_USB
+                    HelperRestart.UsbCommand, HelperRestart.LocalPort -> NO_PHONE_HELPER_USB
                     HelperRestart.Shizuku -> NO_PHONE_HELPER_SHIZUKU
                     HelperRestart.Wireless, HelperRestart.None -> NO_PHONE_HELPER
                 },
@@ -146,6 +146,7 @@ internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan
     val a11y = AccessibilityRepair.awaitService(ScreenAccessibility.instance, phoneServices.recovery.accessibilityRepair.phase, A11Y_WAIT_MS)
         ?: throw PhoneUnavailable(StatusCopy.accessibilityUnavailable(phoneServices.recovery.accessibility.value.enabled))
     recovery.beginRun(shell, key)
+    if (FeatureFlags.get(service).animationsOffInTasks()) recovery.holdAnimations(shell)
     // 只有用过手机的任务才跟着 shell 的死活:shell 没了,虚拟屏和上面的 App 一起没了
     shellDeath = IBinder.DeathRecipient {
         shellDied = true
@@ -265,9 +266,10 @@ internal suspend fun TaskRun.assembleGate(ph: RunPhone): TaskGate {
     val states = ph.states
     val app = service.application as MikaApp
     // 微信只使用当前绑定会话的独立授权；仍保留 Channel 来源及原有确认/接管规则。
-    // 界面任务跟着本机开关走(判定每次重查);定时任务远程/本机两个开关任一即可。
+    // 界面任务跟着本机开关走、电脑任务跟着远程开关走(判定每次重查);定时任务远程/本机两个开关任一即可。
     val unlockAuthorized = taskUnlockAuthorization(provenance.origin, channelPeer,
-        localUnlockEnabled = { app.deviceAccess.settings.localEnabled }) { peer ->
+        localUnlockEnabled = { app.deviceAccess.settings.localEnabled },
+        remoteUnlockEnabled = { app.deviceAccess.settings.enabled }) { peer ->
         app.wechat.store.canUnlock(peer)
     }
     // 本机任务(界面/定时)在本机开关开着时走本机分流;远程来源永远走远程分流
@@ -276,6 +278,8 @@ internal suspend fun TaskRun.assembleGate(ph: RunPhone): TaskGate {
     var unlockWasLocal = false
     val taskGate = TaskGate(states.locked, shellUp,
         refreshLocked = states::refresh,
+        // 没人在等它点「继续」的运行,这条暂停最多等到上限(见 TaskGate.resumeTimeoutFor)
+        resumeTimeoutMs = TaskGate.resumeTimeoutFor(provenance.attendance),
         unattendedUnlock = unlockAuthorized?.let { authorized ->
             {
                 // 回锁走无障碍的全局动作、守卫走通知;两样都不在就立不住「锁回去」的义务,不去解锁。

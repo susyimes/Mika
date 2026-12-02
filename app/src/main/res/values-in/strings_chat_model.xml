@@ -10,4 +10,7 @@
     <string name="chat_model_unavailable">Pilihan ini tidak tersedia lagi; tugas berikutnya mengikuti pengaturan.</string>
     <string name="chat_model_switch">Ganti model utama</string>
     <string name="chat_model_reset">Pakai bawaan</string>
+    <string name="chat_thinking_switch">Tingkat berpikir</string>
+    <string name="chat_thinking_title">Tingkat berpikir untuk chat ini</string>
+    <string name="chat_thinking_note">Berlaku untuk tugas berikutnya di chat ini. Saat mengikuti pengaturan, memakai tingkat model utama.</string>
 </resources>

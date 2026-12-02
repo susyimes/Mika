@@ -55,6 +55,7 @@ class WechatService : Service() {
 
     companion object {
         const val ACTION_TURN_OFF = "com.wangzan101.mika.wechat.TURN_OFF"
-        private const val NOTIFICATION_ID = 30_002
+        /** 和 [com.wangzan101.mika.mcp.McpService](30_001)、[com.wangzan101.mika.settings.ChatGptSignInService](30_002)的前台通知错开:它们可能同时开着。 */
+        internal const val NOTIFICATION_ID = 30_003
     }
 }

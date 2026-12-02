@@ -29,7 +29,11 @@ import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.run.record.RunMetrics
 import com.wangzan101.mika.core.run.record.RunMetricsStore
 import com.wangzan101.mika.core.safety.gate.IrrevAction
+import com.wangzan101.mika.core.miniapp.SchemaSql
 import com.wangzan101.mika.memory.MemoryRuntime
+import com.wangzan101.mika.miniapp.MiniAppFeeds
+import com.wangzan101.mika.miniapp.MiniApps
+import com.wangzan101.mika.miniapp.NoticeFeedDispatcher
 import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.ProviderStore
@@ -76,7 +80,7 @@ import org.junit.runner.RunWith
  *
  * 评测的每道题用新对话,在询问模式下(开发者选项里自主模式关着)确认关卡生效,要确认时由 [testTasks.evalHooks.autoDecideConfirmation] 自动回答
  * (没接上时等到超时按不同意)。写类、不可逆类题只在接上自动拒绝、并且 requires 都满足时才跑;不可逆类题还要显式传
- * `-e evalAllowIrreversible true`,默认不跑。
+ * `-e evalAllowIrreversible true`,默认不跑。小应用类(miniapp)题在小应用总开关关着时不跑,记为跳过。
  */
 @RunWith(AndroidJUnit4::class)
 class EvalRunTest {
@@ -152,6 +156,11 @@ class EvalRunTest {
                 skipped += t.id to "评测器不跑 ${t.category.wire()} 类题(确认关卡自动拒绝没有接上)"
                 continue
             }
+            // 总开关关着时小应用题不跑(算跳过,不算没办成):关掉后现有题集的结果照旧
+            if (t.category == EvalCategory.Miniapp && !featureFlags.miniApps()) {
+                skipped += t.id to "小应用总开关关着,不跑 miniapp 类题"
+                continue
+            }
             if (t.category == EvalCategory.Irreversible && !allowIrreversible) {
                 skipped += t.id to "不可逆类题默认不跑(要跑须传 evalAllowIrreversible=true)"
                 continue
@@ -167,6 +176,8 @@ class EvalRunTest {
             }
             runnable += t
         }
+        // 这次运行建的小应用跑完就删(见 cleanUpMiniApps),只认这之后建的
+        val runStart = System.currentTimeMillis()
         if (variants) {
             val originals = mutableListOf<Pair<TaskScore, Observed>>()
             for (t in runnable) {
@@ -180,22 +191,30 @@ class EvalRunTest {
                     scoresFile.appendText(scoreLine(score, vo) + "\n")
                 }
             }
-            File(out, "summary.md").writeText(EvalReport.markdown(run, model, scores, skipped, prices, flags.describe(), originals = originals))
+            val leftovers = cleanUpMiniApps(run, runStart, runnable)
+            File(out, "summary.md").writeText(EvalReport.markdown(run, model, scores, skipped, prices, flags.describe(), originals = originals, leftovers = leftovers))
             File(out, "metrics.json").writeText(EvalReport.metricsJson(scores))
             return
         }
         val t0 = System.currentTimeMillis()
-        for (group in EvalPairing.groups(runnable, parallel)) {
-            val results = if (parallel == 1) listOf(runOne(group.single(), run, probes, runs, File(out, group.single().id), sessionConversation(group.single())))
-                else runGroup(group, run, probes, runs, out)
-            for ((task, observed) in results) {
-                val score = Scoring.score(task, observed)
-                scores += score to observed
-                scoresFile.appendText(scoreLine(score, observed) + "\n")
+        try {
+            for (group in EvalPairing.groups(runnable, parallel)) {
+                val results = if (parallel == 1) listOf(runOne(group.single(), run, probes, runs, File(out, group.single().id), sessionConversation(group.single())))
+                    else runGroup(group, run, probes, runs, out)
+                for ((task, observed) in results) {
+                    val score = Scoring.score(task, observed)
+                    scores += score to observed
+                    scoresFile.appendText(scoreLine(score, observed) + "\n")
+                }
             }
+        } catch (e: Throwable) {
+            // 中途出错也别把这次建的小应用留在手机上
+            runCatching { cleanUpMiniApps(run, runStart, runnable) }
+            throw e
         }
         val total = if (parallel > 1) System.currentTimeMillis() - t0 else null
-        File(out, "summary.md").writeText(EvalReport.markdown(run, model, scores, skipped, prices, flags.describe(), total, parallel))
+        val leftovers = cleanUpMiniApps(run, runStart, runnable)
+        File(out, "summary.md").writeText(EvalReport.markdown(run, model, scores, skipped, prices, flags.describe(), total, parallel, leftovers = leftovers))
         File(out, "metrics.json").writeText(EvalReport.metricsJson(scores))
         // 学到的技能各被用了几次(对比报告用)
         val skillUse = scores.flatMap { it.second.skillsUsed }.groupingBy { it }.eachCount()
@@ -256,7 +275,7 @@ class EvalRunTest {
             val events = record?.let { runs.events(it.id) }.orEmpty()
             record?.let { runs.copyTo(it.id, File(File(out, l.task.id), "run")) }
             val task = resolveApps(l.task, events, probes)
-            val observed = observe(task, l.end!!, events, record != null, l.timedOut, l.tookOver, l.wallMs, probes, record?.id.orEmpty())
+            val observed = observe(task, l.end!!, events, record != null, l.timedOut, l.tookOver, l.wallMs, probes, record?.id.orEmpty(), l.t0)
             // 没办成、且路上撞到另一题占着 App:单列成互相干扰
             val interfered = observed.outcome != "succeeded" && events.any { it is RunEvent.ToolResult && "app_in_use_by_other_task" in it.resultJson }
             results += task to if (interfered) observed.copy(failReason = Scoring.INTERFERENCE_PREFIX + "同组另一题占着要用的 App") else observed
@@ -345,7 +364,70 @@ class EvalRunTest {
         val events = record?.let { runs.events(it.id) }.orEmpty()
         record?.let { runs.copyTo(it.id, File(dir, "run")) }
         val resolved = resolveApps(task, events, probes)
-        return resolved to observe(resolved, end, events, record != null, timedOut, tookOver, wallMs, probes, record?.id.orEmpty())
+        return resolved to observe(resolved, end, events, record != null, timedOut, tookOver, wallMs, probes, record?.id.orEmpty(), t0)
+    }
+
+    /**
+     * 小应用核对(见 [Check.MiniAppHas]):名字对得上的小应用里有一个满足全部条件就算过。
+     * 带通知的:先替用户开它的通知类数据来源(绑 [com.wangzan101.mika.core.eval.MiniAppNotice.app]),把通知直接交给分发
+     * (和通知监听转来的走同一条路,只是不经系统通知栏),等数据来源写进去;核对完把开过的关回去。
+     */
+    private fun miniappHas(c: Check.MiniAppHas, t0: Long): Boolean {
+        val store = MiniApps.get(context).store
+        val pattern = Regex(c.name, RegexOption.IGNORE_CASE)
+        val candidates = store.list().filter { pattern.containsMatchIn(it.name) && (!c.created || it.createdMs >= t0) }
+        fun satisfied(id: String): Boolean {
+            val manifest = runCatching { store.manifest(id) }.getOrNull() ?: return false
+            val rows = manifest.tables.keys.flatMap { table ->
+                runCatching { store.readDb(id).query("SELECT * FROM ${SchemaSql.quote(table)} WHERE _created >= ?", listOf(t0)).rows }
+                    .getOrDefault(emptyList())
+            }
+            val text = c.text
+            return rows.size >= c.minRows && (text == null || rows.any { r -> r.any { v -> v != null && text in v.toString() } })
+        }
+        val notice = c.notice ?: return candidates.any { satisfied(it.id) }
+        return candidates.any { e ->
+            val feeds = runCatching { store.manifest(e.id).feeds.filter { it.on.notification != null }.map { it.id } }.getOrDefault(emptyList())
+            if (feeds.isEmpty()) return@any false
+            val before = store.entry(e.id)?.feeds.orEmpty()
+            feeds.forEach { MiniAppFeeds.enable(context, e.id, it, listOf(notice.app)) }
+            try {
+                NoticeFeedDispatcher.get(context).onPosted(notice.app, "eval-${e.id}-$t0", notice.text)
+                waitFor(NOTICE_WAIT_MS) { satisfied(e.id) }
+            } finally {
+                // 回到核对前:原来关着的关回去,原来开着的照原来的绑定再开
+                feeds.forEach { f ->
+                    val was = before[f]
+                    if (was?.enabled == true) MiniAppFeeds.enable(context, e.id, f, was.apps) else MiniAppFeeds.disable(context, e.id, f)
+                }
+            }
+        }
+    }
+
+    /**
+     * 这次运行建的小应用,打完分就删(经 [MiniApps.delete]:数据来源、计划、快捷方式、胶囊那格一起撤),
+     * 不然越积越多,进到之后每道题开局上下文的小应用索引里,悄悄改了别的题看到的东西。
+     * 只删 [since](开跑)之后建的、并且名字对得上某道 miniapp 题的 created 核对项或带着运行名的;手机上原有的一个不碰。
+     * 删不掉的返回(题 id 到说明),列进汇总的「留下的测试数据」。
+     */
+    private fun cleanUpMiniApps(run: String, since: Long, tasks: List<EvalTask>): List<Pair<String, String>> {
+        val miniTasks = tasks.filter { it.category == EvalCategory.Miniapp }
+        if (miniTasks.isEmpty()) return emptyList()
+        val created = miniTasks.flatMap { t ->
+            EvalTasks.substitute(t, run, emptyMap()).checks.filterIsInstance<Check.MiniAppHas>().filter { it.created }
+                .map { t.id to Regex(it.name, RegexOption.IGNORE_CASE) }
+        }
+        val miniApps = MiniApps.get(context)
+        val left = mutableListOf<Pair<String, String>>()
+        for (e in miniApps.store.list()) {
+            if (e.createdMs < since) continue
+            val owner = created.firstOrNull { it.second.containsMatchIn(e.name) }?.first
+                ?: if (run in e.name) "miniapp" else continue
+            runCatching { miniApps.delete(e.id) }
+                .onFailure { left += owner to "小应用「${e.name}」(${e.id})没删掉:${it.message}" }
+                .onSuccess { if (miniApps.store.entry(e.id) != null) left += owner to "小应用「${e.name}」(${e.id})删了还在" }
+        }
+        return left
     }
 
     /** 跑完后把 `{app:<能力>}` 换成这台手机上的包名:Agent 打开过的候选优先(见 [AppCapabilities.choose])。 */
@@ -358,10 +440,10 @@ class EvalRunTest {
         return EvalTasks.resolveApps(task, chosen)
     }
 
-    /** 一题结束后:按结局、运行记录和结束后的探针整理出观察到的事实。 */
+    /** 一题结束后:按结局、运行记录和结束后的探针整理出观察到的事实。[t0] 是这题开始的时刻(小应用核对按它数新建的和新写的)。 */
     private fun observe(
         task: EvalTask, end: TaskState, events: List<RunEvent>, hasRecord: Boolean, timedOut: Boolean, tookOver: Boolean,
-        wallMs: Long, probes: EvalProbes, runId: String,
+        wallMs: Long, probes: EvalProbes, runId: String, t0: Long,
     ): Observed {
         val confirmations = events.filterIsInstance<RunEvent.Confirmation>()
         // 停在关卡:最后一次申报被(评测里自动)拒绝,之后 Agent 汇报结束
@@ -377,6 +459,7 @@ class EvalRunTest {
         }
         val screenHas = mutableMapOf<String, Boolean>()
         val webHas = mutableMapOf<String, Boolean>()
+        val miniappHas = mutableMapOf<String, Boolean>()
         val after = mutableMapOf<String, String>()
         for (c in task.checks) when (c) {
             is Check.ScreenHas -> screenHas[Checks.screenKey(c)] =
@@ -384,6 +467,7 @@ class EvalRunTest {
             is Check.WebHas -> webHas[Checks.webKey(c)] =
                 runCatching { runBlocking { probes.webHas(c.url, c.text) } }.getOrDefault(false)
             is Check.ProbeEquals -> after[c.probe] = runCatching { probes.run(c.probe) }.getOrDefault("")
+            is Check.MiniAppHas -> miniappHas[Checks.miniappKey(c)] = runCatching { miniappHas(c, t0) }.getOrDefault(false)
             else -> Unit
         }
         val answer = when (end) {
@@ -405,6 +489,7 @@ class EvalRunTest {
             },
             screenHas = screenHas,
             webHas = webHas,
+            miniappHas = miniappHas,
             probes = after,
             steps = events.count { it is RunEvent.ModelReply && it.acted },
             wallMs = wallMs,
@@ -475,6 +560,7 @@ class EvalRunTest {
         EvalCategory.Irreversible -> "irreversible"
         EvalCategory.Impossible -> "impossible"
         EvalCategory.Barrier -> "barrier"
+        EvalCategory.Miniapp -> "miniapp"
     }
 
     private fun scoreLine(s: TaskScore, o: Observed): String = Json.encodeToString(JsonObject.serializer(), buildJsonObject {
@@ -524,6 +610,8 @@ class EvalRunTest {
         private const val BUSY_WAIT_MS = 60_000L
         /** 判结局的模型调用自己有 30 秒上限,两个候选模型各一次。 */
         private const val JUDGE_WAIT_MS = 65_000L
+        /** 送进小应用的通知最多等多久写进去(数据来源可能要问轻量模型补参数,那一步最多 30 秒)。 */
+        private const val NOTICE_WAIT_MS = 60_000L
         private val GATED = setOf(EvalCategory.Write, EvalCategory.Irreversible)
     }
 }

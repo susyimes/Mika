@@ -178,6 +178,10 @@ fun toolDispatcher(
     /** 操作 Mika 自己的界面/文件/通知/剪贴板;用户打开「允许 Mika 操作自己的界面」时才给。 */
     selfOperate: com.wangzan101.mika.core.self.SelfPort? = null,
     phoneCalls: com.wangzan101.mika.core.calls.PhoneCallPort? = null,
+    /** 直接读写手机数据(短信、通话记录、联系人、日历、健康、设置……);为空时不登记。 */
+    phoneData: com.wangzan101.mika.core.cap.phonedata.PhoneDataPort? = null,
+    /** 把相册里找到的文件复制进工作区;为空时不提供 copy_media_to_workspace。 */
+    mediaImporter: com.wangzan101.mika.core.cap.phonedata.MediaImporter? = null,
     smsLogin: com.wangzan101.mika.core.cap.phone.sms.SmsLoginPort? = null,
     /** 跨会话任务摘要;给了才提供 task_memory_search / task_memory_timeline / task_memory_step。 */
     taskMemory: com.wangzan101.mika.core.learn.memory.TaskMemoryStore? = null,
@@ -200,6 +204,10 @@ fun toolDispatcher(
     /** Mika 本地数据与操作，仅接受有人参与的本机任务。 */
     mikaAppTools: MikaAppToolPort? = null,
     mikaAppWrites: Boolean = false,
+    /** 小应用;为空(总开关关着、条件检查的 Run)时不装 miniapp 能力。 */
+    miniapps: com.wangzan101.mika.core.miniapp.MiniAppPort? = null,
+    /** 下载别人分享的技能;给了才提供 skill_import。 */
+    skillFetch: com.wangzan101.mika.core.learn.skills.SkillFetch? = null,
 ): ToolDispatcher {
     val attendedUi = runSpec.provenance.origin == RunOrigin.Ui && runSpec.provenance.attendance != Attendance.Unattended
     val helper = deviceFiles?.takeIf { attendedUi && (runSpec.capabilities == null || DEVICE_FILES in runSpec.capabilities) }
@@ -210,7 +218,7 @@ fun toolDispatcher(
     }?.let { com.wangzan101.mika.core.cap.sandbox.WorkspaceScreenshots(it, workspace) }
     val config = ToolConfig(visionEnabled, skills, recordFrames, vision, inlineScreen, adaptiveVision, memory, profile, utterances, conversationId,
         imageOps, scheduleTrigger, scheduleAdmin, runSpec, childHost, userScreens, personalSkills, selfConfig, runRecords, webSearch, self, selfOperate,
-        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices,
+        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices, skillFetch = skillFetch,
         sideChats = sideChats?.takeIf { attendedUi && !runSpec.readOnly },
         mikaAppTools = mikaAppTools?.takeIf { attendedUi },
         mikaAppWrites = mikaAppWrites && attendedUi && !runSpec.readOnly)
@@ -271,10 +279,21 @@ fun toolDispatcher(
             override val id = "calls"
             override fun open(spec: RunSpec) = com.wangzan101.mika.core.calls.PhoneCallsCapability(port, spec.threadId, spec.preauthorizedCallNumber)
         }
+    }, phoneData?.let { port ->
+        object : CapabilityProvider {
+            override val id = com.wangzan101.mika.core.cap.phonedata.PHONE_DATA
+            override fun open(spec: RunSpec) = com.wangzan101.mika.core.cap.phonedata.PhoneDataCapability(port, mediaImporter,
+                if (mediaImporter != null) listOf(CopyMediaToWorkspace) else emptyList())
+        }
     }, helper?.let { port ->
         object : CapabilityProvider {
             override val id = DEVICE_FILES
             override fun open(spec: RunSpec) = DeviceFilesCapability(port, workspace, helperFileTools)
+        }
+    }, miniapps?.let { port ->
+        object : CapabilityProvider {
+            override val id = com.wangzan101.mika.core.miniapp.MINIAPP
+            override fun open(spec: RunSpec) = com.wangzan101.mika.core.miniapp.MiniAppCapability(port, spec) { name -> name in spec.goal }
         }
     }, pluginScriptRunner?.takeIf { pluginTools.isNotEmpty() }?.let { runner ->
         object : CapabilityProvider {
@@ -327,7 +346,7 @@ fun recordedTools(): ToolIndex = legacyNames().let { legacy -> ToolIndex(allTool
 
 /** Mika 所有可能提供的工具,按发给模型的顺序。 */
 internal fun allTools(): List<AgentTool> =
-    GeneralGroup.tools + PhoneCapability.tools() + WebGroup.tools + SandboxGroup.tools + com.wangzan101.mika.core.cap.audio.AudioGroup.tools + com.wangzan101.mika.core.cap.transcribe.TranscribeGroup.tools + com.wangzan101.mika.core.cap.image.ImageGroup.tools + com.wangzan101.mika.core.cap.video.VideoGroup.tools + RootGroup.tools + com.wangzan101.mika.core.calls.callAgentTools + helperFileTools + com.wangzan101.mika.core.cap.wechat.wechatOwnerAgentTools
+    GeneralGroup.tools + PhoneCapability.tools() + WebGroup.tools + SandboxGroup.tools + com.wangzan101.mika.core.cap.audio.AudioGroup.tools + com.wangzan101.mika.core.cap.transcribe.TranscribeGroup.tools + com.wangzan101.mika.core.cap.image.ImageGroup.tools + com.wangzan101.mika.core.cap.video.VideoGroup.tools + com.wangzan101.mika.core.miniapp.MiniAppGroup.tools + RootGroup.tools + com.wangzan101.mika.core.calls.callAgentTools + com.wangzan101.mika.core.cap.phonedata.PhoneDataGroup.tools + CopyMediaToWorkspace + helperFileTools + com.wangzan101.mika.core.cap.wechat.wechatOwnerAgentTools
 
 /** Mika 所有可能提供的工具的声明。 */
 fun knownTools(): ToolIndex = ToolIndex(allTools())

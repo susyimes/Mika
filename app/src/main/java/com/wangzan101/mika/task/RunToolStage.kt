@@ -91,7 +91,14 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         { com.wangzan101.mika.settings.EnvVarStore.get(service).all() })
     // 一个任务里沙箱命令累计时长上限(设置 › 干活时,默认 30 分钟);主任务和它派的子任务同档,各自独立累计
     val sandboxBudgetMs = FeatureFlags.get(service).sandboxBudgetMinutes() * 60_000L
-    val childRunner = if (provenance.origin == RunOrigin.Ui && web != null) ChildAgentRunner(
+    // 小应用(设计稿 §10.1):总开关开着、不是条件检查就装上;存好、写进去之后对话里画卡片(run::addMiniApp)。
+    // 子任务也拿这一份:它的 RunSpec 只读,只剩 miniapp_open、miniapp_query,范围跟着父任务。取不到就当没有,不挡任务
+    val miniApps = runCatching {
+        val apps = com.wangzan101.mika.miniapp.MiniApps
+        if (apps.toolsWanted(conditionCheck) { apps.get(service).enabled() }) apps.get(service).taskPort(this::addMiniApp) else null
+    }.onFailure { android.util.Log.w(TaskRun.TAG, "mini apps unavailable for this task", it) }.getOrNull()
+    // 子代理(spawn_agent):手机上的对话和电脑交来的任务(MCP)都给;子任务和主任务同一套确认,MCP 里付款照样先问
+    val childRunner = if ((provenance.origin == RunOrigin.Ui || provenance.origin == RunOrigin.Mcp) && web != null) ChildAgentRunner(
         create = { childSpec, childResources ->
             val childWeb = if (childSpec.parallelChild) {
                 WebStack.childPort(service, childSpec.id.value, metrics.widthPixels, metrics.heightPixels,
@@ -104,7 +111,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
                 sandbox = sandbox, workspace = { workspaceKey.wire }, runSpec = childSpec,
                 conversationId = conversationId, inlineScreen = speed.inlineScreen,
                 sandboxBudgetMs = sandboxBudgetMs,
-                adaptiveVision = speed.adaptiveVision)
+                adaptiveVision = speed.adaptiveVision,
+                miniapps = miniApps)
             childTools.manualControl = manualControl
             AgentLoop(model, childTools, basePrompt, maxSteps = childSpec.stepBudget ?: AgentLoop.UNLIMITED_STEPS,
                 // 子任务跟着询问 / 自主;询问时它也过关卡,子任务里花钱的一步一律不做
@@ -129,6 +137,12 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val folders = sandbox.folderFiles as? GrantedFolderFiles
     val localMikaTools = provenance.origin == RunOrigin.Ui && provenance.attendance != Attendance.Unattended &&
         !conditionCheck && !noticeTainted
+    // 相册里找到的文件复制进工作区:读媒体同一项权限,定时、渠道任务也能用
+    val mediaImports = deviceImports ?: if (!runSpec.readOnly) {
+        DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
+            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId },
+            limits = { FeatureFlags.get(service).attachmentLimits() })
+    } else null
     val tools = toolDispatcher(privatePhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = vision?.let {
             VisionService(it, BitmapImageOps, fallbacks = visionFallbacks, onModelSwitch = { from, to, _ ->
@@ -139,6 +153,16 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
             com.wangzan101.mika.cap.phone.sms.AndroidSmsLogin(service, phoneServices.smsLogin, appAccess,
                 accessedPhone, privatePhone) { phone?.screen }.also { smsLogin = it }
         } else null,
+        phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck },
+        mediaImporter = mediaImports?.takeIf { !conditionCheck }?.let { imports ->
+            val phoneData = (service.application as MikaApp).phoneData
+            com.wangzan101.mika.core.cap.phonedata.MediaImporter { id, workspace ->
+                val (uri, name) = phoneData.mediaSource(id)
+                imports.fromMedia(uri.toString(), name, workspace) {
+                    service.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(id)
+                }
+            }
+        },
         phoneCalls = (service.application as MikaApp).callPort.takeIf {
             !conditionCheck && (service.application as MikaApp).calls.settings.state.value.enabled
         },
@@ -199,6 +223,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         childHost = childRunner,
         // 用户要求时写下或改写个人技能(和自学收下的放在同一处,设置里立刻能看到)
         personalSkills = memoryRuntime.skills(),
+        // 用户在对话里给链接时导入别人的技能(进待确认)
+        skillFetch = com.wangzan101.mika.skills.SkillSources.fetch,
         // 这个对话之前几轮的运行记录(只读;history_read 只认 runSpec 里这个对话的轮次)
         runRecords = RunStore(service).reader(),
         // 这两天的通知原文和存着的各天、各周、各月的归纳(主动能力攒下的):只给用户在手机上发起的任务;主动能力没开时不去碰它
@@ -223,7 +249,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         mikaAppTools = if (localMikaTools) (service.application as MikaApp).appToolPort(conversationId, !runSpec.readOnly) else null,
         mikaAppWrites = localMikaTools && !runSpec.readOnly,
         pluginTools = pluginTools, pluginScriptRunner = pluginRunner,
-        pluginArgsDir = java.io.File(service.cacheDir, "plugin-args"))
+        pluginArgsDir = java.io.File(service.cacheDir, "plugin-args"),
+        miniapps = miniApps)
     dispatcher = tools
     tools.manualControl = manualControl
     manualTargetNow = target@{

@@ -10,4 +10,7 @@
     <string name="chat_model_unavailable">Bu seçim artık kullanılamıyor; sonraki görev Ayarları izler.</string>
     <string name="chat_model_switch">Ana modeli değiştir</string>
     <string name="chat_model_reset">Varsayılana dön</string>
+    <string name="chat_thinking_switch">Düşünme düzeyi</string>
+    <string name="chat_thinking_title">Bu sohbetin düşünme düzeyi</string>
+    <string name="chat_thinking_note">Bu sohbetteki bir sonraki göreve uygulanır. Ayarları izlerken ana modelin düzeyi kullanılır.</string>
 </resources>

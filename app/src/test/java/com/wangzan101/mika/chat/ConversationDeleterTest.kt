@@ -51,6 +51,20 @@ class ConversationDeleterTest {
         assertEquals(DeleteImpact(runningTask = false, schedules = 0), d.impact("c"))
     }
 
+    /** 前台对话派活开的子对话删它时留着(回到列表里):影响里照实数出来,确认框才不说成「都会删掉」。 */
+    @Test fun impactCountsDeskChildrenThatAreKept() = runTest {
+        val store = store()
+        store.append("c1", Turn("订明早的票", "订好了", "succeeded"))
+        store.append("c2", Turn("查车次", "查到了", "succeeded"))
+        store.setDeskParent("c1", "a")
+        store.setDeskParent("c2", "a")
+        val d = deleter(store)
+        assertEquals(DeleteImpact(runningTask = false, schedules = 2, keptChildren = 2), d.impact("a"))
+        assertEquals(0, d.impact("b").keptChildren)
+        d.delete("a")
+        assertEquals(setOf("b", "c1", "c2"), store.list().map { it.id }.toSet())
+    }
+
     /** 没有任务在跑:删它的工作区和记录,保留定时任务;别的对话不动;不去停任务。 */
     @Test fun deletesRecordsAndWorkspaceButKeepsSchedules() = runTest {
         val store = store()

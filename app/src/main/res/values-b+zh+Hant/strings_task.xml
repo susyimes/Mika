@@ -20,6 +20,7 @@
     <string name="gate_finish_app">「%1$s」要你在螢幕上處理，處理好了點繼續</string>
     <string name="gate_finish_unknown">剛開啟的 App 要你在螢幕上處理，處理好了點繼續</string>
     <string name="gate_moved_away">你打開了這個 App,用完點繼續</string>
+    <string name="gate_moved_away_gave_up">你打開了這個 App,等了 %1$d 分鐘沒人點繼續,任務已停下</string>
     <string name="gate_move_back_failed">沒能把 App 挪回 Mika 的螢幕,點繼續再試一次</string>
     <string name="gate_shell_down">手機操作中斷了,等它重新連上(或到設定裡處理)後點繼續</string>
     <plurals name="queue_ahead">

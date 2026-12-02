@@ -204,6 +204,8 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
     val runSpec = RunSpec(RunId(key), goal, conversationId,
         priorTurns,
         provenance, if (conditionCheck) setOf("web", "sandbox") else null, readOnly = conditionCheck,
-        stepBudget = stepLimit, tokenBudget = tokenBudget, preauthorizedCallNumber = preauthorizedCallNumber)
+        stepBudget = stepLimit, tokenBudget = tokenBudget, preauthorizedCallNumber = preauthorizedCallNumber,
+        // 条件检查只读、不装小应用,限定只给写入的那一次
+        miniappScope = miniappScope.takeIf { !conditionCheck }, miniappFeed = miniappFeed.takeIf { !conditionCheck })
     return RunPrompt(userScreens, basePrompt, personaLabel, runSpec)
 }

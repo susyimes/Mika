@@ -444,7 +444,9 @@ class WebTab(
         val done = CompletableDeferred<Boolean>()
         pending = done
         loading = true
-        view.loadUrl(url)
+        // Mika 去打开一个网址,要的是这一刻的页面:主文档像浏览器「刷新」一样先问服务器(没改过回 304,照用缓存),
+        // 不把没写明有效期的旧副本直接当新的;页面里的图片、脚本照常走缓存
+        view.loadUrl(url, REVALIDATE)
         val ok = withTimeoutOrNull(timeoutMs) { done.await() }
         lastLoadFinished = ok != null
         if (ok == null) {
@@ -470,6 +472,7 @@ class WebTab(
     companion object {
         private const val TAG = "MikaWebTab"
         private const val PROFILE = "mika"
+        private val REVALIDATE = mapOf("Cache-Control" to "max-age=0")
 
         /**
          * 网页登录数据所在的 Cookie 库:支持多配置时是 mika 配置的,否则是默认的。主线程调用。

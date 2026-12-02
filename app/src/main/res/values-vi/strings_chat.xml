@@ -91,6 +91,9 @@
     <plurals name="drawer_delete_schedules">
         <item quantity="other">%1$d tác vụ đã lên lịch trong cuộc trò chuyện này sẽ được giữ lại.</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">%1$d cuộc trò chuyện mà nó mở để làm việc sẽ được giữ lại và hiện trong thanh bên.</item>
+    </plurals>
     <string name="drawer_select">Chọn</string>
     <string name="drawer_selected_count">Đã chọn %1$d</string>
     <string name="drawer_select_all">Chọn tất cả</string>
@@ -104,6 +107,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">%1$d tác vụ đã lên lịch trong đó sẽ được giữ lại.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">%1$d cuộc trò chuyện mà chúng mở để làm việc sẽ được giữ lại và hiện trong thanh bên.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">Đang xóa %1$d cuộc trò chuyện…</item>
@@ -270,7 +276,7 @@
     <string name="chat_example_schedule_title">Đặt nhắc nhở hằng ngày</string>
     <string name="chat_example_pdf">Tóm tắt PDF bạn gửi thành một bản tóm tắt ngắn.</string>
     <string name="chat_example_schedule">Mỗi sáng lúc 8 giờ, nhắc tôi kiểm tra thời tiết.</string>
-    <string name="chat_empty_value">Chỉ một câu thôi, và tôi sẽ chạy các ứng dụng của bạn, duyệt web và hoàn thành việc đó.</string>
+    <string name="chat_empty_value">Chỉ cần một câu, Mika lo trọn việc cho bạn</string>
     <string name="saved_task_save">Lưu thành tác vụ</string>
     <string name="task_field_add">Thêm trường điền</string>
     <string name="task_field_name">Tên trường</string>

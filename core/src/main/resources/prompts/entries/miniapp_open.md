@@ -1,0 +1,1 @@
+Open the user's mini apps (small tools Mika built for them, each with its own data): without id it lists them, with id it reads one app's card. Also brings in the tools to query them, run their actions, undo a write and save a new version.

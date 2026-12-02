@@ -55,7 +55,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wangzan101.mika.chat.ConversationSearch
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.ConversationSummary
+import com.wangzan101.mika.miniapp.MiniAppActivity
 import com.wangzan101.mika.miniapp.MiniAppSummary
+import com.wangzan101.mika.miniapp.ui.MiniAppRow
 import com.wangzan101.mika.settings.Prerequisites
 import com.wangzan101.mika.ui.components.GlassBlurSupported
 import androidx.compose.animation.core.Animatable
@@ -107,6 +109,8 @@ fun ChatWithDrawer(
     miniApps: Flow<List<MiniAppSummary>> = emptyFlow(),
     onOpenMiniApp: ((String) -> Unit)? = null,
     onScreens: () -> Unit = {},
+    /** 打开已安装小应用的列表页。 */
+    onMiniApps: (() -> Unit)? = null,
     onSettings: () -> Unit,
     onAbout: () -> Unit = {},
     /** 有新版本:侧栏「关于 Mika」带小红点。 */
@@ -464,6 +468,13 @@ fun ChatWithDrawer(
                     onPersonal = { leave(onPersonal) },
                     onPlans = { leave(onPlans) },
                     onMemory = { leave(onMemory) },
+                    officialMiniApps = if (onMiniApps == null) null else ({
+                        MiniAppRow(
+                            open,
+                            onAll = { leave(onMiniApps) },
+                            onOpen = { id -> leave { MiniAppActivity.open(context, id) } },
+                        )
+                    }),
                     query = query,
                     onQueryChange = { query = it },
                     search = searchView,
@@ -698,6 +709,7 @@ fun ChatWithDrawer(
             count = ids.size,
             runningTasks = impacts.count { it.runningTask },
             schedules = impacts.sumOf { it.schedules },
+            keptChildren = impacts.sumOf { it.keptChildren },
             onConfirm = {
                 confirmingMany = null
                 selecting = false

@@ -361,6 +361,12 @@ interface ScreenPort {
      */
     val afterTask: AfterTaskMarks? get() = null
 
+    /** 把用户主屏上正开着的 App 接到 Agent 的屏上接着做;不支持的端口报 unsupported。 */
+    suspend fun takeUserApp(): ActionResult = ActionResult.Failed("unsupported")
+
+    /** 把 Agent 屏上正在用的 App 挪到用户主屏的最上面(交还给用户)。 */
+    suspend fun presentToUser(): ActionResult = ActionResult.Failed("unsupported")
+
     /** 屏幕诊断;端口不支持时为 null,由调用方按元素列表粗判。 */
     suspend fun checkScreen(): ScreenCheck? = null
 

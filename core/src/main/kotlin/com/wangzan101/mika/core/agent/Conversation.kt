@@ -40,6 +40,8 @@ data class Turn(
     val photos: List<GeneratedPhoto> = emptyList(),
     /** 这一轮 Mika 生成并留在工作区里的视频；对话页在回答下面画成视频卡片。 */
     val videos: List<GeneratedVideo> = emptyList(),
+    /** 这一轮 Mika 存的小应用、往小应用里写的几批；对话页在回答下面画成小应用卡片和「已记进…」那一行。 */
+    val miniapps: List<com.wangzan101.mika.core.miniapp.MiniAppMark> = emptyList(),
     /** 这一轮存进对话的毫秒时刻;旧记录没有时为 null,不由文件时间猜测。 */
     val atMs: Long? = null,
     /** 实际核验的结果。未核验和没有该字段的旧记录均为 null。 */

@@ -34,8 +34,11 @@ data class RunNotes(
     val skillNotes: List<SkillNote> = emptyList(),
 )
 
-/** 打开「记忆与技能」的请求(结果卡片上点「看看」):[draftId] 是要看的技能草稿。 */
-data class MemoryOpen(val draftId: String? = null)
+/**
+ * 打开「记忆与技能」的请求(结果卡片上点「看看」):[draftId] 是要看的技能草稿;
+ * [import] 是系统分享来的技能文件,进来就打开导入页预览它。
+ */
+data class MemoryOpen(val draftId: String? = null, val import: com.wangzan101.mika.skills.ui.SkillImportRequest? = null)
 
 /**
  * 记忆存储、个人技能、开关与结果卡片提示。由 App 建一份、经 [Owner] 给出:并行的几个任务共用同一个 [MemoryStore],

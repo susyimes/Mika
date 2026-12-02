@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">خودکار</string>
     <string name="phone_transport_wireless">اشکال‌زدایی بی‌سیم</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">خودکار انجام نشد. لطفاً دستی انجام دهید.</string>
+    <string name="phone_success_note_local">اشکال‌زدایی USB را روشن نگه دارید. تا وقتی گوشی را دوباره راه‌اندازی نکرده‌اید، اگر دستیار متوقف شود یا Mika به‌روز شود، Mika خودش آن را بدون کابل دوباره راه می‌اندازد. پس از راه‌اندازی دوباره، Mika را باز کنید، کابل را وصل کنید و فرمان را دوباره اجرا کنید.</string>
+    <string name="phone_usage_note_local">دستیار داخلی Mika با فرمان شروع از طریق USB راه‌اندازی شد. این فرمان درگاه adb محلی گوشی را هم باز کرد و شما به Mika اجازهٔ استفاده از آن را دادید. تا وقتی گوشی را دوباره راه‌اندازی نکرده‌اید، اگر دستیار متوقف شود یا Mika به‌روز شود، Mika بدون رایانه خودش دستیار را دوباره راه می‌اندازد. «اشکال‌زدایی USB» (در گزینه‌های برنامه‌نویس) را روشن نگه دارید؛ خاموش کردنش کنترل گوشی را متوقف می‌کند. راه‌اندازی دوبارهٔ گوشی درگاه را می‌بندد: Mika را باز کنید، کابل را وصل کنید و فرمان شروع را دوباره اجرا کنید (می‌توانید آن را در «راه‌اندازی کنترل گوشی» کپی کنید).</string>
+    <string name="phone_intro_short">یک بار جفت کنید، از آن به بعد میکا خودش وصل می‌شود؛ بدون رایانه.</string>
+    <string name="phone_progress">مرحلهٔ %1$d از %2$d</string>
+    <string name="phone_a11y_skip_manual">رد شدن و تنظیم دستی</string>
+    <string name="phone_dev_manual">خودم انجام می‌دهم</string>
+    <string name="phone_trouble">مشکلی دارید؟</string>
+    <string name="phone_trouble_dev">«شماره ساخت» را پیدا نمی‌کنید؟ در «دربارهٔ تلفن › اطلاعات نرم‌افزار» ببینید</string>
+    <string name="phone_trouble_lock">اگر تأیید قفل صفحه خواسته شد، مثل همیشه وارد کنید</string>
+    <string name="phone_trouble_usb_ok">هنگام درخواست روی «تأیید» بزنید</string>
+    <string name="phone_trouble_usb_cable">به کابل نیاز نیست؛ با روشن بودن، میکا بدون Wi-Fi هم کار می‌کند</string>
+    <string name="phone_trouble_a11y_overlay">پیام پوشاندن درخواست مجوز؟ پنجره‌های شناور یا حباب‌های برنامه‌های دیگر را ببندید</string>
+    <string name="phone_trouble_wireless_allow">هنگام درخواست «اجازه» را انتخاب و «همیشه در این شبکه مجاز باشد» را علامت بزنید</string>
+    <string name="phone_trouble_wireless_wifi">اینترنت لازم نیست، فقط Wi-Fi</string>
+    <string name="phone_success_sub">میکا اکنون می‌تواند برایتان با برنامه‌ها کار کند</string>
 </resources>

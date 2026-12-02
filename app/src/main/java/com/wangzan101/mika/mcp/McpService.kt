@@ -66,7 +66,7 @@ class McpService : Service() {
         val open = TaskService.openApp(this)
         val off = PendingIntent.getService(this, 1, Intent(this, McpService::class.java).setAction(McpModes.ACTION_TURN_OFF),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(this, TaskService.CHANNEL_PROGRESS)
+        return Notification.Builder(this, TaskService.CHANNEL_COMPUTER)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(tr(R.string.mcp_notif_title))
             .setContentText(tr(body, port))

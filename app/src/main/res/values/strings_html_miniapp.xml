@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miniapp_library_title">Mini apps</string>
+    <string name="miniapp_library_empty">No mini apps yet. Ask Mika in chat to create one.</string>
+    <string name="miniapp_not_found">This mini app could not be found.</string>
+    <string name="html_miniapp_delete_title">Delete this mini app?</string>
+    <string name="html_miniapp_delete_body">“%1$s” will be removed from Files and the sidebar. This can’t be undone.</string>
+    <string name="miniapp_delete_conflict">This mini app was updated. Touch and hold it again to confirm.</string>
+    <string name="html_miniapp_delete_failed">Couldn’t delete this mini app. Try again.</string>
+</resources>

@@ -470,7 +470,24 @@ class ShellService(
 
     override fun savedClipText(): String? = savedClipTextNow()
 
+    override fun readClipText(): String? = runCatching {
+        if (!canReadClipboard()) return@runCatching null
+        clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+    }.getOrNull()
+
     override fun restoreClipText(original: String, ours: String): Boolean = restoreClipTextTo(original, ours)
+
+    private val systemAudio by lazy { ShellSystemAudio(context) }
+
+    override fun recordSystemAudio(seconds: Int, info: Bundle): android.os.ParcelFileDescriptor? = try {
+        val (fd, meta) = systemAudio.open(seconds)
+        info.putAll(meta)
+        fd
+    } catch (t: Throwable) {
+        Log.w(TAG, "recordSystemAudio failed", t)
+        info.putString("error", t.message ?: t.javaClass.simpleName)
+        null
+    }
 
     public override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
         // 内置助手的进程不跟着 Mika 结束,Binder 也可能被别人拿到:只有 Mika 能调用接口方法

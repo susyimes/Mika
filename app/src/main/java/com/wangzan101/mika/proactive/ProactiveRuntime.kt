@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
@@ -80,6 +79,11 @@ class ProactiveRuntime(
     private val shellRunner: () -> ShellCommandRunner,
     /** 判定要用的模型、用量和「有任务在跑」;判定关着时不碰。 */
     private val triageHooks: TriageHooks,
+    /**
+     * 别处(小应用的通知数据来源)此刻要监听连着:为真时这里不请系统解绑(功能关着、锁屏时本来会解绑),
+     * 只照旧不读——关着时不收,锁着时略过、解锁后补收。见 [com.wangzan101.mika.miniapp.NoticeFeedListener]。
+     */
+    private val keepBound: () -> Boolean = { false },
 ) {
     private val app = context.applicationContext
     private val prefs = ProactivePrefs(app.getSharedPreferences(ProactivePrefs.FILE, Context.MODE_PRIVATE))
@@ -170,8 +174,20 @@ class ProactiveRuntime(
     val learnDigestMonths = learn.digestMonths
 
     @Volatile private var service: NoticeListenerService? = null
+
+    /** 通知栏里现有的通知(phone_data_read kind=notifications 用);监听服务没连上时 null。 */
+    fun activeNotifications(): Array<StatusBarNotification>? = service?.let { runCatching { it.activeNotifications }.getOrNull() }
     private val connected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = connected.asStateFlow()
+
+    init {
+        // 主动能力关着时通知数据来源可能已经让监听连上了,运行时是后来(打开主动能力时)才建的:
+        // 连着的照实接过来——对已经绑着的监听,重绑请求什么都不做,不会再有连上的回调
+        NoticeListenerService.current?.let {
+            service = it
+            connected.value = true
+        }
+    }
 
     /** 「应用访问」设置读不读得出来(设置页的状态卡用;没在看守时也是准的)。读不出来时主动能力整个停着。 */
     val accessKnown: Flow<Boolean> = accessChanges.map { it.known }.distinctUntilChanged()
@@ -542,8 +558,10 @@ class ProactiveRuntime(
     /**
      * 解绑请求发出后系统就不再送回调了,断开的回调可能晚到:请求发出去就当已断开,
      * 免得这段时间里解锁被当成「还连着」而不去重绑。
+     * 别处要监听连着([keepBound])时不解绑:还连着,[connected] 照实留着,解锁时按「还连着」直接补收。
      */
     private fun unbind() {
+        if (runCatching(keepBound).getOrDefault(false)) return
         val s = service ?: return
         if (s.unbindQuietly()) {
             service = null
@@ -616,16 +634,9 @@ class ProactiveRuntime(
 
     /**
      * 清单里监听组件默认是停用的(没用过这个功能的人,系统「通知使用权」列表里没有 Mika);第一次打开功能时启用,
-     * 之后不再停用(停用会让系统收回使用权,见 [setEnabled])。
+     * 之后不再停用(停用会让系统收回使用权,见 [setEnabled])。和小应用的通知数据来源共用 [ListenerComponent]。
      */
-    private fun enableComponent() {
-        val pm = app.packageManager
-        runCatching {
-            if (pm.getComponentEnabledSetting(component) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-            }
-        }.onFailure { Log.w(TAG, "cannot enable the notification listener", it) }
-    }
+    private fun enableComponent() = ListenerComponent.enable(app)
 
     // ---- 值得提醒(见 [NoticeHints]):只在内存里,胶囊上只给条数;点开时才写成对话里 Mika 的一条消息(见 [NoticeTalks]) ----
 
@@ -702,10 +713,12 @@ class ProactiveRuntime(
 
         fun create(
             context: Context, access: () -> AppGate, accessChanges: Flow<AppGate>, triage: TriageHooks,
+            keepBound: () -> Boolean,
             shellRunner: () -> ShellCommandRunner,
         ) = ProactiveRuntime(
             context, FeatureFlags.get(context),
             NoticeAllowStore(File(context.applicationContext.filesDir, "proactive-allow.json")), access, accessChanges, shellRunner, triage,
+            keepBound,
         )
     }
 }

@@ -82,8 +82,8 @@ class MemoryStore(
     }
 
     /**
-     * [keywords]/[source] 为 null 时沿用原值。做法被新的非手写来源(模型提取、memory_save / memory_edit)改动后要重新批准;
-     * 用户在设置里改(manual)或不带来源的改动保持原状态。
+     * [keywords]/[source] 为 null 时沿用原值。做法的内容被新的非手写来源(模型提取、memory_save / memory_edit)改动后要重新批准;
+     * 只改关键词不算。用户在设置里改(manual)或不带来源的改动保持原状态。
      */
     fun update(id: String, content: String, keywords: List<String>?, source: MemorySource?): Result<Change.Updated> = synchronized(lock) {
         if (!reloadIfNeeded()) return Result.failure(MemoryRejected("unavailable"))
@@ -94,10 +94,15 @@ class MemoryStore(
         val kws = keywords?.let(::cleanKeywords) ?: before.keywords
         val src = source ?: before.source
         check(text, kws, src)?.let { return Result.failure(it) }
-        val reapprove = before.kind == MemoryKind.procedure && source != null && source.type != "manual"
+        val reapprove = before.kind == MemoryKind.procedure && source != null && source.type != "manual" && text != before.content
         val item = before.copy(
             content = text, keywords = kws, source = src, updatedAt = clock(),
-            replaces = if (text != before.content) before.content else before.replaces,
+            // 还在待批准时再改,replaces 仍是上一次批准过的那份(新条目没有,为 null):「不要」只回到批准过的内容
+            replaces = when {
+                before.status == MemoryStatus.pending -> before.replaces
+                text != before.content -> before.content
+                else -> before.replaces
+            },
             status = if (reapprove) MemoryStatus.pending else before.status,
         )
         commit(_items.value.map { if (it.id == id) item else it })
@@ -141,6 +146,22 @@ class MemoryStore(
         val cur = _items.value
         if (cur.none { it.id == id && it.status == MemoryStatus.pending }) return false
         commit(cur.map { if (it.id == id) it.copy(status = MemoryStatus.active) else it })
+        true
+    }
+
+    /**
+     * 用户拒绝一条待批准的修改:把内容恢复成 [MemoryItem.replaces] 里那份并保持生效,而不是删掉整条。
+     * 只对待批准的已有条目(有 replaces)有效;新的待批准条目没有旧内容,返回 false。
+     */
+    fun revertPending(id: String): Boolean = synchronized(lock) {
+        if (!loaded) return false
+        val cur = _items.value
+        val item = cur.singleOrNull { it.id == id } ?: return false
+        if (item.status != MemoryStatus.pending) return false
+        val previous = item.replaces?.takeIf { it.isNotBlank() } ?: return false
+        commit(cur.map {
+            if (it.id == id) it.copy(content = previous, replaces = null, status = MemoryStatus.active, updatedAt = clock()) else it
+        })
         true
     }
 

@@ -5,18 +5,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
 import com.wangzan101.mika.core.run.record.Redactor
+import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.run.record.RunMetrics
 import com.wangzan101.mika.core.run.record.RunMetricsStore
-import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.run.record.RunRecords
 import com.wangzan101.mika.core.run.record.RunSink
 import com.wangzan101.mika.core.run.record.RunSummary
 import com.wangzan101.mika.core.workspace.AtomicFiles
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
+import com.wangzan101.mika.settings.FeatureFlags
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -26,6 +22,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 private const val TAG = "RunStore"
 private const val MAX_WIDTH = 720
@@ -48,7 +49,7 @@ class RunStore internal constructor(
         { context.applicationContext.getExternalFilesDir(null) },
         keep,
         System::currentTimeMillis,
-        ::toJpeg,
+        { png -> if (FeatureFlags.get(context).keepRunScreens()) toJpeg(png) else null },
     )
 
     init { require(keep > 0) { "keep must be positive" } }
@@ -154,6 +155,14 @@ class RunStore internal constructor(
     /** 只接受本目录下真实存在的运行,防止拼出别的路径。 */
     private fun dirOf(runId: String): File? =
         File(root, runId).takeIf { ID_RE.matches(runId) && it.isDirectory }
+
+    /** 删掉所有运行记录里的读屏画面,事件和小结留着(关掉「保留运行截图」时用)。 */
+    fun clearScreens() {
+        runDirs().forEach { File(it, "screens").deleteRecursively() }
+        externalDir()?.let { external ->
+            dirsIn(File(external, "runs")).forEach { File(it, "screens").deleteRecursively() }
+        }
+    }
 
     private fun runDirs(): List<File> = dirsIn(root)
 

@@ -33,6 +33,7 @@ import com.wangzan101.mika.core.agent.TaskStages
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.assembly.toolDispatcher
+import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.run.ChildAgentRunner
 import com.wangzan101.mika.core.model.ModelSession
 import com.wangzan101.mika.core.run.record.RunEvent
@@ -209,6 +210,20 @@ class TaskRun(
     /** 条件检查运行时用户写的条件原文;对话和通知显示它,不显示生成的检查目标 [goal]。 */
     internal var triggerCondition: String? = null
     internal var preauthorizedCallNumber: String? = null
+    /** 小应用数据来源的 Run:只许写这个小应用(见 [com.wangzan101.mika.core.run.RunSpec.miniappScope]);别的为 null。 */
+    internal var miniappScope: String? = null
+    /** 为哪条数据来源跑(见 [com.wangzan101.mika.core.run.RunSpec.miniappFeed]);别的为 null。 */
+    internal var miniappFeed: String? = null
+    /**
+     * 小应用数据来源的 Run 给人看的那句(数据来源的名字,见 [com.wangzan101.mika.core.miniapp.Feeds.runTitle]);
+     * [goal] 是给无人在场的 Run 的,带着固定的英文收尾和小应用 id。别的为 null。
+     */
+    internal var feedTitle: String? = null
+    /**
+     * 给人看的用户那句:条件检查显示条件原文,数据来源的 Run 显示它的名字,别的显示 [goal](小应用页面填进来的值前后那对看不见的标记去掉,见 [PageValues])。
+     * 对话、通知、胶囊卡片、浏览器页内卡片、屏幕列表、远程查看都显示这一句,不显示 [goal]。
+     */
+    internal val shownGoal: String get() = triggerCondition ?: feedTitle ?: PageValues.plain(goal)
     internal var triggerThreadId: String? = null
     internal var mcpExternalId: String? = null
     internal var workflowAttemptId: String? = null
@@ -296,6 +311,7 @@ class TaskRun(
     /** 本任务生成并留在工作区里的图;结束时随这一轮存进对话。 */
     val photos: StateFlow<List<com.wangzan101.mika.core.agent.GeneratedPhoto>> get() = runState.photos
     val videos: StateFlow<List<com.wangzan101.mika.core.agent.GeneratedVideo>> get() = runState.videos
+    val miniapps: StateFlow<List<com.wangzan101.mika.core.miniapp.MiniAppMark>> get() = runState.miniapps
     val takeoverStage: StateFlow<Takeover.Stage> get() = runState.takeoverStage
     val frames: StateFlow<Bitmap?> get() = runState.frames
     /** 个人助手的缩略图只收本任务获准展示的手机画面。 */
@@ -610,6 +626,7 @@ class TaskRun(
     fun addSavedAudio(s: com.wangzan101.mika.core.model.SavedAudio) = runState.addSavedAudio(s)
 
     fun addVideo(v: com.wangzan101.mika.core.agent.GeneratedVideo) = runState.addVideo(v)
+    fun addMiniApp(m: com.wangzan101.mika.core.miniapp.MiniAppMark) = runState.addMiniApp(m)
 
     fun addSaved(s: com.wangzan101.mika.core.cap.image.SavedImage) = runState.addSaved(s)
 
@@ -667,7 +684,7 @@ class TaskRun(
                     val cost = c.tally.deepSeekCost?.let { usage ->
                         val table = if (usage.hasUsage()) {
                             withTimeoutOrNull(2_000L) { deepSeekPrices.prices() }.also {
-                                if (it == null) Log.d(TAG, "DeepSeek 价目表暂不可用")
+                                if (it == null && BuildConfig.DEBUG) Log.d(TAG, "DeepSeek 价目表暂不可用")
                             }
                         } else null
                         usage.estimate(table)
@@ -678,6 +695,8 @@ class TaskRun(
                 }
                 // 恢复抛错也要撤掉「在跑」的登记,否则这份记录永远不归恢复处理
                 try { c.mute?.restoreAll() } finally { recovery.endRun(key) }
+                // 没有别的任务在跑了就还原系统动画(本进程能直接写,助手断了也还原得了)
+                if (c.connection != null) runCatching { recovery.releaseAnimations(phone?.shell?.takeIf { !shellDied }) }
                 c.watcher?.close()
             } finally {
                 try { c.resources.close() } finally { c.smsLogin?.close() }
@@ -698,11 +717,6 @@ class TaskRun(
     }
 
     suspend fun execute(priorTurns: List<Turn>): TaskState {
-        // 每次启动（UI、定时、渠道都一样）重读所属对话（前台派出的子对话跟着前台对话）；此后整次运行只用这一份不可变路由。
-        val choice = withContext(Dispatchers.IO) {
-            runCatching { ConversationStore.shared(service).runMainChoice(conversationId) }.getOrNull()
-        }
-        val snapshot = env.modelSnapshot(service, session, choice).also { modelSnapshot = it }
         noticeTainted = NoticeTurn.tainted(priorTurns)
         phone = null
         val a = RunAssembly(
@@ -719,12 +733,21 @@ class TaskRun(
         )
         sideScope = a.side
         try {
-            // 用户在「干活时」关掉了常亮就不拿唤醒锁;开跑就按此刻的状态(准备中)拿上:
-            // 开模型、读知识、选路线、判断意图这些第一步之前的准备和推理期间屏幕也不熄
+            // 用户在「干活时」关掉了常亮就不拿唤醒锁;开跑就按此刻的状态(准备中)拿上,而且是 execute 的第一件事:
+            // 读对话设置、开模型、读知识、选路线、判断意图这些第一步之前的准备和推理期间屏幕也不熄。
+            // 准备工作一律放在这之后,别再挪到锁前面
             awake = if (FeatureFlags.get(service).keepScreenOn()) KeepAwake(service.wakeLock.lease(), a.side).also { it.onState(runState._state.value) } else null
             // 前一个任务替这个拿着的那份,自己的拿上了就放开
             wakeHandoff?.release()
             wakeHandoff = null
+            // 每次启动（UI、定时、渠道都一样）重读所属对话（前台派出的子对话跟着前台对话）；此后整次运行只用这一份不可变路由。
+            val (choice, effort) = withContext(Dispatchers.IO) {
+                runCatching {
+                    val conversations = ConversationStore.shared(service)
+                    conversations.runMainChoice(conversationId) to conversations.runReasoningEffort(conversationId)
+                }.getOrDefault(null to null)
+            }
+            val snapshot = env.modelSnapshot(service, session, choice, effort).also { modelSnapshot = it }
             val m = assembleModels(snapshot) ?: return TaskState.Failed(tr(R.string.fail_no_main_model), FailKind.Environment)
             val ph = assemblePhone(a)
             val taskGate = assembleGate(ph)

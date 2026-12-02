@@ -20,6 +20,7 @@
     <string name="gate_finish_app">“%1$s” precisa de você na tela. Toque em Continuar quando terminar</string>
     <string name="gate_finish_unknown">O app que acabou de abrir precisa de você na tela. Toque em Continuar quando terminar</string>
     <string name="gate_moved_away">Você abriu este app. Toque em Continuar quando terminar</string>
+    <string name="gate_moved_away_gave_up">Você abriu este app. Ninguém tocou em Continuar por %1$d minutos, então a tarefa foi interrompida.</string>
     <string name="gate_move_back_failed">Não foi possível devolver o app para a tela do Mika. Toque em Continuar para tentar de novo</string>
     <string name="gate_shell_down">O controle do celular desconectou. Toque em Continuar quando ele reconectar (ou corrija em Configurações)</string>
     <plurals name="queue_ahead">

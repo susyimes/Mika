@@ -100,7 +100,7 @@ private fun MiniAppShelf(store: MiniAppStore, onBack: () -> Unit, onOpenApp: (St
                     val message = when ((result["error"] as? JsonPrimitive)?.content) {
                         "app_not_found" -> R.string.miniapp_not_found
                         "revision_conflict" -> R.string.miniapp_delete_conflict
-                        else -> R.string.miniapp_delete_failed
+                        else -> R.string.html_miniapp_delete_failed
                     }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 }
@@ -141,8 +141,8 @@ private fun MiniAppShelf(store: MiniAppStore, onBack: () -> Unit, onOpenApp: (St
         MikaDialog(
             onDismissRequest = { if (!deleteInFlight) pendingDelete = null },
             modifier = Modifier.testTag("miniapp-delete-dialog"),
-            title = { Text(stringResource(R.string.miniapp_delete_title)) },
-            text = { Text(stringResource(R.string.miniapp_delete_body, target.title)) },
+            title = { Text(stringResource(R.string.html_miniapp_delete_title)) },
+            text = { Text(stringResource(R.string.html_miniapp_delete_body, target.title)) },
             confirmButton = {
                 TextButton(
                     onClick = { confirmDelete(target) },

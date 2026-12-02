@@ -343,6 +343,25 @@ class BackupEngineTest {
         assertEquals("keep", File(dstFiles, "voice-models/sensevoice-small-int8/1/tokens.txt").readText())
     }
 
+    /** 录音是分块加密、换机后解不开,而且体积大;整目录不进备份,覆盖导入时也不清掉本机已有的录音。 */
+    @Test fun callRecordingsNotBackedUp() {
+        val srcFiles = tmp.newFolder("recording-source")
+        val srcPrefs = tmp.newFolder("recording-source-prefs")
+        buildSource(srcFiles, srcPrefs)
+        srcFiles.write("call-recordings/c1.rec", ByteArray(16))
+        val out = ByteArrayOutputStream()
+        val exported = engine(srcFiles, srcPrefs, exportCipher).export(out)
+        val zip = out.toByteArray()
+        assertTrue(readZip(zip).keys.none { it.contains("call-recordings") })
+        assertTrue(exported.excluded.any { it.startsWith("call-recordings/") })
+
+        val dstFiles = tmp.newFolder("recording-target")
+        val dstPrefs = tmp.newFolder("recording-target-prefs")
+        dstFiles.write("call-recordings/c1.rec", ByteArray(8) { 2 })
+        engine(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(zip), replace = true)
+        assertTrue(File(dstFiles, "call-recordings/c1.rec").readBytes().contentEquals(ByteArray(8) { 2 }))
+    }
+
     @Test fun replacingRemovesStaleSettingsButPreservesExcludedData() {
         val srcFiles = tmp.newFolder("replacement-source")
         val srcPrefs = tmp.newFolder("replacement-source-prefs")
@@ -424,6 +443,139 @@ class BackupEngineTest {
         assertEquals("ja", appliedLanguage)
         assertTrue(File(dstFiles, "settings/model-groups.json").readText().contains("failover"))
         assertTrue(File(dstPrefs, "mika_voice_model_catalog.xml").readText().contains("tts_fallback_order"))
+    }
+
+    /** 小应用登记、库和版本文件与数据来源排的计划(triggers-v3.json)一起进备份、一起恢复:恢复后登记里的计划编号和计划对得上。 */
+    @Test fun miniappsDirIsIncluded() {
+        val srcFiles = tmp.newFolder("mini-src-files")
+        val srcPrefs = tmp.newFolder("mini-src-prefs")
+        val index = """{"apps":[{"id":"ledger-1a2b","feeds":{"daily":{"enabled":true,"triggerId":"feed-1"}}}]}"""
+        val plans = """{"triggers":[{"id":"feed-1","miniappId":"ledger-1a2b","miniappFeed":"daily"}]}"""
+        srcFiles.write("miniapps/index.json", index)
+        srcFiles.write("miniapps/ledger-1a2b/current", "1")
+        srcFiles.write("miniapps/ledger-1a2b/versions/1/app.json", """{"schema":1}""")
+        srcFiles.write("miniapps/ledger-1a2b/data/app.db", byteArrayOf(1, 2, 3))
+        srcFiles.write("triggers-v3.json", plans)
+
+        val zip = exportBytes(srcFiles, srcPrefs)
+        val paths = readZip(zip).keys
+        listOf(
+            "files/miniapps/index.json", "files/miniapps/ledger-1a2b/current",
+            "files/miniapps/ledger-1a2b/versions/1/app.json", "files/miniapps/ledger-1a2b/data/app.db", "files/triggers-v3.json",
+        ).forEach { assertTrue("$it not in backup: $paths", it in paths) }
+
+        val dstFiles = tmp.newFolder("mini-dst-files")
+        val dstPrefs = tmp.newFolder("mini-dst-prefs")
+        engine(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(zip), replace = false)
+        assertEquals(index, File(dstFiles, "miniapps/index.json").readText())
+        assertEquals(plans, File(dstFiles, "triggers-v3.json").readText())
+        assertTrue(File(dstFiles, "miniapps/ledger-1a2b/data/app.db").readBytes().contentEquals(byteArrayOf(1, 2, 3)))
+    }
+
+    /** 导出先跑 beforeExport(小应用库把 WAL 写回主库),再读文件:备份里是写回之后的库。 */
+    @Test fun exportRunsItsHookBeforeReadingFiles() {
+        val srcFiles = tmp.newFolder("hook-src-files")
+        val srcPrefs = tmp.newFolder("hook-src-prefs")
+        srcFiles.write("miniapps/a-1234/data/app.db", "before checkpoint")
+        val out = ByteArrayOutputStream()
+        BackupEngine(srcFiles, srcPrefs, { exportCipher }, beforeExport = {
+            srcFiles.write("miniapps/a-1234/data/app.db", "after checkpoint")
+        }).export(out)
+        assertEquals("after checkpoint", String(readZip(out.toByteArray()).getValue("files/miniapps/a-1234/data/app.db")))
+    }
+
+    /** beforeExport 出错(小应用库写回失败)不挡整个 App 的备份:照样导出盘上的文件,错误交给 onHookError 记下。 */
+    @Test fun exportHookFailureDoesNotBlockBackup() {
+        val srcFiles = tmp.newFolder("hookfail-src-files")
+        val srcPrefs = tmp.newFolder("hookfail-src-prefs")
+        srcFiles.write("miniapps/a-1234/data/app.db", "as on disk")
+        val out = ByteArrayOutputStream()
+        val logged = mutableListOf<Throwable>()
+        BackupEngine(
+            srcFiles, srcPrefs, { exportCipher },
+            beforeExport = { error("checkpoint failed") },
+            onHookError = { logged += it },
+        ).export(out)
+        val zip = readZip(out.toByteArray())
+        assertEquals("as on disk", String(zip.getValue("files/miniapps/a-1234/data/app.db")))
+        assertEquals(listOf("checkpoint failed"), logged.map { it.message })
+    }
+
+    /** 导入:全部暂存好了才放开旧文件(关小应用库的连接),换完再通知重开;放开时盘上还是旧的,重开时已是新的。 */
+    @Test fun importReleasesBeforeReplacingAndRestoresAfter() {
+        val srcFiles = tmp.newFolder("imp-src-files")
+        val srcPrefs = tmp.newFolder("imp-src-prefs")
+        srcFiles.write("miniapps/a-1234/data/app.db", "NEW")
+        val zip = exportBytes(srcFiles, srcPrefs)
+
+        val dstFiles = tmp.newFolder("imp-dst-files")
+        val dstPrefs = tmp.newFolder("imp-dst-prefs")
+        dstFiles.write("miniapps/a-1234/data/app.db", "OLD")
+        val db = File(dstFiles, "miniapps/a-1234/data/app.db")
+        val calls = mutableListOf<String>()
+        BackupEngine(
+            dstFiles, dstPrefs, { importCipher },
+            beforeReplace = { calls += "release:" + db.readText() },
+            afterImport = { calls += "restored:" + db.readText() },
+        ).import(ByteArrayInputStream(zip), replace = true)
+        assertEquals(listOf("release:OLD", "restored:NEW"), calls)
+    }
+
+    /** 导入失败(暂存时就坏了):旧文件没动,不通知重开,也不放开连接。 */
+    @Test fun failedImportDoesNotRunRestoreHooks() {
+        val srcFiles = tmp.newFolder("bad-src-files")
+        val srcPrefs = tmp.newFolder("bad-src-prefs")
+        buildSource(srcFiles, srcPrefs)
+        val entries = readZip(exportBytes(srcFiles, srcPrefs)).toMutableMap()
+        entries["files/settings/provider-keys.json"] = "not-json".toByteArray(Charsets.UTF_8)
+        val calls = mutableListOf<String>()
+        try {
+            BackupEngine(
+                tmp.newFolder("bad-dst-files"), tmp.newFolder("bad-dst-prefs"), { importCipher },
+                beforeReplace = { calls += "release" }, afterImport = { calls += "restored" },
+            ).import(ByteArrayInputStream(writeZip(entries)), replace = true)
+            fail("a corrupt payload must fail the import")
+        } catch (_: BackupException) {
+            // expected
+        }
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    /** 换文件换到一半失败(一个目标删不掉):连接已经放开过,照样通知重开,让小应用按盘上的文件对齐;导入照样报失败。 */
+    @Test fun replaceFailureStillRestores() {
+        val srcFiles = tmp.newFolder("half-src-files")
+        val srcPrefs = tmp.newFolder("half-src-prefs")
+        srcFiles.write("miniapps/a-1234/data/app.db", "NEW")
+        srcFiles.write("stuck", "NEW")
+        val zip = exportBytes(srcFiles, srcPrefs)
+
+        val dstFiles = tmp.newFolder("half-dst-files")
+        // 目标是个非空目录:File.delete() 删不掉,换到它时失败
+        dstFiles.write("stuck/inner", "x")
+        val calls = mutableListOf<String>()
+        try {
+            BackupEngine(
+                dstFiles, tmp.newFolder("half-dst-prefs"), { importCipher },
+                beforeReplace = { calls += "release" },
+                afterImport = { calls += "restored"; error("boom") },
+            ).import(ByteArrayInputStream(zip), replace = false)
+            fail("a target that cannot be replaced must fail the import")
+        } catch (e: BackupException) {
+            assertTrue(e.message.orEmpty(), e.message.orEmpty().contains("stuck"))
+        }
+        assertEquals(listOf("release", "restored"), calls)
+    }
+
+    /** 重开时出错(例如通知监听对不上)不算导入失败:文件已经换好了。 */
+    @Test fun restoreHookFailureDoesNotFailTheImport() {
+        val srcFiles = tmp.newFolder("thr-src-files")
+        val srcPrefs = tmp.newFolder("thr-src-prefs")
+        srcFiles.write("miniapps/index.json", "{}")
+        val zip = exportBytes(srcFiles, srcPrefs)
+        val dstFiles = tmp.newFolder("thr-dst-files")
+        BackupEngine(dstFiles, tmp.newFolder("thr-dst-prefs"), { importCipher }, afterImport = { error("boom") })
+            .import(ByteArrayInputStream(zip), replace = false)
+        assertEquals("{}", File(dstFiles, "miniapps/index.json").readText())
     }
 
     private fun readZip(zip: ByteArray): Map<String, ByteArray> {

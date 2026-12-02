@@ -91,7 +91,7 @@ class MemoryScreenTest {
     }
 
     /** Explicit device smoke test: runs against the public sample repository only when requested. */
-    @Test fun liveMarketSkillGoesToPending() {
+    @Test fun liveMarketSkillGoesToTrial() {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("liveSkillMarket") == "true")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val files = PersonalSkillFiles(File(context.cacheDir, "market-test-" + java.util.UUID.randomUUID()))
@@ -108,13 +108,13 @@ class MemoryScreenTest {
         compose.waitUntil(30_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
         capture("list")
         compose.onNodeWithText(title).performScrollTo().performClick()
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("加入待确认").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("加入试用").fetchSemanticsNodes().isNotEmpty() }
         capture("preview")
-        compose.onNodeWithText("加入待确认").performScrollTo().performClick()
-        compose.waitUntil(10_000) { files.pending().size == 1 }
-        assertEquals("meeting-action-list", files.pending().single().name)
-        assertTrue(files.list().isEmpty())
-        compose.onNodeWithText(title).assertExists()
+        compose.onNodeWithText("加入试用").performScrollTo().performClick()
+        // 市场来的技能和别的导入一样,点了加入就直接试用
+        compose.waitUntil(10_000) { files.list().size == 1 }
+        assertEquals("meeting-action-list", files.list().single().name)
+        assertEquals(com.wangzan101.mika.core.learn.skills.SkillStatus.trial, files.list().single().status)
     }
 
     @Test fun savedDataRowsOpenWebsiteSignInsAndRoutes() {

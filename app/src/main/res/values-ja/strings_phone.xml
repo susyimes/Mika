@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">自動</string>
     <string name="phone_transport_wireless">ワイヤレスデバッグ</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">自動で完了できませんでした。手動で操作してください。</string>
+    <string name="phone_success_note_local">USB デバッグはオンのままにしてください。スマホを再起動するまでは、ヘルパーが止まっても Mika を更新しても、Mika が自分で起動し直します。ケーブルは不要です。再起動後は Mika を開き、ケーブルをつないでもう一度コマンドを実行してください。</string>
+    <string name="phone_usage_note_local">Mika の内蔵ヘルパーは USB 起動コマンドで起動されました。このコマンドはスマホのローカル adb ポートも開き、あなたは Mika による利用を許可しました。スマホを再起動するまでは、ヘルパーが止まっても Mika を更新しても、Mika がパソコンなしで起動し直します。「USB デバッグ」（開発者向けオプション内）はオンのままにしてください。オフにするとスマホ操作が止まります。再起動するとポートは閉じます。Mika を開き、ケーブルをつないで起動コマンドをもう一度実行してください（「スマホ操作の設定」でコピーできます）。</string>
+    <string name="phone_intro_short">ペア設定は一度だけ。以降は Mika が自動で接続し、パソコンは不要です。</string>
+    <string name="phone_progress">ステップ %1$d / %2$d</string>
+    <string name="phone_a11y_skip_manual">スキップして自分で設定</string>
+    <string name="phone_dev_manual">自分で設定する</string>
+    <string name="phone_trouble">うまくいかない場合</string>
+    <string name="phone_trouble_dev">「ビルド番号」が見つからない：「デバイス情報 › ソフトウェア情報」にある場合があります</string>
+    <string name="phone_trouble_lock">画面ロックの確認を求められたら、いつもどおり入力します</string>
+    <string name="phone_trouble_usb_ok">確認が出たら「OK」をタップ</string>
+    <string name="phone_trouble_usb_cable">ケーブルは不要。オンにすれば Wi-Fi がオフでも使えます</string>
+    <string name="phone_trouble_a11y_overlay">「アプリが許可リクエストを隠しています」と出たら、ほかのアプリのフローティングウィンドウやバブルを閉じます</string>
+    <string name="phone_trouble_wireless_allow">確認が出たら「許可」を選び、「このネットワークで常に許可」にチェック</string>
+    <string name="phone_trouble_wireless_wifi">インターネット接続は不要。Wi-Fi につながっていれば大丈夫です</string>
+    <string name="phone_success_sub">Mika がアプリを操作できるようになりました</string>
 </resources>

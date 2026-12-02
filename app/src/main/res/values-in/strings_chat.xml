@@ -91,6 +91,9 @@
     <plurals name="drawer_delete_schedules">
         <item quantity="other">%1$d tugas terjadwal di obrolan ini akan dipertahankan.</item>
     </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">%1$d chat yang dibukanya untuk mengerjakan tugas akan tetap ada dan muncul di bilah samping.</item>
+    </plurals>
     <string name="drawer_select">Pilih</string>
     <string name="drawer_selected_count">%1$d dipilih</string>
     <string name="drawer_select_all">Pilih semua</string>
@@ -104,6 +107,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">%1$d tugas terjadwal di dalamnya akan dipertahankan.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">%1$d chat yang dibuka chat-chat ini untuk mengerjakan tugas akan tetap ada dan muncul di bilah samping.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">Menghapus %1$d obrolan…</item>
@@ -270,7 +276,7 @@
     <string name="chat_example_schedule_title">Atur pengingat harian</string>
     <string name="chat_example_pdf">Ringkas PDF yang saya kirim menjadi intisari singkat.</string>
     <string name="chat_example_schedule">Setiap pagi jam 8, ingatkan saya untuk memeriksa cuaca.</string>
-    <string name="chat_empty_value">Cukup satu kalimat, saya urus di ponselmu</string>
+    <string name="chat_empty_value">Cukup satu kalimat, Mika yang menyelesaikannya</string>
     <string name="saved_task_save">Simpan sebagai tugas</string>
     <string name="task_field_add">Tambah isian</string>
     <string name="task_field_name">Nama isian</string>

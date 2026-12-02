@@ -23,9 +23,18 @@ class BundledKnowledgeTest {
     @Test fun bundledTreesPassValidationAndIndexIsCurrent() {
         val r = KnowledgeIndex.build(resources)
         assertTrue(r.errors.joinToString("\n"), r.errors.isEmpty())
-        assertEquals(mapOf("app" to 49, "site" to 29, "skill" to 6), r.entries.groupingBy { it.kind }.eachCount())
+        assertEquals(mapOf("app" to 49, "site" to 29, "skill" to 8), r.entries.groupingBy { it.kind }.eachCount())
         // 类路径上的索引就是按当前文件生成的那份
         assertEquals(r.entries, catalog.rows)
+    }
+
+    @Test fun appsCarryTheirSitesDomainsForWebLinks() {
+        val yt = bundled.single { it.name == "youtube" }
+        assertEquals(listOf("youtube.com", "youtu.be"), yt.webDomains)
+        // 站点条目自己不带(网页链接只交给 App 打开)
+        assertTrue(bundled.filter { it.surface == Surface.Web }.all { it.webDomains.isEmpty() })
+        // 每个关联了站点的 App 都拿到了域名
+        bundled.filter { it.surface == Surface.Android && it.related.isNotEmpty() }.forEach { assertTrue(it.name, it.webDomains.isNotEmpty()) }
     }
 
     @Test fun sitePaceFollowsTheSiteKnowledge() {

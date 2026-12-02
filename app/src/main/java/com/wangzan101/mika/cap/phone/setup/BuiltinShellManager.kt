@@ -282,6 +282,27 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
             }
         }
 
+        override fun localPortAuthorized() = prefs.getBoolean(KEY_LOCAL_PORT, false)
+
+        override fun setLocalPortAuthorized(on: Boolean) {
+            prefs.edit().putBoolean(KEY_LOCAL_PORT, on).apply()
+        }
+
+        override suspend fun launchHelperViaLocalPort() {
+            val tls = AndroidAdb.tls(AndroidAdb.identity(app))
+            launchOver { AdbConnection.open(LOCALHOST, AdbConnectPort.TCPIP_PORT, tls, timeoutMs = LOCAL_PORT_TIMEOUT_MS) }
+        }
+
+        override suspend fun authorizeLocalPort(): Boolean = runCatching {
+            val tls = AndroidAdb.tls(AndroidAdb.pairingIdentity(app))
+            AdbConnection.open(LOCALHOST, AdbConnectPort.TCPIP_PORT, tls, timeoutMs = LOCAL_PORT_TIMEOUT_MS, offerKey = true).close()
+            Log.i(PAIRING_TAG, "local adb port accepted our key")
+            true
+        }.getOrElse {
+            Log.i(PAIRING_TAG, "local adb port not authorized: ${it.message}")
+            false
+        }
+
         override fun usbStarted() = prefs.getBoolean("usbStarted", false)
 
         override fun setUsbStarted(on: Boolean) {
@@ -309,10 +330,15 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
         override suspend fun launchHelper() {
             launchStage("preparing")
             val tls = AndroidAdb.tls(AndroidAdb.identity(app))
+            launchOver { connect(tls) }
+        }
+
+        /** 拿到一条到 adbd 的连接后起助手:无线调试和本机 adb tcpip 端口共用。 */
+        private suspend fun launchOver(open: suspend () -> AdbConnection) {
             // 助手每次交接前都核对 Mika 的签名
             val command = HelperHandoff.command(app.applicationInfo.sourceDir, app.packageName, Process.myUid(), ownCertPin(app))
             launchStage("adb_connecting")
-            val connection = connect(tls)
+            val connection = open()
             launchStage("adb_connected")
             // 流开着 sh 就一直等;交接到了(或超时)再关,交接结果仍由引擎从 HelperHub 判断
             val before = hub.shell.value
@@ -360,7 +386,7 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
             root.turnOffStart()
             hub.forget()
             AndroidAdb.forget(app)
-            prefs.edit().remove("port").apply()
+            prefs.edit().remove("port").remove(KEY_LOCAL_PORT).apply()
         }
 
         @SuppressLint("PrivateApi")
@@ -381,6 +407,8 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
         /** 安卓原版 adbd 把无线调试的连接端口写在这个系统属性里;读不到时靠缓存、mDNS、扫本机端口和用户填的端口。 */
         private const val TLS_PORT_PROPERTY = "service.adb.tls.port"
         private const val LOCALHOST = AdbConnectPort.LOCALHOST
+        private const val KEY_LOCAL_PORT = "localPortAuthorized"
+        private const val LOCAL_PORT_TIMEOUT_MS = 3_000
         private const val PORT_RANGE_FILE = "/proc/sys/net/ipv4/ip_local_port_range"
         private const val HANDOFF_WAIT_MS = 15_000L
         /** 看门狗经 su 起助手时等 su 回话(授权过的马上回;要弹授权框时给用户一点时间)。 */

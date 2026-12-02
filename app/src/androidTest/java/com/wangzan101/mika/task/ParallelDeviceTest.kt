@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.cap.phone.shell.AudioMuteLedger
 import com.wangzan101.mika.DeviceTaskState
 import android.content.Context
 import android.content.Intent
@@ -186,8 +187,8 @@ class ParallelDeviceTest {
         b.feed("phone_launch_app", """{"package":"$clock"}""")
         assertEquals(2, a.awaitCall().number)
         assertEquals(2, b.awaitCall().number)
-        assertEquals("ignore", pollUntil(5_000) { shell.getAudioMode(SETTINGS)?.takeIf { it == "ignore" } })
-        assertEquals("ignore", pollUntil(5_000) { shell.getAudioMode(clock)?.takeIf { it == "ignore" } })
+        assertEquals(AudioMuteLedger.MUTED_MODE, pollUntil(5_000) { shell.getAudioMode(SETTINGS)?.takeIf { it == AudioMuteLedger.MUTED_MODE } })
+        assertEquals(AudioMuteLedger.MUTED_MODE, pollUntil(5_000) { shell.getAudioMode(clock)?.takeIf { it == AudioMuteLedger.MUTED_MODE } })
         record.writeText(prior.toString())
         // 进程内放到后台的自杀命令不会执行(随测试的 shell 会话一起结束),只能由外面结束:
         // 看到记录文件出现后在开发机上跑 adb shell am force-stop <包名>。等不到就清掉记录、按失败收尾

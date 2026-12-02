@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">Automático</string>
     <string name="phone_transport_wireless">Depuração sem fio</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">Não deu para concluir automaticamente. Faça manualmente.</string>
+    <string name="phone_success_note_local">Mantenha a depuração USB ativada. Até o telefone reiniciar, o Mika reinicia o assistente sozinho se ele parar ou depois de uma atualização do Mika, sem cabo. Depois de reiniciar, abra o Mika, conecte o cabo e execute o comando de novo.</string>
+    <string name="phone_usage_note_local">O assistente integrado do Mika foi iniciado com o comando de início por USB, que também abriu a porta adb local do telefone, e você permitiu que o Mika a usasse. Até o telefone reiniciar, o Mika reinicia o assistente sozinho se ele parar ou depois de uma atualização do Mika, sem computador. Mantenha a “Depuração USB” (em Opções do desenvolvedor) ativada; desativá-la interrompe o controle do telefone. Reiniciar o telefone fecha a porta: abra o Mika, conecte o cabo e execute o comando de início de novo (você pode copiá-lo em “Configurar controle do telefone”).</string>
+    <string name="phone_intro_short">Pareie uma vez e o Mika se conecta sozinho daí em diante, sem computador.</string>
+    <string name="phone_progress">Passo %1$d de %2$d</string>
+    <string name="phone_a11y_skip_manual">Pular e configurar eu mesmo</string>
+    <string name="phone_dev_manual">Vou fazer eu mesmo</string>
+    <string name="phone_trouble">Problemas?</string>
+    <string name="phone_trouble_dev">Não acha “Número da versão”? Veja em Sobre o telefone › Informações do software</string>
+    <string name="phone_trouble_lock">Se pedir para confirmar o bloqueio de tela, digite normalmente</string>
+    <string name="phone_trouble_usb_ok">Toque em “OK” quando perguntar</string>
+    <string name="phone_trouble_usb_cable">Não precisa de cabo; ativada, o Mika funciona sem Wi-Fi</string>
+    <string name="phone_trouble_a11y_overlay">“Um app está ocultando uma solicitação de permissão”? Feche janelas flutuantes ou balões de outros apps</string>
+    <string name="phone_trouble_wireless_allow">Quando perguntar, escolha “Permitir” e marque “Sempre permitir nesta rede”</string>
+    <string name="phone_trouble_wireless_wifi">Não precisa de internet, só do Wi-Fi</string>
+    <string name="phone_success_sub">Agora o Mika pode usar apps por você</string>
 </resources>

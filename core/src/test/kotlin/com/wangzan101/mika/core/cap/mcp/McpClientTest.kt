@@ -356,6 +356,27 @@ class McpClientTest {
         assertEquals(10, result.observations.single().text.length)
     }
 
+    @Test fun audioAndResourceLinkContentGetPlaceholdersLikeImages() {
+        fun only(item: String) = mcpToolResult(Json.parseToJsonElement("""{"content":[$item]}""").jsonObject)
+        val audio = only("""{"type":"audio","data":"AAAA","mimeType":"audio/wav"}""")
+        assertFalse(audio.isError)
+        assertEquals("[audio: audio/wav]", audio.text)
+        assertEquals("[audio]", only("""{"type":"audio","data":"AAAA"}""").text)
+        val link = only("""{"type":"resource_link","uri":"file:///r.txt","name":"r.txt"}""")
+        assertFalse(link.isError)
+        assertEquals("[resource_link: file:///r.txt]", link.text)
+    }
+
+    @Test fun placeholderOnlyContentStillCarriesStructuredContent() {
+        fun result(items: String) = mcpToolResult(Json.parseToJsonElement(
+            """{"content":[$items],"structuredContent":{"k":1}}""").jsonObject).text
+        assertEquals("[audio: audio/wav]\n{\"k\":1}", result("""{"type":"audio","data":"AAAA","mimeType":"audio/wav"}"""))
+        assertEquals("[resource_link: file:///r.txt]\n{\"k\":1}", result("""{"type":"resource_link","uri":"file:///r.txt","name":"r.txt"}"""))
+        assertEquals("[image: image/png]\n{\"k\":1}", result("""{"type":"image","data":"AAAA","mimeType":"image/png"}"""))
+        // 有正文时照旧只给正文,占位说明各占一行
+        assertEquals("found\n[audio: audio/wav]", result("""{"type":"text","text":"found"},{"type":"audio","data":"AAAA","mimeType":"audio/wav"}"""))
+    }
+
     @Test fun unattendedExternalMcpCallIsNotAskedAndNotCalledByTheJudge() = runBlocking {
         val endpoint = FakeEndpoint().apply {
             offered = listOf(McpToolDescriptor("send", "Send", buildJsonObject { put("type", "object") },

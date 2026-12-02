@@ -114,7 +114,7 @@ internal object ScheduleTask : AgentTool {
                 } ?: return ToolExecution(okObj { put("changed", false); put("reason", "plan_not_found") })
                 val updated = edited.plan
                 val saved = edited.scheduled
-                return ToolExecution(okObj {
+                return ToolExecution(committed = true, content = okObj {
                     put("changed", true); put("triggerId", id); put("enabled", updated.enabled)
                     put("nextAt", Instant.ofEpochMilli(updated.nextAtMs).toString())
                     put("upcoming", buildJsonArray { upcoming(updated, System.currentTimeMillis(), 3).forEach { add(JsonPrimitive(Instant.ofEpochMilli(it).toString())) } })
@@ -135,7 +135,8 @@ internal object ScheduleTask : AgentTool {
                 }
                 else -> return ToolExecution(okObj { put("changed", false); put("reason", "invalid_op") })
             }
-            return ToolExecution(okObj {
+            // 立即跑一次(run_now)只是让计划现在开跑,不是改了计划本身
+            return ToolExecution(committed = changed && op != "run_now", content = okObj {
                 put("changed", changed)
                 // 计划在、却没改成:只有恢复认领过(跑过或正在跑)的一次性计划会这样
                 if (!changed) put("reason", if (op == "resume" && admin.list(thread).any { it.id == id }) "already_ran" else "plan_not_found")
@@ -167,6 +168,11 @@ internal object ScheduleTask : AgentTool {
                 nextCalendarAt(clocks, zone, days, maxOf(System.currentTimeMillis(), (firstMs ?: 0) - 1))
             }
         }.getOrElse { return ToolExecution(okObj { put("scheduled", false); put("reason", "invalid_time") }) }
+        // 一次性计划的时间已过就拒绝,和 reschedule、手动编辑、外部广播一致;否则存下后马上执行。
+        // 固定间隔的照收:模型常把 `at` 填成现在表示「从现在开始每 N 分钟」,马上跑第一次正是用户要的
+        if (clocks == null && interval == null && at <= System.currentTimeMillis()) return ToolExecution(okObj {
+            put("scheduled", false); put("reason", "time_not_future")
+        })
         val condition = a.str("condition", max = 2000)
         val reminder = a.str("reminder", max = 2000)
         if (reminder != null && condition != null) return ToolExecution(okObj {
@@ -195,7 +201,7 @@ internal object ScheduleTask : AgentTool {
             put("scheduled", false); put("reason", "unavailable")
         })
         val saved = create(trigger)
-        return ToolExecution(okObj {
+        return ToolExecution(committed = true, content = okObj {
             put("scheduled", true); put("triggerId", trigger.id); put("atMs", at)
             if (!saved.onTime) {
                 put("exactAlarm", false)

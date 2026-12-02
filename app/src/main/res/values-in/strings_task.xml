@@ -20,6 +20,7 @@
     <string name="gate_finish_app">“%1$s” memerlukan Anda di layar. Ketuk Lanjutkan setelah selesai</string>
     <string name="gate_finish_unknown">Aplikasi yang baru dibuka memerlukan Anda di layar. Ketuk Lanjutkan setelah selesai</string>
     <string name="gate_moved_away">Anda membuka aplikasi ini. Ketuk Lanjutkan setelah selesai</string>
+    <string name="gate_moved_away_gave_up">Anda membuka aplikasi ini. Tidak ada yang menekan Lanjutkan selama %1$d menit, jadi tugas dihentikan.</string>
     <string name="gate_move_back_failed">Gagal memindahkan aplikasi kembali ke layar Mika. Ketuk Lanjutkan untuk mencoba lagi</string>
     <string name="gate_shell_down">Kontrol ponsel terputus. Ketuk Lanjutkan setelah tersambung kembali (atau perbaiki di Pengaturan)</string>
     <plurals name="queue_ahead">

@@ -111,6 +111,8 @@ fun ChatDrawer(
     onCreateApp: (() -> Unit)? = null,
     miniApps: List<MiniAppSummary> = emptyList(),
     onOpenMiniApp: ((String) -> Unit)? = null,
+    /** 创建区内的已安装小应用入口。 */
+    officialMiniApps: (@Composable () -> Unit)? = null,
     mainSelected: Boolean = false,
     mainRunning: Boolean = false,
 ) {
@@ -126,6 +128,7 @@ fun ChatDrawer(
     val showDestinations = !selecting && !searchActive && !archivedView &&
         (onOpenTasks != null || onOpenLibrary != null || onOpenBrowser != null || onCreateApp != null)
     val openMiniApp = onOpenMiniApp?.takeUnless { selecting || miniApps.isEmpty() }
+    val installedAppsRow = officialMiniApps?.takeUnless { selecting }
     Column(
         modifier.fillMaxHeight().then(if (permanent) Modifier else Modifier.widthIn(max = DrawerWidth)).fillMaxWidth()
             .background(containerColor)
@@ -159,6 +162,7 @@ fun ChatDrawer(
             searchActive -> "h-search"
             showDestinations -> "destinations"
             openMiniApp != null -> "miniapp-${miniApps.first().id}"
+            installedAppsRow != null -> "official-miniapps"
             mainRunning || sections.running.isNotEmpty() -> "h-running"
             sections.pinned.isNotEmpty() -> "h-pinned"
             sections.recent.isNotEmpty() -> "h-recent"
@@ -228,6 +232,11 @@ fun ChatDrawer(
                             emoji = app.emoji,
                             onClick = { openMiniApp(app.id) },
                         )
+                    }
+                }
+                if (installedAppsRow != null) {
+                    item("official-miniapps") {
+                        Column(Modifier.padding(horizontal = 12.dp)) { installedAppsRow() }
                     }
                 }
                 if (onOpenMain != null && (sections.running.isNotEmpty() || sections.pinned.isNotEmpty() || sections.recent.isNotEmpty())) {

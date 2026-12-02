@@ -1,10 +1,12 @@
 package com.wangzan101.mika.cap.phone.a11y
 
+import com.wangzan101.mika.core.tool.StepTimer
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -112,6 +114,24 @@ class AndroidScreen(
     /** 最近一次 launch_app 成功打开的包,用于判断是否被切走。 */
     @Volatile internal var targetPackage: String? = null
 
+    /** 任务最近一次开始改动屏幕的动作的时刻(uptime 毫秒);用来分清屏上新冒出来的 App 是任务打开的还是用户点开的。 */
+    @Volatile var agentActAt = 0L
+
+    /**
+     * Mika 屏上最上面换成了 [t],是不是用户在主屏上点开的(点了通知、桌面图标):用户这一下点在任务上一个动作之后、就在刚才,
+     * 冒出来的又不是任务正在用的 App、不是从它那里挪回来的、也不是 Mika 自己。这种 App 该开在用户的主屏上(见 [sendToMain])。
+     */
+    fun openedByUser(t: TargetApp): Boolean {
+        val tap = ScreenAccessibility.lastMainTapAt
+        if (tap == 0L || tap < agentActAt || SystemClock.uptimeMillis() - tap > USER_OPEN_WINDOW_MS) return false
+        val target = _target.value
+        return t.packageName != a11y.packageName && t.packageName != targetPackage && t.packageName != target?.packageName &&
+            t.taskId != target?.taskId && t.taskId !in spill.adopted
+    }
+
+    /** 把用户点开、却落在 Mika 屏上的 App 挪回用户主屏;挪成了返回 true。 */
+    fun sendToMain(t: TargetApp): Boolean = t.taskId >= 0 && runCatching { shell.moveTask(t.taskId, Display.DEFAULT_DISPLAY) }.getOrDefault(false)
+
     /** 最近一次打开 App 时系统问「打开哪一个」的那个窗口所在的包:它在前台不算被切走。 */
     @Volatile internal var chooserPackage: String? = null
 
@@ -141,15 +161,16 @@ class AndroidScreen(
     suspend fun accessPackages(): List<String?> = capture.accessPackages()
     suspend fun ensureDisplay() { capture.ensureDisplay() }
 
-    override suspend fun snapshot(): ScreenSnapshot = capture.snapshot()
-    override suspend fun peek(): ScreenSnapshot = capture.peek()
+    // 读屏、截图、认字的耗时记进这一步的计时(见 StepTimer;等界面里的不另记)
+    override suspend fun snapshot(): ScreenSnapshot = StepTimer.measure(StepTimer.Part.Read) { capture.snapshot() }
+    override suspend fun peek(): ScreenSnapshot = StepTimer.measure(StepTimer.Part.Read) { capture.peek() }
     internal suspend fun smsSnapshot(register: Boolean): ScreenSnapshot = capture.smsSnapshot(register)
     internal fun foregroundTaskPackage(): String? = capture.foregroundTaskPackage()
     fun foregroundApps(): Flow<TargetApp> = capture.foregroundApps()
-    override suspend fun screenshotPng(): ByteArray? = capture.screenshotPng()
+    override suspend fun screenshotPng(): ByteArray? = StepTimer.measure(StepTimer.Part.Shot) { capture.screenshotPng() }
     internal fun frameServable(): Boolean = capture.frameServable()
     internal suspend fun awaitFrameAfter(startedAt: Long) = capture.awaitFrameAfter(startedAt)
-    override suspend fun readVisibleText(): List<VisibleTextLine>? = capture.readVisibleText()
+    override suspend fun readVisibleText(): List<VisibleTextLine>? = StepTimer.measure(StepTimer.Part.Ocr) { capture.readVisibleText() }
     override suspend fun frameGrid(): FrameGrid? = capture.frameGrid()
     private val splash = SplashScan(this)
     override suspend fun skipScan(thorough: Boolean, ids: List<String>): com.wangzan101.mika.core.screen.uistate.SkipScan? = splash.scan(thorough, ids)
@@ -225,6 +246,9 @@ class AndroidScreen(
     internal val opening = AppOpening(this)
 
     override suspend fun openApp(packageName: String, cold: Boolean): ActionResult = opening.openApp(packageName, cold)
+    private val handoff = UserAppHandoff(this)
+    override suspend fun takeUserApp(): ActionResult = handoff.adopt()
+    override suspend fun presentToUser(): ActionResult = handoff.present()
     override suspend fun openAppCopy(packageName: String, userId: Int, cold: Boolean): ActionResult = opening.openAppCopy(packageName, userId, cold)
     override suspend fun awaitAppFree(packageName: String, userId: Int?, timeoutMs: Long): AppWait = opening.awaitAppFree(packageName, userId, timeoutMs)
     override suspend fun shareText(packageName: String, text: String): ActionResult = opening.shareText(packageName, text)
@@ -366,7 +390,7 @@ class AndroidScreen(
         val w = spill.armSpillWatch()
         val changed = withEventClock { clock ->
             clock.mark()
-            if (action()) {
+            if (StepTimer.measure(StepTimer.Part.Gesture) { action() }) {
                 val retry: (suspend () -> Boolean)? = if (backup != null) {
                     {
                         if (!handedOver() && ScreenReader.topPackage(windows()) == beforePkg && textInput.imeBounds() == beforeIme) {
@@ -424,7 +448,7 @@ class AndroidScreen(
         beforeTree: Long,
         beforeFrame: IntArray?,
         fallback: (suspend () -> Boolean)? = null,
-    ): Boolean =
+    ): Boolean = StepTimer.settle {
         ChangeWait.awaitStableChange(
             now = SystemClock::uptimeMillis,
             sleep = { delay(it) },
@@ -434,6 +458,7 @@ class AndroidScreen(
             beforeFrame = beforeFrame,
             fallback = fallback,
         )
+    }
 
     /** 前台不是目标 App、也不是它调起的系统页面或系统选择器时,返回当前前台包名及是否由目标 App 打开。 */
     internal fun switchedTo(): AppSwitch.Switch? {
@@ -557,7 +582,9 @@ class AndroidScreen(
         fun quietForMs() = SystemClock.uptimeMillis() - last.get()
 
         /** 等到连续 [quietMs] 没有界面事件;[capMs] 内等到返回 true。 */
-        suspend fun awaitQuiet(quietMs: Long, capMs: Long): Boolean {
+        suspend fun awaitQuiet(quietMs: Long, capMs: Long): Boolean = StepTimer.settle { quiet(quietMs, capMs) }
+
+        private suspend fun quiet(quietMs: Long, capMs: Long): Boolean {
             val deadline = SystemClock.uptimeMillis() + capMs.coerceAtLeast(0)
             while (true) {
                 val now = SystemClock.uptimeMillis()
@@ -586,6 +613,8 @@ class AndroidScreen(
         const val TAG = "MikaScreen"
         /** 动作开始后多久之内主屏冒出来的任务算这个动作开出来的。 */
         const val SPILL_WINDOW_MS = 6_000L
+        /** 用户在主屏上点了之后多久内 Mika 屏上冒出来的 App 算用户点开的。 */
+        const val USER_OPEN_WINDOW_MS = 3_000L
         /**
          * 窗口的宽、高都至少有主屏的这么多才算整屏的页面;比这小的是对话框、底部弹层一类。
          * 留得宽一些:状态栏、导航栏、挖孔会让整屏 App 的窗口也比屏小一截,横屏时导航栏还在侧边。

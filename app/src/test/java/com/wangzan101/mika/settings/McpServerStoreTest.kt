@@ -8,6 +8,8 @@ import com.wangzan101.mika.core.cap.mcp.McpStdioLauncher
 import com.wangzan101.mika.core.cap.mcp.McpStdioProcess
 import com.wangzan101.mika.core.run.ResourceScope
 import com.wangzan101.mika.core.workspace.SandboxTree
+import com.wangzan101.mika.i18n.ResFileTexts
+import com.wangzan101.mika.i18n.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -49,6 +51,21 @@ class McpServerStoreTest {
     }
 
     private fun store() = McpServerStore(tmp.root, ReverseCipher(), OkHttpClient())
+
+    @Test fun oauthCallbackPageFollowsUiLanguage() {
+        val prev = UiText.source
+        try {
+            UiText.source = ResFileTexts.english
+            val s = store()
+            assertTrue(s.oauthPage(true).contains("Sign-in complete. You can return to Mika."))
+            assertTrue(s.oauthPage(false).contains("Sign-in failed. Return to Mika and try again."))
+            assertFalse(Regex("[\\u4e00-\\u9fff]").containsMatchIn(s.oauthPage(true) + s.oauthPage(false)))
+            UiText.source = ResFileTexts.chinese
+            assertTrue(s.oauthPage(true).contains("登录成功"))
+        } finally {
+            UiText.source = prev
+        }
+    }
 
     @Test fun addsKeepsAndEncryptsToken() {
         val s = store()
@@ -319,6 +336,34 @@ class McpServerStoreTest {
         assertTrue(s.add(McpServerConfig(name = "local", url = "", transport = "stdio", command = "python3 /root/server.py")).isSuccess)
         assertTrue(s.add(McpServerConfig(name = "bad", url = "", transport = "stdio", command = " ")).isFailure)
         assertTrue(s.add(McpServerConfig(name = "bad", url = "", transport = "stdio", command = "a\nb")).isFailure)
+    }
+
+    @Test fun timeoutRangeFollowsTransport() {
+        val s = store()
+        fun remote(timeoutSec: Int, transport: String = "streamable-http") =
+            McpServerConfig(name = "r", url = "https://example.com/mcp", transport = transport, timeoutSec = timeoutSec)
+        val local = McpServerConfig(name = "l", url = "", transport = "stdio", command = "python3 /root/server.py")
+        assertEquals(null, s.validate(remote(600)))
+        assertNotNull("http 900 s", s.validate(remote(900)))
+        assertNotNull("http-sse 900 s", s.validate(remote(900, transport = "http-sse")))
+        assertNotNull("http 0 s", s.validate(remote(0)))
+        assertEquals(null, s.validate(local.copy(timeoutSec = 3600)))
+        assertNotNull("stdio 3601 s", s.validate(local.copy(timeoutSec = 3601)))
+        assertTrue(s.add(remote(900)).isFailure)
+        assertTrue(s.servers.value.isEmpty())
+    }
+
+    @Test fun storedConfigWithOutOfRangeTimeoutStillLoads() = runBlocking {
+        val id = "old-timeout"
+        File(tmp.root, "mcp-servers.json").writeText("""[{"id":"$id","name":"Old","url":"https://old.example/mcp","timeoutSec":900}]""")
+        val s = store()
+        val config = s.servers.value.single()
+        assertEquals(900, config.timeoutSec)
+        // 旧配置照常读出、可以停用;测试连接按校验规则报错,不发请求
+        s.setEnabled(id, false)
+        assertEquals(false, s.servers.value.single().enabled)
+        val tested = s.test(config)
+        assertTrue(tested.exceptionOrNull()?.message.orEmpty(), tested.exceptionOrNull()?.message.orEmpty().contains("1..600"))
     }
 
     @Test fun oauthTokensAreEncryptedAndSurviveRestart() {

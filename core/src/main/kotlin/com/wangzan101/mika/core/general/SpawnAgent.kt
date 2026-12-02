@@ -6,6 +6,7 @@ import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
 import com.wangzan101.mika.core.screen.observation.Trust
 import com.wangzan101.mika.core.screen.observation.Untrusted
+import com.wangzan101.mika.core.miniapp.MINIAPP
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.Attendance
@@ -97,8 +98,9 @@ internal object SpawnAgent : AgentTool {
                                format: String?, steps: Int, limit: Int, parallelChild: Boolean = false): ToolExecution {
         val child = RunSpec(RunId(UUID.randomUUID().toString()), goal, parent.threadId,
             provenance = RunProvenance(RunOrigin.Child, Attendance.Unattended),
-            capabilities = setOf("web", "sandbox"), readOnly = true, parent = parent.id, stepBudget = steps,
-            parallelChild = parallelChild)
+            // 小应用只读(只剩 miniapp_open、miniapp_query);数据来源的 Run 派出的子任务也只能看它那一个小应用(设计稿 §10.1)
+            capabilities = setOf("web", "sandbox", MINIAPP), readOnly = true, parent = parent.id, stepBudget = steps,
+            parallelChild = parallelChild, miniappScope = parent.miniappScope)
         val result = host.spawn(child, format)
         val text = result.text.take(limit)
         return ToolExecution(buildJsonObject {

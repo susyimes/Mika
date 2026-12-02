@@ -1,6 +1,8 @@
 package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.core.proactive.ProactiveCall
+import com.wangzan101.mika.core.miniapp.PageValues
+import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
@@ -289,6 +291,29 @@ class ProviderStoreTest {
         }
     }
 
+    /**
+     * 真接线:小应用页面填进目标的值存的是原字加看不见的标记,只在发给服务商的这一处包成不可信数据;
+     * 用 store 建的哪个模型都一样,发出去的请求里没有标记字符。
+     */
+    @Test fun pageValuesAreWrappedOnlyOnTheWayToTheProvider() = runTest {
+        val server = MockWebServer().also { it.start() }
+        try {
+            server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"choices":[{"message":{"content":"ok"}}]}"""))
+            val s = ProviderStore(tmp.root, AesGcmKeyCipher { key }, userAgent = "Mika/1.2.3")
+            val c = cfg("page-x").copy(baseUrl = server.url("/v1").toString().trimEnd('/'))
+            s.saveAsMain(c, "sk-a")
+            val asked = "查 " + PageValues.mark("牛奶") + " 的价格"
+            s.modelForConfig(c.id)!!.complete("s", listOf(Message(Role.User, listOf(Part.Text(asked)), Author.User)), emptyList())
+            val body = server.takeRequest().body.readUtf8()
+            val wrapped = kotlinx.serialization.json.JsonPrimitive("查 " + Untrusted.wrap("牛奶", PageValues.SOURCE) + " 的价格").toString()
+            assertTrue(body, wrapped in body)
+            assertFalse(body, PageValues.OPEN in body || PageValues.CLOSE in body)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun mainFallbackRejectsSlotAtMax() {
         // 位子只有 0..MAX-1(UI 也只显示这些):slot == MAX 要拒(MK-1 B-D3)。
         val s = store()
@@ -511,6 +536,19 @@ class ProviderStoreTest {
         assertEquals(saved, reloaded.provider(first.id)!!.contextSettings["m1"])
         reloaded.modelFor(ModelRole.Main)
         assertEquals(600, setups.last().readTimeoutSeconds)
+    }
+
+    /** 小应用 ai 的静默上限按实际用的模型来：没配读超时是默认的 120 秒，配了就是配的那个；没模型就没有。 */
+    @Test fun readTimeoutForARoleFollowsTheModelItResolvesTo() {
+        val s = store()
+        assertNull(s.readTimeoutMsFor(ModelRole.Main))
+        val first = connected(s)
+        s.use(ModelRole.Main, first.id, "m1", none)
+        assertEquals(120_000L, s.readTimeoutMsFor(ModelRole.Main))
+        assertTrue(s.setModelContext(s.configFor(ModelRole.Main)!!.id, ModelContextSettings(readTimeoutSeconds = 600)))
+        assertEquals(600_000L, s.readTimeoutMsFor(ModelRole.Main))
+        // 轻量没单独配时跟着主模型
+        assertEquals(600_000L, s.readTimeoutMsFor(ModelRole.Light))
     }
 
     @Test fun configuredReadTimeoutAppliesToTheRealHttpClient() = runTest {

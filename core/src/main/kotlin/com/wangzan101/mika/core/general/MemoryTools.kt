@@ -142,7 +142,7 @@ internal object MemorySave : AgentTool {
                 ok {
                     put("id", c.item.id); put("kind", c.item.kind.name); put("status", c.item.status.name)
                     if (inferred) { put("inferred", true); put("note", Feedback["memory.saved_as_inferred"]) }
-                }
+                }.committing()
             },
             onFailure = { e ->
                 when ((e as? MemoryRejected)?.code) {
@@ -229,7 +229,7 @@ internal object MemoryEdit : AgentTool {
                         is Change.Forgot -> put("deleted", true)
                         else -> Unit
                     }
-                }
+                }.committing()
             },
             onFailure = { e ->
                 when ((e as? MemoryRejected)?.code) {

@@ -10,4 +10,7 @@
     <string name="chat_model_unavailable">Esta opção não está mais disponível; a próxima tarefa seguirá as configurações.</string>
     <string name="chat_model_switch">Alterar o modelo principal</string>
     <string name="chat_model_reset">Usar padrão</string>
+    <string name="chat_thinking_switch">Nível de raciocínio</string>
+    <string name="chat_thinking_title">Nível de raciocínio desta conversa</string>
+    <string name="chat_thinking_note">Vale para a próxima tarefa desta conversa. Ao seguir as configurações, usa o nível do modelo principal.</string>
 </resources>

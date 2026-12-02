@@ -13,6 +13,10 @@ object Untrusted {
     /** 套上标记;空的原样返回。 */
     fun wrap(text: String): String = if (text.isEmpty()) text else "$OPEN\n" + text.replace(CLOSE, "<\\/untrusted>") + "\n$CLOSE"
 
+    /** 套上带出处的标记 `<untrusted source="…">`(小应用的查询结果这类);空的原样返回。 */
+    fun wrap(text: String, source: String): String =
+        if (text.isEmpty()) text else "<untrusted source=\"${source.replace("\"", "&quot;")}\">\n" + text.replace(CLOSE, "<\\/untrusted>") + "\n$CLOSE"
+
     /** 包裹后的整个字段仍须满足工具声明的长度上限。 */
     fun wrapWithin(text: String, maxChars: Int): String {
         require(maxChars >= OVERHEAD)

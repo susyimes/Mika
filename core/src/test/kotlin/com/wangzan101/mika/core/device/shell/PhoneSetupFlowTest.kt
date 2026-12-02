@@ -403,13 +403,15 @@ class PhoneSetupFlowTest {
     /** 助手在运行:成功,无线调试和配对两步记作跳过,哪儿都不提无线调试。 */
     @Test
     fun usbStartedHelperRunningIsSuccessWithWirelessStepsSkipped() {
-        val v = PhoneSetupFlow.view(usbOnly.copy(status = BuiltinShellStatus.Running))
-        assertEquals(SetupPhase.Success, v.phase)
-        assertEquals(StepMark.Skipped, v.marks[SetupStep.WirelessDebugging])
-        assertEquals(StepMark.Skipped, v.marks[SetupStep.PairingCode])
-        assertEquals(StepMark.Done, v.marks[SetupStep.Connect])
-        assertEquals(HelperRestart.UsbCommand, v.restart)
-        assertFalse(v.usbFallback)
+        for (restart in listOf(HelperRestart.UsbCommand, HelperRestart.LocalPort)) {
+            val v = PhoneSetupFlow.view(usbOnly.copy(status = BuiltinShellStatus.Running, restart = restart))
+            assertEquals(SetupPhase.Success, v.phase)
+            assertEquals(StepMark.Skipped, v.marks[SetupStep.WirelessDebugging])
+            assertEquals(StepMark.Skipped, v.marks[SetupStep.PairingCode])
+            assertEquals(StepMark.Done, v.marks[SetupStep.Connect])
+            assertEquals(restart, v.restart)
+            assertFalse(v.usbFallback)
+        }
     }
 
     /** 正在交接(助手换手、App 刚起来等它来):显示正在连接,不因为无线调试关着退回那一步。 */

@@ -232,4 +232,11 @@ class PhoneHistoryTest {
         assertEquals(listOf("", "帮我回个好的"), turns.map { it.getValue("goal").jsonPrimitive.content })
         assertFalse(turns.toString().contains("张三"))
     }
+
+    /** 交给电脑的历史是原字:小应用页面值的标记去掉。 */
+    @Test fun remoteHistoryGoalDropsPageValueMarks() {
+        conversations().append("mini", Turn("查 " + com.wangzan101.mika.core.miniapp.PageValues.mark("牛奶"), "好了", "succeeded"))
+        val turns = history().turns("mini", 0, 20)!!.getValue("turns").jsonArray
+        assertEquals("查 牛奶", turns.single().jsonObject.getValue("goal").jsonPrimitive.content)
+    }
 }

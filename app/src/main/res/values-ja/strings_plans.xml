@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · 次回 %2$s</string>
     <string name="plans_condition">次の場合のみ実行: %1$s · %2$s</string>
     <string name="plans_last">前回 %1$s · %2$s</string>
+    <string name="plans_failed_reason">失敗：%1$s</string>
     <string name="plans_never_run">まだ実行されていません</string>
     <string name="plans_source_user">手動</string>
     <string name="plans_source_model">モデル</string>
@@ -133,4 +134,6 @@
     <string name="plans_preauth_call_invalid">電話番号を入力してください（7～15 桁の数字、先頭に + 可）</string>
     <string name="plans_completed_n">完了 %1$d</string>
     <string name="plans_none_completed">完了した単回タスクはまだありません</string>
+    <string name="plans_exit_after_title">スケジュールタスク完了後に Mika を終了</string>
+    <string name="plans_exit_after_sub">スケジュールタスクが終わり、ほかに実行中のタスクがなければ、Mika は終了してバックグラウンドサービス（パソコン接続や WeChat を含む）を停止します。次のスケジュールタスクは予定どおり実行されます。Mika を開くとすべて元に戻ります。</string>
 </resources>

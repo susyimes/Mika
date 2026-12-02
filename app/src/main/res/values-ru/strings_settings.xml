@@ -55,10 +55,12 @@
     <string name="settings_live_task_updates_detail">Выберите, показывать ли текущие задачи в строке состояния</string>
     <string name="settings_keep_on">Не выключать экран</string>
     <string name="settings_mute">Отключать звук используемого приложения</string>
+    <string name="settings_animations_off">Отключать анимации во время работы</string>
+    <string name="settings_animations_off_summary">Экраны переключаются быстрее, но пока идёт задача, анимации выключены на всём телефоне, в том числе в приложениях, которыми вы пользуетесь; настройки восстанавливаются после задачи</string>
     <string name="settings_pace">Темп работы</string>
-    <string name="settings_pace_fast">Быстрый</string>
+    <string name="settings_pace_fast">Быстрый (по умолчанию)</string>
     <string name="settings_pace_fast_detail">Без пауз между шагами; текст вводится сразу</string>
-    <string name="settings_pace_standard">Стандартный (по умолчанию)</string>
+    <string name="settings_pace_standard">Стандартный</string>
     <string name="settings_pace_standard_detail">Печатает как человек и ненадолго останавливается между шагами; медленнее в приложениях, которые блокируют быструю работу</string>
     <string name="settings_pace_human">Как человек</string>
     <string name="settings_pace_human_detail">Медленно в каждом приложении, перед следующим шагом читает каждый экран</string>
@@ -154,6 +156,9 @@
     <string name="skin_clear">Вернуть однотонный фон</string>
     <string name="skin_failed">Не удалось прочитать изображение</string>
     <string name="skin_change">Выбрать другое изображение</string>
+    <string name="logo_group">Логотип</string>
+    <string name="logo_reset">Вернуть стандартный логотип</string>
+    <string name="logo_about">Плавающая капсула и логотип внутри приложения будут использовать это изображение. Значок на главном экране не меняется.</string>
     <string name="skin_scrim">Затемнение изображения</string>
     <string name="skin_position">Положение изображения</string>
     <string name="skin_blur">Размытие</string>
@@ -196,6 +201,8 @@
     <string name="mcp_servers_signing_in">Ожидание входа в браузере…</string>
     <string name="mcp_servers_sign_in_ok">Вход выполнен. Нажмите «Сохранить и проверить», чтобы проверить инструменты.</string>
     <string name="mcp_servers_sign_in_failed">Не удалось войти: %1$s</string>
+    <string name="mcp_oauth_page_ok">Вход выполнен. Можно вернуться в Mika.</string>
+    <string name="mcp_oauth_page_failed">Не удалось войти. Вернитесь в Mika и повторите попытку.</string>
     <string name="mcp_servers_run_failed">Серверы MCP недоступны: %1$s</string>
     <string name="mcp_servers_status_ok">Доступно · инструментов: %1$d</string>
     <string name="mcp_servers_status_fail">Ошибка подключения: %1$s</string>
@@ -279,6 +286,8 @@
     <string name="settings_capabilities">Возможности</string>
     <string name="settings_preferences">Настройки</string>
     <string name="settings_data">Данные</string>
+    <string name="settings_keep_run_screens">Сохранять снимки экрана при выполнении</string>
+    <string name="settings_keep_run_screens_sub">В записях выполнения сохраняются экраны, которые читал Mika, чтобы задачу можно было просмотреть позже. Выключите, чтобы не сохранять их и удалить уже сохранённые.</string>
     <string name="settings_extensions">Расширения и подключения</string>
     <string name="settings_network">Сеть</string>
     <string name="settings_runtime">Среда выполнения</string>

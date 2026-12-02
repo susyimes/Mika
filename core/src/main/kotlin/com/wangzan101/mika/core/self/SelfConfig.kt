@@ -88,6 +88,6 @@ internal object SettingsSet : AgentTool {
         return ok {
             put("key", key)
             put("value", port(ctx).options().firstOrNull { it.key == key }?.value ?: value)
-        }
+        }.committing()
     }
 }

@@ -85,6 +85,7 @@
     <string name="skills_changed_lines">Baris yang berubah:</string>
     <string name="skills_get">Dapatkan keterampilan</string>
     <string name="skills_share">Bagikan keterampilan</string>
+    <string name="skills_edit_full">Edit teks lengkap</string>
     <string name="skills_import">Impor keterampilan</string>
     <string name="skills_import_hint">Masuk ke “Perlu ditinjau” dulu dan baru dipakai setelah kamu baca dan terima.</string>
     <string name="skills_import_confirm">Impor</string>
@@ -94,7 +95,4 @@
     <string name="skill_draft_pending">Draf dengan nama ini masih menunggu ditinjau. Selesaikan yang itu dulu.</string>
     <string name="market_title">Pasar keterampilan</string>
     <string name="market_source">Sumber keterampilan</string>
-    <string name="market_add">Tambahkan untuk ditinjau</string>
-    <string name="market_network_error">Gagal mengunduh. Periksa repositori dan jaringan, lalu coba lagi.</string>
-    <string name="market_invalid">Konten tidak valid atau telah berubah. Buka kembali pasar untuk memuat ulang.</string>
 </resources>

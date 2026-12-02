@@ -147,7 +147,7 @@ class CallStandbyService : Service() {
         const val CHANNEL = "mika_call_standby"
         private const val ACTION_START = "com.wangzan101.mika.calls.START_STANDBY"
         private const val EXTRA_REQUEST_ID = "standby_start_id"
-        private const val NOTIFICATION_ID = 90_118
+        internal const val NOTIFICATION_ID = 90_118
         private const val STANDBY_SETTINGS_REQUEST_CODE = 90_120
 
         /** Opens the phone page; when standby is blocked, the existing standby checklist (FlashPhone v1.1.15). */

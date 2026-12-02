@@ -107,7 +107,7 @@ fun ScreensScreen(taskState: TaskCenterState, onBack: () -> Unit, onOpenConversa
         // 每个任务的状态、屏、浏览器、做过的事各有自己的流:合起来,哪一个变了都跟着重排
         combine(list.map { run ->
             combine(run.state, run.displayId, run.webOpen, run.activities) { s, id, web, acts ->
-                ScreenRow(run.key, run.conversationId, run.goal, id, s, web = web, acted = acts.size)
+                ScreenRow(run.key, run.conversationId, run.shownGoal, id, s, web = web, acted = acts.size)
             }
         }) { it.toList() }.collect { rows = it }
     }

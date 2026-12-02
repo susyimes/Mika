@@ -245,7 +245,10 @@ internal fun ShellService.startOwnPage(displayId: Int, intent: Intent): Int {
  * [type] 是 intent 的数据类型(命令里要单独给)。
  */
 internal fun ShellService.activitiesFor(intent: Intent, type: String?): List<Pair<String, String>>? = try {
-    context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo.packageName to it.activityInfo.name }
+    // 没导出的页面查得到却启动不了(带包名查时会混进来,如淘宝的搜索结果页):当作没人接
+    context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        .filter { it.activityInfo.exported }
+        .map { it.activityInfo.packageName to it.activityInfo.name }
 } catch (t: Throwable) {
     Log.w(TAG, "queryIntentActivities failed, asking the package service", t)
     val args = ActivityQuery.args(intent.action!!, type, intent.dataString, intent.categories?.firstOrNull(), intent.`package`)

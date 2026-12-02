@@ -20,6 +20,7 @@
     <string name="gate_finish_app">يحتاجك «%1$s» أمام الشاشة. انقر على «متابعة» عند الانتهاء</string>
     <string name="gate_finish_unknown">يحتاجك التطبيق الذي فُتح للتو أمام الشاشة. انقر على «متابعة» عند الانتهاء</string>
     <string name="gate_moved_away">فتحت هذا التطبيق. انقر على «متابعة» عند الانتهاء</string>
+    <string name="gate_moved_away_gave_up">فتحت هذا التطبيق. لم ينقر أحد على «متابعة» لمدة %1$d دقيقة، لذا توقفت المهمة.</string>
     <string name="gate_move_back_failed">تعذّر نقل التطبيق إلى شاشة Mika. انقر على «متابعة» لإعادة المحاولة</string>
     <string name="gate_shell_down">انقطع اتصال التحكم بالهاتف. انقر على «متابعة» بعد إعادة الاتصال (أو أصلح الاتصال من الإعدادات)</string>
     <plurals name="queue_ahead">

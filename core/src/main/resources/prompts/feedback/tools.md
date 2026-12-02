@@ -527,7 +527,7 @@ The screen could not be captured right now.
 The vision model could not describe the screen this time: {{error}}. Read the element list instead, or try again.
 
 ## link_not_listed
-Only links from the reference notes can be opened, exactly as listed (with the same package). Use phone_launch_app and navigate instead.
+Only links from the reference notes can be opened: a listed link exactly as listed (with the same package), or a web link on an app's own website with that app's package, as the notes say. Use phone_launch_app and navigate instead.
 
 ## located_stale
 ref_expired: the screen has changed since it was located, or this located reference is unknown or expired. Locate it on the screen again.
@@ -666,3 +666,144 @@ The command hit its time limit and was stopped. Use a larger timeoutSec (up to 3
 
 ## root.truncated
 The output was clipped to its head and tail. Narrow the command (grep, head, tail, a smaller query) to see the part you need.
+
+## miniapp.none
+There are no mini apps yet.
+
+## miniapp.no_app
+There is no mini app {{id}}. Call miniapp_open without id to list the mini apps and their ids.
+
+## miniapp.no_file
+{{id}} has no file {{path}}. The card (miniapp_open with the id) lists its files; app.json is the manifest.
+
+## miniapp.file_truncated
+Only the first {{shown}} of {{total}} characters are shown. Edit this file with find-and-replace on text you have seen.
+
+## miniapp.out_of_scope
+This run only works with the mini app {{scope}}; {{id}} cannot be used here.
+
+## miniapp.no_action
+{{detail}}. Call miniapp_open with the id to see the actions this app declares.
+
+## miniapp.bad_params
+The parameters do not fit this action: {{detail}}. Nothing was written. Check the action's parameters in the card (miniapp_open with the id) and call again with corrected values; ask the user if a required value is unknown.
+
+## miniapp.not_write
+{{detail}}. Nothing was written: a script may only write through the write actions listed in its writes.
+
+## miniapp.not_query
+{{detail}}. miniapp_query only runs query and aggregate actions or read-only SQL; write actions go through miniapp_run.
+
+## miniapp.no_row
+{{detail}}. Nothing was changed. Look up the row's _id with miniapp_query first.
+
+## miniapp.no_batch
+{{detail}}. Use the undo number (batch) returned by the write you want to undo.
+
+## miniapp.already_undone
+{{detail}}. Nothing changed; do not undo it again. To bring the rows back, undo the undo with the batch number it returned.
+
+## miniapp.nothing_to_undo
+{{detail}}. Nothing was changed.
+
+## miniapp.bad_manifest
+The app's own definition is broken here: {{detail}}. Nothing was written. Tell the user; the app needs fixing before this action can work.
+
+## miniapp.sql_error
+SQLite could not run the query: {{detail}}. Check the table and column names in the card (miniapp_open with the id) and try again.
+
+## miniapp.timeout
+The query was stopped: {{detail}}.
+
+## miniapp.multiple_statements
+Not run: {{detail}}. Send one SELECT (or WITH … SELECT) and nothing after it.
+
+## miniapp.not_select
+Not run: {{detail}}. miniapp_query only reads; change data through the app's actions with miniapp_run.
+
+## miniapp.forbidden_keyword
+Not run: {{detail}}. Read-only SQL cannot use ATTACH, DETACH, PRAGMA or anything that changes data or tables.
+
+## miniapp.internal_table
+Not run: {{detail}}. Query the app's own tables listed in its card.
+
+## miniapp.paused
+Not run: {{detail}}. Tell the user this action works again once Mika is resumed.
+
+## miniapp.ask_from_mika
+This action only hands a task to Mika ({{detail}}). Do what it describes yourself, then record the result with the app's write action.
+
+## miniapp.ask_failed
+The task could not be started: {{detail}}.
+
+## miniapp.ai_failed
+The model call for this action failed: {{detail}}. Nothing was written.
+
+## miniapp.ai_bad_output
+The model's reply for this action could not be used: {{detail}}. Nothing was written.
+
+## miniapp.no_sandbox
+Not run: {{detail}}. Nothing was written; script actions need the Linux sandbox on this phone.
+
+## miniapp.script_failed
+The script failed: {{detail}}. Nothing was written.
+
+## miniapp.script_bad_output
+The script's output could not be used: {{detail}}. Nothing was written.
+
+## miniapp.script_undeclared_write
+The script tried a write it does not declare: {{detail}}.
+
+## miniapp.rejected
+The mini app refused this: {{detail}}.
+
+## miniapp.needs_confirm
+Not saved: this change would delete data:
+{{items}}
+Ask the user with ask_user whether to go ahead, saying what would be lost. Only if they agree, call miniapp_save again with the same changes and confirmDestructive: true.
+
+## miniapp.needs_confirm_unasked
+Not saved: confirmDestructive does not count until the user has answered an ask_user question about this loss. This change would delete data:
+{{items}}
+Ask the user with ask_user whether to go ahead, saying what would be lost. Only if they agree, call miniapp_save again with the same changes and confirmDestructive: true.
+
+## miniapp.destructive_item
+- {{what}} ({{rows}} rows with a value)
+
+## miniapp.invalid
+Not saved:
+{{issues}}
+Fix these and call miniapp_save again.
+
+## miniapp.conflict
+Not saved: the app is at version {{current}} now, not your baseVersion; it was changed elsewhere. Open it again with miniapp_open (and re-read any file you edit), then redo the change on version {{current}}.
+
+## miniapp.probe_failed
+Not saved: the new UI failed its test load:
+{{errors}}
+Fix the files and call miniapp_save again.
+
+## miniapp.bad_package
+Not imported: the package cannot be read: {{detail}}. A .mikaapp is a zip with app.json, meta.json and files under ui/ and scripts/ (optionally icon.png and data.db), at most 5 MB and 200 entries.
+
+## miniapp.mcp_authoring
+You are writing a Mika mini app from a computer over MCP. The guide below is written for Mika's own agent on the phone; read its tool names as the MCP tools: miniapp_save is mika_miniapp_save (same arguments), miniapp_open is mika_miniapp_open, miniapp_query is mika_miniapp_query, miniapp_run is mika_miniapp_run, and ask_user means asking your user. Results and error messages from mika_miniapp_save use the same names.
+- Create: mika_miniapp_save without id, with the whole manifest and every file as {path, content}. Each example below is a complete, valid set of save arguments.
+- Change: mika_miniapp_open with the id gives the card with the current version and files; with file it gives that file in full. Then mika_miniapp_save with id, baseVersion and manifestPatch and/or file edits. Each save is a new version the user can roll back on the phone.
+- When a save reports data loss (miniapp_needs_confirm), ask your user; only if they agree, save again with confirmDestructive: true.
+- mika_miniapp_import installs a whole .mikaapp package (base64) as a new mini app.
+- One request carries at most 256 KB, base64 included.
+
+## miniapp.feeds_off
+Data sources still off: {{feeds}}. They do nothing until switched on, and only the user can switch them on: open the mini app, then its menu → Data sources, and turn each one on. You cannot switch them on, not through any tool, the phone's settings or the screen, so do not try. When the user wants one on, tell them where to tap.
+
+## miniapp.feeds_off_notification
+Data sources still off: {{feeds}}. They do nothing until switched on, and only the user can switch them on: open the mini app, then its menu → Data sources, and turn each one on. A notification source also needs Mika's notification access (the same sheet has a button for it), and the user can pick there which apps to read. You cannot switch them on or grant access, not through any tool, the phone's settings or the screen, so do not try. When the user wants one on, tell them where to tap.
+
+## miniapp.feed_goal
+{{goal}}
+
+When you have the value, call miniapp_run on app {{id}} action {{then}} with its parameters. If you cannot get it, say why and do not write anything.
+
+## miniapp.item
+- {{text}}

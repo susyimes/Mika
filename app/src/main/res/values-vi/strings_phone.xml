@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">Tự động</string>
     <string name="phone_transport_wireless">Gỡ lỗi qua Wi-Fi</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">Không tự hoàn tất được. Hãy làm thủ công.</string>
+    <string name="phone_success_note_local">Hãy giữ gỡ lỗi USB bật. Cho đến khi khởi động lại điện thoại, nếu trợ lý dừng hoặc sau khi cập nhật Mika, Mika sẽ tự khởi động lại trợ lý mà không cần cáp. Sau khi khởi động lại, hãy mở Mika, cắm cáp và chạy lại lệnh.</string>
+    <string name="phone_usage_note_local">Trợ lý tích hợp của Mika được khởi động bằng lệnh khởi động qua USB; lệnh này cũng mở cổng adb cục bộ của điện thoại và bạn đã cho phép Mika dùng cổng đó. Cho đến khi khởi động lại điện thoại, nếu trợ lý dừng hoặc sau khi cập nhật Mika, Mika sẽ tự khởi động lại trợ lý mà không cần máy tính. Hãy giữ \"Gỡ lỗi USB\" (trong Tùy chọn cho nhà phát triển) bật; tắt đi thì điều khiển điện thoại sẽ dừng. Khởi động lại điện thoại sẽ đóng cổng: mở Mika, cắm cáp và chạy lại lệnh khởi động (có thể sao chép trong \"Thiết lập điều khiển điện thoại\").</string>
+    <string name="phone_intro_short">Ghép nối một lần, sau đó Mika tự kết nối, không cần máy tính.</string>
+    <string name="phone_progress">Bước %1$d/%2$d</string>
+    <string name="phone_a11y_skip_manual">Bỏ qua, tự thiết lập</string>
+    <string name="phone_dev_manual">Tôi tự làm</string>
+    <string name="phone_trouble">Gặp sự cố?</string>
+    <string name="phone_trouble_dev">Không thấy “Số bản dựng”? Thử Giới thiệu về điện thoại › Thông tin phần mềm</string>
+    <string name="phone_trouble_lock">Nếu được yêu cầu xác minh khóa màn hình, hãy nhập như bình thường</string>
+    <string name="phone_trouble_usb_ok">Nhấn “OK” khi được hỏi</string>
+    <string name="phone_trouble_usb_cable">Không cần cáp; khi bật, Mika vẫn chạy khi không có Wi-Fi</string>
+    <string name="phone_trouble_a11y_overlay">“Một ứng dụng đang che khuất yêu cầu cấp quyền”? Đóng cửa sổ nổi hoặc bong bóng của ứng dụng khác</string>
+    <string name="phone_trouble_wireless_allow">Khi được hỏi, chọn “Cho phép” và đánh dấu “Luôn cho phép trên mạng này”</string>
+    <string name="phone_trouble_wireless_wifi">Không cần internet, chỉ cần Wi-Fi</string>
+    <string name="phone_success_sub">Giờ Mika có thể dùng ứng dụng thay bạn</string>
 </resources>

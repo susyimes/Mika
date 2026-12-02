@@ -215,4 +215,28 @@ class FileTriggerStoreTest {
         assertEquals(1, sidecar.corruptCopies().size)
         assertEquals(emptyList<File>(), file.corruptCopies())
     }
+    @Test fun miniAppFeedFieldsRoundTripThroughTheSidecarOnly() {
+        val file = Files.createTempDirectory("trigger-miniapp").resolve("triggers.json").toFile()
+        val plan = TriggerDefinition("feed-1", "conv", "看现价", 1_000, intervalMs = 3_600_000,
+            source = TriggerSource.User, miniappId = "price-8c21", miniappFeed = "daily")
+        FileTriggerStore(file).upsert(plan)
+
+        assertEquals(plan, FileTriggerStore(file).get("feed-1"))
+        // 主文件不带新字段：旧版本（不认识的键会整份读不出来）照样能读
+        assertEquals(false, file.readText().contains("miniapp"))
+        assertEquals(null, Json.decodeFromString<TriggerSnapshot>(file.readText()).triggers.single().miniappId)
+    }
+
+    @Test fun plansWrittenBeforeMiniAppsStillLoad() {
+        val file = Files.createTempDirectory("trigger-old").resolve("triggers.json").toFile()
+        // 旧版本写的：主文件加一份没有小应用字段的扩展状态
+        val old = TriggerDefinition("plain", "conv", "提醒", 1_000, reminderText = "喝水")
+        file.writeText(Json.encodeToString(TriggerSnapshot.serializer(), TriggerSnapshot(listOf(old), emptyList())))
+        File(file.parentFile, file.name + ".conditions").writeText("""{"states":{"plain":{"source":"User"}}}""")
+
+        val restored = FileTriggerStore(file).get("plain")!!
+        assertEquals(old.copy(source = TriggerSource.User), restored)
+        assertEquals(null, restored.miniappId)
+        assertEquals(null, restored.miniappFeed)
+    }
 }

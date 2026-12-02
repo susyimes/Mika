@@ -209,4 +209,20 @@
     <string name="phone_transport_auto">Auto</string>
     <string name="phone_transport_wireless">Wireless debugging</string>
     <string name="phone_transport_shizuku">Shizuku</string>
+    <string name="phone_assist_failed">Couldn’t finish automatically. Please do it yourself.</string>
+    <string name="phone_success_note_local">Keep USB debugging on. Until the phone restarts, Mika restarts the helper by itself if it stops or after Mika updates — no cable needed. After a phone restart, open Mika once, plug in and run the command again.</string>
+    <string name="phone_usage_note_local">Mika’s built-in helper was started with the USB start command, which also opened this phone’s local adb port, and you allowed Mika on it. Until the phone restarts, Mika restarts the helper by itself if it stops or after Mika updates, without a computer. Keep “USB debugging” (in Developer options) on; turning it off stops phone control. A phone restart closes the port: open Mika, plug in and run the start command again (you can copy it in “Set up phone control”).</string>
+    <string name="phone_intro_short">Pair once and Mika connects by itself from then on — no computer needed.</string>
+    <string name="phone_progress">Step %1$d of %2$d</string>
+    <string name="phone_a11y_skip_manual">Skip, set up myself</string>
+    <string name="phone_dev_manual">I’ll do it myself</string>
+    <string name="phone_trouble">Having trouble?</string>
+    <string name="phone_trouble_dev">Can’t find “Build number”? Try About phone › Software information</string>
+    <string name="phone_trouble_lock">If asked to verify your screen lock, enter it as usual</string>
+    <string name="phone_trouble_usb_ok">Tap “OK” when asked</string>
+    <string name="phone_trouble_usb_cable">No cable needed; once on, Mika keeps working without Wi-Fi</string>
+    <string name="phone_trouble_a11y_overlay">“App is obscuring a permission request”? Close other apps’ floating windows or bubbles</string>
+    <string name="phone_trouble_wireless_allow">When asked, tap “Allow” and tick “Always allow on this network”</string>
+    <string name="phone_trouble_wireless_wifi">No internet needed, just Wi-Fi</string>
+    <string name="phone_success_sub">Mika can now use apps for you</string>
 </resources>

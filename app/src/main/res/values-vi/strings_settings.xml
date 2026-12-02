@@ -49,10 +49,12 @@
     <string name="settings_live_task_updates_detail">Chọn có hiện các tác vụ đang chạy của bạn trên thanh trạng thái hay không</string>
     <string name="settings_keep_on">Giữ màn hình bật</string>
     <string name="settings_mute">Tắt tiếng ứng dụng đang dùng</string>
+    <string name="settings_animations_off">Tắt hiệu ứng hệ thống khi làm việc</string>
+    <string name="settings_animations_off_summary">Chuyển màn hình nhanh hơn, nhưng khi đang làm việc thì toàn bộ điện thoại tắt hiệu ứng, kể cả ứng dụng bạn đang dùng; cài đặt được khôi phục khi xong việc</string>
     <string name="settings_pace">Nhịp độ thao tác</string>
-    <string name="settings_pace_fast">Nhanh</string>
+    <string name="settings_pace_fast">Nhanh (mặc định)</string>
     <string name="settings_pace_fast_detail">Không tạm dừng giữa các bước; văn bản được điền cùng lúc</string>
-    <string name="settings_pace_standard">Tiêu chuẩn (mặc định)</string>
+    <string name="settings_pace_standard">Tiêu chuẩn</string>
     <string name="settings_pace_standard_detail">Gõ như người và tạm dừng ngắn giữa các bước; chậm hơn trong các ứng dụng chặn dùng nhanh</string>
     <string name="settings_pace_human">Giống người</string>
     <string name="settings_pace_human_detail">Chậm trong mọi ứng dụng, đọc từng màn hình trước khi tiếp tục</string>
@@ -142,6 +144,9 @@
     <string name="skin_clear">Dùng nền trơn</string>
     <string name="skin_failed">Không thể đọc hình ảnh đó</string>
     <string name="skin_change">Chọn hình ảnh khác</string>
+    <string name="logo_group">Logo</string>
+    <string name="logo_reset">Dùng logo mặc định</string>
+    <string name="logo_about">Viên nang nổi và logo trong ứng dụng sẽ dùng hình này. Biểu tượng trên màn hình chính không đổi.</string>
     <string name="skin_scrim">Làm tối hình ảnh</string>
     <string name="skin_position">Vị trí hình ảnh</string>
     <string name="skin_blur">Làm mờ</string>
@@ -184,6 +189,8 @@
     <string name="mcp_servers_signing_in">Đang chờ đăng nhập bằng trình duyệt…</string>
     <string name="mcp_servers_sign_in_ok">Đã đăng nhập. Dùng Lưu &amp; kiểm tra để kiểm tra công cụ.</string>
     <string name="mcp_servers_sign_in_failed">Đăng nhập thất bại: %1$s</string>
+    <string name="mcp_oauth_page_ok">Đã đăng nhập xong. Bạn có thể quay lại Mika.</string>
+    <string name="mcp_oauth_page_failed">Đăng nhập thất bại. Hãy quay lại Mika và thử lại.</string>
     <string name="mcp_servers_run_failed">Máy chủ MCP không khả dụng: %1$s</string>
     <string name="mcp_servers_status_ok">Khả dụng · %1$d công cụ</string>
     <string name="mcp_servers_status_fail">Kết nối thất bại: %1$s</string>
@@ -264,6 +271,8 @@
     <string name="settings_capabilities">Khả năng</string>
     <string name="settings_preferences">Tùy chọn</string>
     <string name="settings_data">Dữ liệu</string>
+    <string name="settings_keep_run_screens">Giữ ảnh chụp màn hình khi chạy</string>
+    <string name="settings_keep_run_screens_sub">Bản ghi lượt chạy giữ lại các màn hình Mika đã đọc để bạn xem lại sau. Tắt để ngừng lưu và xóa những ảnh đã lưu.</string>
     <string name="settings_extensions">Tiện ích mở rộng &amp; kết nối</string>
     <string name="settings_network">Mạng</string>
     <string name="settings_runtime">Môi trường chạy</string>

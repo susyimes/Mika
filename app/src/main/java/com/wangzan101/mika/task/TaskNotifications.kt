@@ -79,7 +79,7 @@ internal fun TaskService.progressNotification(run: TaskRun, state: TaskState): N
         (if (state is TaskState.WaitingTakeover && !takeoverFirst(run)) "\n$TAKEOVER_QUEUED" else "")
     val b = Notification.Builder(this, CHANNEL_PROGRESS)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(tr(R.string.task_notif_title, ScreenCopy.plain(run.triggerCondition ?: run.goal)))
+        .setContentTitle(tr(R.string.task_notif_title, ScreenCopy.plain(run.shownGoal)))
         .setContentText(text + warning)
         .setStyle(Notification.BigTextStyle().bigText(text + warning))
         .setOngoing(true)

@@ -49,10 +49,12 @@
     <string name="settings_live_task_updates_detail">진행 중인 작업을 상태 표시줄에 표시할지 선택하세요</string>
     <string name="settings_keep_on">화면 켜 두기</string>
     <string name="settings_mute">사용 중인 앱 음소거</string>
+    <string name="settings_animations_off">작업 중 시스템 애니메이션 끄기</string>
+    <string name="settings_animations_off_summary">화면 전환이 빨라지지만, 작업 중에는 사용 중인 앱을 포함해 휴대폰 전체의 애니메이션이 꺼집니다. 작업이 끝나면 원래 설정으로 되돌립니다</string>
     <string name="settings_pace">조작 속도</string>
-    <string name="settings_pace_fast">빠르게</string>
+    <string name="settings_pace_fast">빠르게 (기본값)</string>
     <string name="settings_pace_fast_detail">단계 사이에 쉬지 않고 텍스트를 한 번에 입력해요</string>
-    <string name="settings_pace_standard">보통 (기본값)</string>
+    <string name="settings_pace_standard">보통</string>
     <string name="settings_pace_standard_detail">사람처럼 입력하고 단계 사이에 잠깐 쉬어요. 빠른 사용을 막는 앱에서는 더 느려요</string>
     <string name="settings_pace_human">사람처럼</string>
     <string name="settings_pace_human_detail">모든 앱에서 느리게, 화면을 읽고 나서 다음으로 넘어가요</string>
@@ -142,6 +144,9 @@
     <string name="skin_clear">단색 배경으로 되돌리기</string>
     <string name="skin_failed">이 이미지를 읽을 수 없어요</string>
     <string name="skin_change">다른 이미지 고르기</string>
+    <string name="logo_group">로고</string>
+    <string name="logo_reset">기본 로고로 되돌리기</string>
+    <string name="logo_about">떠 있는 캡슐과 앱 안의 로고가 이 이미지로 바뀌어요. 홈 화면 아이콘은 그대로예요.</string>
     <string name="skin_scrim">이미지 흐리게 덮기</string>
     <string name="skin_position">이미지 위치</string>
     <string name="skin_blur">블러</string>
@@ -184,6 +189,8 @@
     <string name="mcp_servers_signing_in">브라우저 로그인을 기다리는 중…</string>
     <string name="mcp_servers_sign_in_ok">로그인했습니다. 저장 및 테스트로 도구를 확인하세요.</string>
     <string name="mcp_servers_sign_in_failed">로그인 실패: %1$s</string>
+    <string name="mcp_oauth_page_ok">로그인했습니다. Mika로 돌아가도 됩니다.</string>
+    <string name="mcp_oauth_page_failed">로그인에 실패했습니다. Mika로 돌아가 다시 시도하세요.</string>
     <string name="mcp_servers_run_failed">MCP 서버에 연결하지 못했습니다: %1$s</string>
     <string name="mcp_servers_status_ok">사용 가능 · 도구 %1$d개</string>
     <string name="mcp_servers_status_fail">연결 실패: %1$s</string>
@@ -264,6 +271,8 @@
     <string name="settings_capabilities">기능</string>
     <string name="settings_preferences">환경설정</string>
     <string name="settings_data">데이터</string>
+    <string name="settings_keep_run_screens">실행 스크린샷 보관</string>
+    <string name="settings_keep_run_screens_sub">실행 기록에는 Mika가 읽은 화면이 남아 나중에 확인할 수 있어요. 끄면 더 이상 저장하지 않고 이미 저장된 것도 삭제해요.</string>
     <string name="settings_extensions">확장 및 연결</string>
     <string name="settings_network">네트워크</string>
     <string name="settings_runtime">런타임</string>

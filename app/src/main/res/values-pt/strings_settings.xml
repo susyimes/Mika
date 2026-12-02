@@ -53,10 +53,12 @@
     <string name="settings_live_task_updates_detail">Escolha se as tarefas em andamento aparecem na barra de status</string>
     <string name="settings_keep_on">Manter a tela ligada</string>
     <string name="settings_mute">Silenciar o app em uso</string>
+    <string name="settings_animations_off">Desativar animações durante o trabalho</string>
+    <string name="settings_animations_off_summary">As telas mudam mais rápido, mas as animações param no celular inteiro durante as tarefas, inclusive nos apps que você usa; suas configurações voltam ao terminar</string>
     <string name="settings_pace">Ritmo de operação</string>
-    <string name="settings_pace_fast">Rápido</string>
+    <string name="settings_pace_fast">Rápido (recomendado)</string>
     <string name="settings_pace_fast_detail">Sem pausas entre os passos; o texto é preenchido de uma vez</string>
-    <string name="settings_pace_standard">Padrão (recomendado)</string>
+    <string name="settings_pace_standard">Padrão</string>
     <string name="settings_pace_standard_detail">Digita como uma pessoa e faz pausas curtas entre os passos; mais lento em apps que bloqueiam o uso rápido</string>
     <string name="settings_pace_human">Como uma pessoa</string>
     <string name="settings_pace_human_detail">Lento em todos os apps, lendo cada tela antes de seguir</string>
@@ -150,6 +152,9 @@
     <string name="skin_clear">Usar o fundo liso</string>
     <string name="skin_failed">Não foi possível ler essa imagem</string>
     <string name="skin_change">Escolher outra imagem</string>
+    <string name="logo_group">Logotipo</string>
+    <string name="logo_reset">Usar o logotipo padrão</string>
+    <string name="logo_about">A cápsula flutuante e o logotipo dentro do app usarão esta imagem. O ícone da tela inicial não muda.</string>
     <string name="skin_scrim">Escurecer a imagem</string>
     <string name="skin_position">Posição da imagem</string>
     <string name="skin_blur">Desfoque</string>
@@ -192,6 +197,8 @@
     <string name="mcp_servers_signing_in">Aguardando login no navegador…</string>
     <string name="mcp_servers_sign_in_ok">Login concluído. Use Salvar e testar para verificar as ferramentas.</string>
     <string name="mcp_servers_sign_in_failed">Falha no login: %1$s</string>
+    <string name="mcp_oauth_page_ok">Login concluído. Você já pode voltar ao Mika.</string>
+    <string name="mcp_oauth_page_failed">Falha no login. Volte ao Mika e tente novamente.</string>
     <string name="mcp_servers_run_failed">Servidores MCP indisponíveis: %1$s</string>
     <string name="mcp_servers_status_ok">Disponível · %1$d ferramentas</string>
     <string name="mcp_servers_status_fail">Falha na conexão: %1$s</string>
@@ -274,6 +281,8 @@
     <string name="settings_capabilities">Recursos</string>
     <string name="settings_preferences">Preferências</string>
     <string name="settings_data">Dados</string>
+    <string name="settings_keep_run_screens">Manter capturas das execuções</string>
+    <string name="settings_keep_run_screens_sub">Os registros de execução guardam as telas que o Mika leu para você revisar a tarefa depois. Desative para parar de salvá-las e apagar as já salvas.</string>
     <string name="settings_extensions">Extensões e conexões</string>
     <string name="settings_network">Rede</string>
     <string name="settings_runtime">Ambiente de execução</string>
