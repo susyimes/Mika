@@ -231,7 +231,7 @@ class ConversationStore(
     fun listForConsole(limit: Int): List<ConversationSummary> =
         listPage(0, limit).map { s -> s.copy(turnCount = read(file(s.id))?.size ?: 0) }
 
-    private data class FirstMessage(val modified: Long, val size: Long, val text: String?)
+    private data class FirstMessage(val modified: Long, val size: Long, val text: String?, val noticeTainted: Boolean)
     private val firstMessages = mutableMapOf<String, FirstMessage>()
 
     private fun firstMessage(f: File): String? {
@@ -239,9 +239,43 @@ class ConversationStore(
         val modified = f.lastModified()
         val size = f.length()
         firstMessages[f.name]?.let { if (it.modified == modified && it.size == size) return it.text }
-        val text = read(f)?.firstOrNull()?.first?.userText
-        firstMessages[f.name] = FirstMessage(modified, size, text)
+        val turns = read(f)
+        val text = turns?.firstOrNull()?.first?.userText
+        firstMessages[f.name] = FirstMessage(modified, size, text, turns?.any { NoticeTurn.isNotice(it.first) } == true)
         return text
+    }
+
+    /** Cross-chat tools use the drawer's visibility and keep notification inbox material behind its own permissions. */
+    @Synchronized
+    internal fun agentCanAccess(conversationId: String): Boolean {
+        if (conversationId in deleted || hiddenDeskChild(conversationId)) return false
+        val transcript = file(conversationId)
+        if (!transcript.isFile) return conversationId == MAIN_ID
+        return firstMessage(transcript) != null && firstMessages[transcript.name]?.noticeTainted == false
+    }
+
+    internal data class SideChatAppend(val status: String, val runId: String? = null, val turnIndex: Int? = null)
+
+    /** Appends an assistant-authored message without reopening an archived chat or reviving a deleted one. */
+    @Synchronized
+    internal fun appendSideChatMessage(conversationId: String, message: String, requestId: String): SideChatAppend {
+        if (conversationId == MAIN_ID || !agentCanAccess(conversationId)) return SideChatAppend("conversation_not_found")
+        val transcript = read(file(conversationId)) ?: return SideChatAppend("conversation_not_found")
+        val runId = DeskTurn.RUN_PREFIX + "side-reply:" + requestId
+        val priorIndex = transcript.indexOfFirst { it.first.runId == runId }
+        if (priorIndex >= 0) {
+            return if (transcript[priorIndex].first.outcome == message) SideChatAppend("unchanged", runId, priorIndex)
+            else SideChatAppend("request_conflict")
+        }
+        if (archivedAt(conversationId) != null) return SideChatAppend("conversation_archived")
+        val turn = Turn("", message, DeskTurn.REPORT_STATUS, runId = runId, atMs = clock())
+        val next = insertByTime(transcript, turn to emptyList())
+        try {
+            write(conversationId, next, atomicOnly = true)
+        } catch (_: IOException) {
+            return SideChatAppend("save_failed")
+        }
+        return SideChatAppend("saved", runId, next.indexOfFirst { it.first.runId == runId })
     }
 
     /** 对话起好的标题(见 [ConversationTitler]);没有、读不到为 null。标题放在对话文件旁边的 `.title` 文件里,不动对话文件的格式。 */
@@ -708,13 +742,28 @@ class ConversationStore(
         origin: BranchOrigin? = null,
     ): Boolean = copyBranch(sourceId, targetId, beforeTurn, includeTurn = false, title, origin)
 
+    @Synchronized
+    internal fun branchForAgent(
+        sourceId: String,
+        targetId: String,
+        origin: BranchOrigin,
+        title: String,
+        expectedRunId: String?,
+    ): Boolean {
+        if (!agentCanAccess(sourceId)) return false
+        return copyBranch(sourceId, targetId, origin.parentTurn, origin.afterTurn, title, origin, expectedRunId)
+    }
+
     /** [branch] 和 [branchBefore] 共用:复制 [sourceId] 的前 [turn] 轮([includeTurn] 时连这一轮),再写标题、网页来源、分支来源。 */
-    private fun copyBranch(sourceId: String, targetId: String, turn: Int, includeTurn: Boolean, title: String?, origin: BranchOrigin?): Boolean {
+    private fun copyBranch(
+        sourceId: String, targetId: String, turn: Int, includeTurn: Boolean, title: String?, origin: BranchOrigin?,
+        expectedRunId: String? = null,
+    ): Boolean {
         if (safe(targetId) == MAIN_ID) return false
         val source = file(sourceId)
         if (!source.isFile) return false
         val records = read(source) ?: return false
-        if (turn !in records.indices) return false
+        if (turn !in records.indices || (expectedRunId != null && records[turn].first.runId != expectedRunId)) return false
         if (file(targetId).exists()) return false
         deleted -= safe(targetId)
         write(targetId, records.take(if (includeTurn) turn + 1 else turn))

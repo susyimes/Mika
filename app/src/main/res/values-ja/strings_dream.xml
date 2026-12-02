@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">最近のタスクを見直し、気づきや再利用できる知見を提案します</string>
+    <string name="dream_daily">毎日のレビュー</string>
+    <string name="dream_run_now">レビューを予約</string>
+    <string name="dream_queued">レビューを予約しました</string>
+    <string name="dream_next">次回のレビューは %1$s 頃</string>
+    <string name="dream_reports">レビューレポート</string>
+    <string name="dream_empty">レポートはまだありません</string>
+    <string name="dream_hypothesis">仮説</string>
+    <string name="dream_experience">提案された知見</string>
+    <string name="dream_evidence">根拠となったタスク</string>
+    <string name="dream_accept">知見を採用</string>
+    <string name="dream_accepted">知見を採用しました</string>
+    <string name="dream_ignored">提案を見送りました</string>
+    <string name="core_files_title">コアファイル</string>
+    <string name="core_files_subtitle">Mika への指示と作業メモを表示します</string>
+    <string name="core_files_editable">編集可能</string>
+    <string name="core_files_unavailable">ファイルを読み込めませんでした</string>
+    <string name="core_files_stale">ファイルが変更されました。保存する前に最新版を読み込んでください。</string>
+    <string name="core_files_discard">変更を破棄しますか？</string>
+    <string name="dream_daily_subtitle">現在のメインモデルを使って、最近完了したタスクの活動指標を見直します。</string>
+    <string name="dream_waiting">新しいタスクの根拠データを待っています</string>
+    <string name="dream_no_result">根拠のある改善点は見つかりませんでした</string>
+    <string name="dream_failed">レビューを完了できませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="dream_model_changed">メインモデルが変更されました。新しいモデルの使用を許可するには、Dream をいったんオフにしてからオンにしてください。</string>
+    <string name="core_files_sensitive">機密情報を削除してから保存してください。</string>
+    <string name="core_files_too_large">ファイルは 12 KB 以下にしてください。</string>
+</resources>

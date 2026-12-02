@@ -184,7 +184,7 @@ private fun PluginDetail(record: PluginRecord, registry: PluginRegistry, onBack:
                 ListRow(MikaIcons.Doc, stringResource(R.string.plugins_rules_view), first = true, onClick = { viewingRules = true })
                 ListRow(MikaIcons.Wrench, stringResource(R.string.plugins_rules_restore), onClick = {
                     scope.launch(Dispatchers.IO) {
-                        registry.pluginDir(record.id)?.let { File(it, "persona.conf").writeText(DEFAULT_PERSONA_CONF) }
+                        registry.restoreRules(record.id)
                     }
                 })
             }

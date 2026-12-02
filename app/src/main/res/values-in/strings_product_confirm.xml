@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">Izinkan Mika menghapus hanya rekaman panggilan ini yang tersimpan di ponsel ini? Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="calls_transcript_share_with_mika">Izinkan Mika mengirim bagian yang diminta dari transkrip panggilan ini ke model yang digunakan dalam percakapan?</string>
+    <string name="export_agent_destination">Simpan ekspor “%1$s” dalam format %2$s di folder Download/Mika?</string>
+    <string name="export_agent_turn">Ekspor hanya giliran ke-%1$d</string>
+    <string name="export_agent_includes_pii">File ekspor mungkin memuat nomor telepon, alamat email, dan jalur file di perangkat.</string>
+    <string name="voicecall_agent_start_confirm">Izinkan Mika memulai panggilan suara dan menggunakan mikrofon dalam percakapan ini?</string>
+    <string name="voicecall_agent_unmute_confirm">Izinkan Mika menyalakan kembali mikrofon untuk panggilan ini?</string>
+    <string name="voicecall_agent_speaker_confirm">Izinkan Mika memutar audio panggilan ini melalui pengeras suara? Orang di sekitar mungkin dapat mendengarnya.</string>
+    <string name="voicecall_agent_retry_confirm">Izinkan Mika menyambungkan kembali panggilan ini dan menggunakan mikrofon?</string>
+</resources>

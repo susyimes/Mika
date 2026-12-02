@@ -6,16 +6,17 @@ import com.wangzan101.mika.core.learn.memory.MemoryIndex
 import com.wangzan101.mika.core.learn.memory.MemoryItem
 import com.wangzan101.mika.core.learn.memory.MemoryKind
 import com.wangzan101.mika.core.learn.memory.MemoryRejected
+import com.wangzan101.mika.core.learn.memory.MemoryReview
 import com.wangzan101.mika.core.learn.memory.MemorySource
 import com.wangzan101.mika.core.learn.memory.MemoryStatus
 import com.wangzan101.mika.core.learn.memory.MemoryStore
 import com.wangzan101.mika.core.learn.memory.TaskMemory
 import com.wangzan101.mika.core.learn.memory.TaskMemoryStore
 import com.wangzan101.mika.core.learn.knowledge.FrontMatter
-import com.wangzan101.mika.core.learn.skills.SkillDrafter
 import com.wangzan101.mika.core.learn.skills.SkillImport
 import com.wangzan101.mika.core.learn.skills.SkillMeta
 import com.wangzan101.mika.skills.SkillImportFlow
+import com.wangzan101.mika.memory.SkillManagement
 import com.wangzan101.mika.core.assembly.knownToolNames
 import com.wangzan101.mika.core.learn.skills.PersonalSkill
 import com.wangzan101.mika.core.learn.skills.PersonalSkills
@@ -123,14 +124,12 @@ class MemoryViewModel(
     fun delete(id: String) {
         if (store.forget(id).isSuccess) onForgotten(id)
     }
-    fun approve(id: String) { store.approve(id) }
+    fun approve(id: String) { store.reviewPending(id, approve = true) }
     /**
      * 待批准的做法点「不要」:改已有条目的,恢复原来那份并保持生效;新条目没有旧内容,才删除。
      */
     fun reject(id: String) {
-        val item = store.items.value.firstOrNull { it.id == id } ?: return
-        if (item.status != MemoryStatus.pending) return
-        if (item.replaces.isNullOrBlank()) delete(id) else store.revertPending(id)
+        if (store.reviewPending(id, approve = false) == MemoryReview.Forgotten) onForgotten(id)
     }
 
     fun add(kind: MemoryKind, content: String, keywords: List<String>) =
@@ -146,6 +145,8 @@ class MemoryViewModel(
     }
 
     fun setSwitches(transform: (MemorySwitches) -> MemorySwitches) = settings.update(transform)
+
+    internal fun refreshSkills() { skillsVersion.update { it + 1 } }
 
     /** 删掉一条任务摘要(跨会话检索用的经验缓存)。 */
     fun deleteTask(id: String) { taskMemory?.forget(id) }
@@ -171,32 +172,22 @@ class MemoryViewModel(
     // ---- 技能分段 ----
     private fun skillsUi(): SkillsUi = skills?.let { SkillsUi.of(it, appDrafts) } ?: SkillsUi()
     private fun skillsChanged() = skillsVersion.update { it + 1 }
+    private val skillManagement by lazy {
+        skills?.let { SkillManagement(it, toolNames, scriptTool, runnableScripts, onSkillRetired) }
+    }
 
     /**
      * 收下草稿;[edited] 是用户改过的全文,和起草出来的一样要过格式与安全校验,不过就不收并说明。
      * 导入的草稿是别人写的,没改过也照样再校验一遍;自学的草稿起草时已按那次运行的工具校验过,没改过就不再查。
      */
     fun approveSkill(draftId: String, edited: String? = null) {
-        val p = skills ?: return
-        // 别家标准格式的导入技能原样保存,不按 Mika 的五小节校验(敏感内容导入时只提示)
-        val checked = if (p.drafts()[draftId]?.standardImport == true) null
-            else edited ?: p.drafts()[draftId]?.takeIf { it.imported }?.markdown
-        val problem = checked?.let { SkillDrafter.validate(it, toolNames, scriptTool, runnableScripts) }
-        if (problem != null) {
-            local.update { it.copy(message = SKILL_PROBLEMS[problem] ?: tr(R.string.skill_bad_format)) }
-            return
-        }
-        val before = p.drafts()[draftId]
-        if (p.approve(draftId, edited) == null) {
-            local.update { it.copy(message = tr(R.string.skill_changed)) }
-        } else before?.let(onSkillRetired)
+        val status = skillManagement?.approve(draftId, edited) ?: return
+        if (status != "approved") local.update { it.copy(message = skillProblem(status)) }
         skillsChanged()
     }
 
     fun rejectSkill(draftId: String) {
-        val before = skills?.drafts()?.get(draftId)
-        skills?.reject(draftId)
-        before?.let(onSkillRetired)
+        skillManagement?.reject(draftId)
         skillsChanged()
     }
 
@@ -234,17 +225,19 @@ class MemoryViewModel(
     fun approveAppDraft(id: String) { appDrafts?.approve(id); skillsChanged() }
     fun rejectAppDraft(id: String) { appDrafts?.reject(id); skillsChanged() }
 
-    fun suspendSkill(name: String) = changeSkill(name) { it.copy(status = SkillStatus.suspended) }
+    fun suspendSkill(name: String) {
+        skillManagement?.setSuspended(name, true)
+        skillsChanged()
+    }
 
     /** 恢复时清掉旧结果,免得下一次一不顺又马上被停用。 */
-    fun restoreSkill(name: String) = changeSkill(name) {
-        it.copy(status = it.restoredStatus(), outcomes = emptyList())
+    fun restoreSkill(name: String) {
+        skillManagement?.setSuspended(name, false)
+        skillsChanged()
     }
 
     fun deleteSkill(name: String) {
-        val before = skills?.get(name)
-        skills?.remove(name)
-        before?.let(onSkillRetired)
+        skillManagement?.remove(name)
         skillsChanged()
     }
 
@@ -253,30 +246,22 @@ class MemoryViewModel(
      * 头部名字对齐目录名,来源、结果、状态都不动;旧版由 update 先归档,「恢复上一版」照常可用。
      */
     fun editSkill(name: String, text: String): String? {
-        val p = skills ?: return tr(R.string.skill_bad_format)
-        // 导入的标准技能:原文怎么改都照存,标「本机改过」(查上游更新时提醒会被换掉)
-        if (p.get(name)?.standardImport == true) {
-            p.update(name) { it.copy(markdown = text, origin = it.origin?.copy(edited = true)) } ?: return tr(R.string.skill_changed)
-            skillsChanged()
-            return null
-        }
-        SkillDrafter.validate(text, toolNames, scriptTool, runnableScripts)?.let { return SKILL_PROBLEMS[it] ?: tr(R.string.skill_bad_format) }
-        p.update(name) { it.copy(markdown = PersonalSkills.withName(text, name)) } ?: return tr(R.string.skill_changed)
+        val status = skillManagement?.edit(name, text) ?: return tr(R.string.skill_bad_format)
+        if (status != "updated" && status != "unchanged") return skillProblem(status)
         skillsChanged()
         return null
     }
 
     fun restorePreviousSkill(name: String) {
-        val p = skills ?: return
-        val revision = p.revisions(name).firstOrNull() ?: return
-        if (!p.restore(revision.id)) local.update { it.copy(message = tr(R.string.skill_restore_failed)) }
+        val status = skillManagement?.restoreRevision(name) ?: return
+        if (status == "not_found") return
+        if (status != "restored") local.update { it.copy(message = tr(R.string.skill_restore_failed)) }
         skillsChanged()
     }
 
-    private fun changeSkill(name: String, change: (PersonalSkill) -> PersonalSkill) {
-        val p = skills ?: return
-        p.get(name)?.let { p.put(change(it)) }
-        skillsChanged()
+    private fun skillProblem(status: String): String = when (status) {
+        "not_found", "revision_conflict", "write_failed" -> tr(R.string.skill_changed)
+        else -> SKILL_PROBLEMS[status] ?: tr(R.string.skill_bad_format)
     }
 
     companion object {

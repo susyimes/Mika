@@ -64,14 +64,17 @@ internal fun rememberReport(vm: TaskReportViewModel): Pair<Boolean, TaskReport?>
 }
 
 @Composable
-fun TaskReportScreen(vm: TaskReportViewModel, onBack: () -> Unit, onReplay: (Int?) -> Unit, onTimeline: () -> Unit) {
+fun TaskReportScreen(
+    vm: TaskReportViewModel, onBack: () -> Unit, onReplay: (Int?) -> Unit, onTimeline: () -> Unit,
+    requestedFormat: TaskReportExport.Format? = null, onExportOpened: () -> Unit = {},
+) {
     BackHandler(onBack = onBack)
     val (loaded, report) = rememberReport(vm)
     val c = MikaTheme.colors
     PageBackground {
         Column(Modifier.fillMaxSize()) {
             TopBar(stringResource(R.string.report_title), MikaIcons.Back, onBack, stringResource(R.string.back),
-                right = { ReportExportMenu(vm.runId, report) })
+                right = { key(vm.runId) { ReportExportMenu(vm, report, requestedFormat, onExportOpened) } })
             val r = report
             if (r == null) {
                 if (loaded) EmptyNote(TimelineUi.EXPIRED_TEXT, Modifier.padding(top = 70.dp))

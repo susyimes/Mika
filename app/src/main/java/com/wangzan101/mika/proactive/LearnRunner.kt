@@ -112,7 +112,7 @@ internal class LearnRunner(
     /** 正在做的那一份当日归纳是哪一天的(没有在做为 null);同样占着 [inFlight]。 */
     internal var dayInFlight: Long? = null
     /** 用户点了「归纳今天到现在的」,还没做。 */
-    internal var todayWanted = false
+    internal var todayWanted: Long? = null
     /** 各天的当日归纳在这个进程里已经试过几次(回复总读不懂时不一直试)。 */
     internal val dayTries = HashMap<Long, Int>()
     /**
@@ -126,8 +126,8 @@ internal class LearnRunner(
     /** 正在做的那一份周(月)归纳是哪一周(哪个月)的(没有在做为 null);同样占着 [inFlight]。 */
     internal var spanInFlight: Pair<SpanKind, Long>? = null
     /** 用户点了「归纳本周(本月)到现在的」,还没做。 */
-    internal var weekWanted = false
-    internal var monthWanted = false
+    internal var weekWanted: Long? = null
+    internal var monthWanted: Long? = null
     /** 各周、各月的归纳在这个进程里已经试过几次。 */
     internal val spanTries = HashMap<Pair<SpanKind, Long>, Int>()
     internal val weeksFlow = MutableStateFlow<List<SpanDigest>>(emptyList())
@@ -312,9 +312,9 @@ internal class LearnRunner(
         stopRequest()
         buffer.clear()
         dropJournal()
-        todayWanted = false
-        weekWanted = false
-        monthWanted = false
+        todayWanted = null
+        weekWanted = null
+        monthWanted = null
         feed.clear()
         lastDistilledAtMs = null
         failures = 0

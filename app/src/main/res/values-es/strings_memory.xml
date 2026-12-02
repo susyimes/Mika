@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">Cuando le pidas recordar, también guarda sus propias conclusiones, marcadas como no tuyas</string>
     <string name="memory_learn">Aprender de tareas anteriores (habilidades y notas de apps)</string>
     <string name="memory_learn_sub">Lo que Mika aprende solo se usa después de que lo aceptes</string>
+    <string name="memory_periodic_learning">Revisión periódica de habilidades</string>
+    <string name="memory_periodic_learning_sub">Cuando está inactivo, Mika revisa las tareas recién completadas aproximadamente cada 30 minutos y puede preparar borradores de habilidades para que los apruebes. Requiere activar el aprendizaje de tareas anteriores.</string>
     <string name="memory_tasks">Recordar tareas anteriores</string>
     <string name="memory_tasks_sub">Guarda un breve resumen de cada tarea terminada para recordarla la próxima vez</string>
     <string name="memory_tasks_title">Tareas anteriores</string>

@@ -22,6 +22,7 @@ import com.wangzan101.mika.runAction
 import com.wangzan101.mika.core.workspace.SandboxError
 import com.wangzan101.mika.files.ui.DeviceDirectoriesScreen
 import com.wangzan101.mika.files.ui.FolderGrantPicker
+import com.wangzan101.mika.files.ui.matchingFolderGrant
 import com.wangzan101.mika.settings.DeviceDirectoryStore
 import com.wangzan101.mika.task.DeviceImportStore
 import com.wangzan101.mika.task.DeviceWorkspaceImports
@@ -54,12 +55,26 @@ class GrantedFolderFilesDeviceTest {
         val write = Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val both = Intent().setData(Uri.parse("content://provider/tree/root")).addFlags(read or write)
         val readPicker = FolderGrantPicker(write = false)
-        assertEquals(read, readPicker.createIntent(context, Unit).flags and (read or write))
+        assertEquals(read, readPicker.createIntent(context, null).flags and (read or write))
         assertEquals(read, readPicker.parseResult(Activity.RESULT_OK, both)!!.second)
         assertEquals(read or write, FolderGrantPicker(true).parseResult(Activity.RESULT_OK, both)!!.second)
         both.flags = read
         assertEquals(read, FolderGrantPicker(true).parseResult(Activity.RESULT_OK, both)!!.second)
         assertNull(readPicker.parseResult(Activity.RESULT_CANCELED, both))
+    }
+
+    @Test fun existingFolderGrantCannotBeReplacedByAnotherTree() {
+        val target = Uri.parse("content://provider/tree/root")
+        val sibling = Uri.parse("content://provider/tree/sibling")
+        val picker = FolderGrantPicker(write = true)
+        assertEquals(target, picker.createIntent(context, target).getParcelableExtra<Uri>(Docs.EXTRA_INITIAL_URI))
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val readWrite = read or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        assertNull(matchingFolderGrant(target, true, sibling to readWrite))
+        assertNull(matchingFolderGrant(target, true, target to read))
+        assertEquals(target to readWrite, matchingFolderGrant(target, true, target to readWrite))
+        assertEquals(target to read, matchingFolderGrant(target, false, target to read))
+        assertEquals(sibling to read, matchingFolderGrant(null, false, sibling to read))
     }
 
     @Test fun authorizeSaveUpdateConflictAndRevoke() = runBlocking {

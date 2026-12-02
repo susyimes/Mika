@@ -58,13 +58,22 @@ class NoticeTalks(
     ): String? = lock.withLock {
         withContext(io) {
             val fresh = board.state.value.list.filter {
-                !it.seen && (hint == null || it.key == hint.key && it.postedAtMs == hint.postedAtMs) && readable(it)
+                !it.seen && (hint == null || it.packageName == hint.packageName && it.key == hint.key && it.postedAtMs == hint.postedAtMs) && readable(it)
             }
             if (hint != null && fresh.isEmpty()) return@withContext null
             val d = draft(fresh) ?: return@withContext if (hint == null) today(nowMs) else null
             post(d.message, d.title, nowMs).also { board.markSeen(fresh.take(d.shown.coerceIn(0, fresh.size))) }
         }
     }
+
+    /** Marking one reminder read uses the same lock as writing it into a reminder chat. */
+    internal suspend fun acknowledge(board: NoticeHints, hint: NoticeHint, readable: (NoticeHint) -> Boolean): Boolean =
+        lock.withLock {
+            val current = board.state.value.list.firstOrNull {
+                !it.seen && it.packageName == hint.packageName && it.key == hint.key && it.postedAtMs == hint.postedAtMs
+            } ?: return@withLock false
+            readable(current) && board.markSeen(listOf(current))
+        }
 
     /** 今天的提醒对话;没开过、已经是昨天的、被删了的为 null。 */
     @Synchronized fun today(nowMs: Long): String? =

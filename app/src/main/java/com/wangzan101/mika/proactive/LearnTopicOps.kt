@@ -3,6 +3,11 @@ package com.wangzan101.mika.proactive
 import com.wangzan101.mika.core.proactive.ContactPool
 import com.wangzan101.mika.core.proactive.ContactRelation
 import com.wangzan101.mika.core.proactive.DigestPool
+import com.wangzan101.mika.core.proactive.LearnLevel
+import com.wangzan101.mika.core.proactive.LearnTuning
+import com.wangzan101.mika.core.proactive.ObservedContact
+import com.wangzan101.mika.core.proactive.ObservedContext
+import com.wangzan101.mika.core.proactive.ObservedTopic
 import com.wangzan101.mika.core.proactive.SpanKind
 import com.wangzan101.mika.core.proactive.TopicPool
 import kotlinx.coroutines.CancellationException
@@ -18,17 +23,17 @@ import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_WEEK
 import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_MONTH
 
 // 学习:主题与联系人的删改合并、清除与删除记录
-internal fun LearnRunner.deleteTopic(id: String) {
-    val p = loadedPool() ?: return
-    if (p.delete(id)) {
-        // 先记下来再存:没存上、进程又没了的,下次读出来时补做(见 [LearnPurges])
-        val mark = MARK_TOPIC + id
-        purges.topicPurges = purges.topicPurges - mark + mark
-        topicPurgesApplied = topicPurgesApplied + mark
-        topicsGone(setOf(id))
-        save(p)
-        dropBroken()
-    }
+internal fun LearnRunner.deleteTopic(id: String): String {
+    val p = loadedPool() ?: return "storage_unavailable"
+    if (!p.delete(id)) return "target_changed"
+    // 先记下来再存:没存上、进程又没了的,下次读出来时补做(见 [LearnPurges])
+    val mark = MARK_TOPIC + id
+    purges.topicPurges = purges.topicPurges - mark + mark
+    topicPurgesApplied = topicPurgesApplied + mark
+    topicsGone(setOf(id))
+    val saved = save(p)
+    dropBroken()
+    return if (saved) "deleted" else "storage_pending"
 }
 
 /**
@@ -47,14 +52,14 @@ internal fun LearnRunner.deleteTopic(id: String) {
  *
  * 先存联系人再存话题:中途进程没了,联系人上连着的是还在的那个话题。
  */
-internal fun LearnRunner.mergeTopic(fromId: String, intoId: String) {
-    val p = loadedPool() ?: return
-    if (p[fromId] == null || p[intoId] == null || fromId == intoId) return
+internal fun LearnRunner.mergeTopic(fromId: String, intoId: String): String {
+    val p = loadedPool() ?: return "storage_unavailable"
+    if (p[fromId] == null || p[intoId] == null || fromId == intoId) return "target_changed"
     if ((fromId !in savedTopics || intoId !in savedTopics) && !save(p)) {
         log("learn merge not done: topic not saved")
-        return
+        return "storage_unavailable"
     }
-    if (!p.merge(fromId, intoId)) return
+    if (!p.merge(fromId, intoId)) return "target_changed"
     val mark = MARK_MERGE + fromId + MERGE_INTO + intoId
     purges.addToTopicsAndContacts(mark)
     topicPurgesApplied = topicPurgesApplied + mark
@@ -68,7 +73,8 @@ internal fun LearnRunner.mergeTopic(fromId: String, intoId: String) {
         contactPurgesApplied = contactPurgesApplied + mark
         saveContacts(c)
     }
-    save(p)
+    val saved = save(p)
+    return if (saved && mark !in purges.contactPurges) "merged" else "storage_pending"
 }
 
 /** 记着的一次合并:并掉的话题 id、并进去的 id;不是合并的记号、写得不对的为 null。 */
@@ -132,21 +138,42 @@ internal fun LearnRunner.deleteSensitive() = purge(PURGE_SENSITIVE)
 internal fun LearnRunner.clearApp(packageName: String) = purge(packageName)
 
 /** 删掉一个联系人:同一个会话以后也不再记。 */
-internal fun LearnRunner.deleteContact(id: String) {
-    loadedContacts()?.let {
-        if (it.delete(id)) {
-            val mark = MARK_CONTACT + id
-            purges.contactPurges = purges.contactPurges + mark
-            contactPurgesApplied = contactPurgesApplied + mark
-            saveContacts(it)
-            dropBroken()
-        }
-    }
+internal fun LearnRunner.deleteContact(id: String): String {
+    val contacts = loadedContacts() ?: return "storage_unavailable"
+    if (!contacts.delete(id)) return "target_changed"
+    val mark = MARK_CONTACT + id
+    purges.contactPurges = purges.contactPurges + mark
+    contactPurgesApplied = contactPurgesApplied + mark
+    val saved = saveContacts(contacts)
+    dropBroken()
+    return if (saved) "deleted" else "storage_pending"
 }
 
 /** 用户设关系;null 是交回给 Mika 判断。 */
-internal fun LearnRunner.setContactRelation(id: String, relation: ContactRelation?) {
-    loadedContacts()?.let { if (it.setRelation(id, relation)) saveContacts(it) }
+internal fun LearnRunner.setContactRelation(id: String, relation: ContactRelation?): String {
+    val contacts = loadedContacts() ?: return "storage_unavailable"
+    val current = contacts[id] ?: return "target_changed"
+    if (!contacts.setRelation(id, relation)) return "unchanged"
+    if (saveContacts(contacts)) return "relation_saved"
+    contacts.setRelation(id, current.userRelation)
+    contactsFlow.value = ContactsView(contacts.all(), contacts.blockedCount)
+    return "not_saved"
+}
+
+internal fun LearnRunner.manageableTopics(level: LearnLevel, source: (String) -> Boolean): List<ObservedTopic>? {
+    val now = clock()
+    return loadedPool()?.all()?.filter {
+        (sensitive() || !it.sensitive) && it.retention(now) >= LearnTuning.FORGET_BELOW &&
+            it.evidence.isNotEmpty() && it.evidence.keys.all(source) && ObservedContext.qualifiedTopic(it, level, source)
+    }?.sortedByDescending { it.score(now) }
+}
+
+internal fun LearnRunner.manageableContacts(source: (String) -> Boolean): List<ObservedContact>? {
+    val now = clock()
+    return loadedContacts()?.all()?.filter {
+        (sensitive() || !it.sensitive) && source(it.packageName) && it.established &&
+            (it.userSet || it.retention(now) >= LearnTuning.FORGET_BELOW)
+    }?.sortedByDescending { it.score(now) }
 }
 
 /** 重新允许删掉过的话题(一次全部)。 */

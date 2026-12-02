@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * 一条「值得提醒」:判定为 [TriageDecision.Surface] 时那条记录的样子和模型写的理由。文字都来自通知(和模型),只当普通文字显示。
- * [seen] 是用户点开过提醒、它已经写进了提醒对话。
+ * [seen] 是提醒已经写进提醒对话或被明确标记为已读。
  */
 data class NoticeHint(
     val key: String,
@@ -99,17 +99,18 @@ class NoticeHints(private val limit: Int = LIMIT) {
      * 用户点开了提醒,[shown] 这几条已经写进了提醒对话:记为看过。只认键和发出时间都对得上的——
      * 写的过程中同一条通知又更新了、又来了新的提醒,那些还没给用户看过,照样算没看。
      */
-    @Synchronized fun markSeen(shown: List<NoticeHint>) {
+    @Synchronized fun markSeen(shown: List<NoticeHint>): Boolean {
         var changed = false
         for (s in shown) {
             val h = items[s.key] ?: continue
-            if (h.seen || h.postedAtMs != s.postedAtMs) continue
+            if (h.seen || h.packageName != s.packageName || h.postedAtMs != s.postedAtMs) continue
             items[s.key] = h.copy(seen = true)
             acked[s.key] = maxOf(acked[s.key] ?: Long.MIN_VALUE, h.postedAtMs)
             bump(h.packageName) { it.copy(seen = it.seen + 1) }
             changed = true
         }
         if (changed) publish()
+        return changed
     }
 
     /** 只留最新的 [limit] 条(按发出时间);挤掉的当作过期,记为处理过(不再冒出来,除非那条通知又更新了)。 */

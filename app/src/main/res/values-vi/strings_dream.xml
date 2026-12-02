@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">Xem lại tác vụ gần đây và đề xuất phát hiện cùng kinh nghiệm có thể dùng lại</string>
+    <string name="dream_daily">Xem lại hằng ngày</string>
+    <string name="dream_run_now">Đưa lượt xem lại vào hàng đợi</string>
+    <string name="dream_queued">Đã đưa lượt xem lại vào hàng đợi</string>
+    <string name="dream_next">Lượt xem lại tiếp theo vào khoảng %1$s</string>
+    <string name="dream_reports">Báo cáo xem lại</string>
+    <string name="dream_empty">Chưa có báo cáo</string>
+    <string name="dream_hypothesis">Giả thuyết</string>
+    <string name="dream_experience">Kinh nghiệm được đề xuất</string>
+    <string name="dream_evidence">Tác vụ nguồn</string>
+    <string name="dream_accept">Chấp nhận kinh nghiệm</string>
+    <string name="dream_accepted">Đã chấp nhận kinh nghiệm</string>
+    <string name="dream_ignored">Đã bỏ qua đề xuất</string>
+    <string name="core_files_title">Tệp cốt lõi</string>
+    <string name="core_files_subtitle">Xem hướng dẫn và ghi chú công việc của Mika</string>
+    <string name="core_files_editable">Có thể chỉnh sửa</string>
+    <string name="core_files_unavailable">Không tải được tệp</string>
+    <string name="core_files_stale">Tệp này đã thay đổi. Hãy tải lại phiên bản mới nhất trước khi lưu.</string>
+    <string name="core_files_discard">Hủy các thay đổi của bạn?</string>
+    <string name="dream_daily_subtitle">Dùng mô hình chính hiện tại để xem xét các chỉ số hoạt động của những tác vụ vừa hoàn thành.</string>
+    <string name="dream_waiting">Đang đợi bằng chứng từ tác vụ mới</string>
+    <string name="dream_no_result">Không tìm thấy cải tiến có bằng chứng hỗ trợ</string>
+    <string name="dream_failed">Không thể hoàn tất lượt xem lại. Hãy thử lại sau.</string>
+    <string name="dream_model_changed">Mô hình chính đã thay đổi. Hãy tắt rồi bật lại Dream để cho phép dùng mô hình mới.</string>
+    <string name="core_files_sensitive">Hãy xóa thông tin nhạy cảm trước khi lưu.</string>
+    <string name="core_files_too_large">Tệp không được vượt quá 12 KB.</string>
+</resources>

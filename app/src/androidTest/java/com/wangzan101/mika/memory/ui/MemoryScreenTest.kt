@@ -1,6 +1,7 @@
 package com.wangzan101.mika.memory.ui
 
 import com.wangzan101.mika.ChineseUi
+import com.wangzan101.mika.MikaApp
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
@@ -124,5 +125,18 @@ class MemoryScreenTest {
         compose.onNodeWithText("网站登录").performScrollTo().performClick()
         compose.onNodeWithText("记住的操作路线").performScrollTo().performClick()
         assertEquals(listOf("web", "routes"), opened)
+    }
+
+    @Test fun bundledBibleOpensAsAReadOnlyCoreFile() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MikaApp
+        compose.setContent { CoreFilesScreen(app.coreFiles, onBack = {}) }
+        val bible = "core-file-BIBLE.md"
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag(bible).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(bible).performScrollTo().performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodesWithText("Mika 自主性 Bible", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("仅可读取").assertExists()
+        compose.onNodeWithTag("core-file-save").assertDoesNotExist()
     }
 }

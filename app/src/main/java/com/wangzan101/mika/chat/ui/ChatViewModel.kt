@@ -459,6 +459,7 @@ class ChatViewModel(
     fun renameProject(projectId: String, name: String): Result<Project>? = chats.renameProject(projectId, name)
     fun projectDeleteImpact(projectId: String): ProjectDeleteImpact = chats.projectDeleteImpact(projectId)
     fun deleteProject(projectId: String) = chats.deleteProject(projectId)
+    internal fun finishConfirmedProjectRemoval(projectId: String, members: Set<String>) = chats.finishConfirmedProjectRemoval(projectId, members)
     fun openConversation(id: String) = chats.openConversation(id)
     fun openMainConversation() = chats.openConversation(ConversationStore.MAIN_ID)
 
@@ -471,6 +472,8 @@ class ChatViewModel(
     fun currentRunning(): Boolean = chats.currentRunning()
     fun deleteImpact(id: String): DeleteImpact = chats.deleteImpact(id)
     fun deleteConversation(id: String) = chats.deleteConversation(id)
+    internal suspend fun deleteConfirmedConversation(id: String): Boolean = chats.deleteConfirmedConversation(id)
+    internal suspend fun deleteConfirmedConversations(ids: Collection<String>): DeleteBatch? = chats.deleteConfirmedConversations(ids)
     fun clearDeleteBatch() = chats.clearDeleteBatch()
     fun deleteConversations(ids: Collection<String>) = chats.deleteConversations(ids)
     fun renameConversation(id: String, title: String) = chats.renameConversation(id, title)
@@ -486,6 +489,8 @@ class ChatViewModel(
     fun clearBranchCopy() = branching.clearBranchCopy()
     suspend fun branchFrom(throughTurn: Int): String? = branching.branchFrom(throughTurn)
     suspend fun branchBefore(turn: Int): BranchRetry? = branching.branchBefore(turn)
+    internal suspend fun branchSavedFrom(id: String, turn: Int, runId: String?): String? = branching.branchSavedFrom(id, turn, runId)
+    internal suspend fun branchSavedBefore(id: String, turn: Int, runId: String?): BranchRetry? = branching.branchSavedBefore(id, turn, runId)
 
     // ChatAttachmentOps
     fun attach(uris: List<String>, conversationId: String? = _ui.value.conversationId) = attaching.attach(uris, conversationId)

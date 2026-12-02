@@ -52,6 +52,10 @@
     <string name="voicecall_status_muted">已静音</string>
     <string name="voicecall_mute">静音</string>
     <string name="voicecall_unmute">取消静音</string>
+    <string name="voicecall_agent_start_confirm">允许 Mika 在当前会话发起语音通话并使用麦克风吗？</string>
+    <string name="voicecall_agent_unmute_confirm">允许 Mika 重新打开这通电话的麦克风吗？</string>
+    <string name="voicecall_agent_speaker_confirm">允许 Mika 将通话切换到扬声器吗？附近的人可能会听到通话内容。</string>
+    <string name="voicecall_agent_retry_confirm">允许 Mika 重新接通这次通话并使用麦克风吗？</string>
     <string name="voicecall_keyboard">打字</string>
     <string name="voicecall_connected_at">已接通 · %1$s</string>
     <string name="voicecall_ended_after">%1$s · %2$s</string>

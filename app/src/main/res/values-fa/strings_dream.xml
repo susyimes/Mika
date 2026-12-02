@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">مرور کارهای اخیر و پیشنهاد یافته‌ها و تجربه‌های قابل استفادهٔ مجدد</string>
+    <string name="dream_daily">مرور روزانه</string>
+    <string name="dream_run_now">گذاشتن مرور در صف</string>
+    <string name="dream_queued">مرور در صف قرار گرفت</string>
+    <string name="dream_next">مرور بعدی حدود %1$s</string>
+    <string name="dream_reports">گزارش‌های مرور</string>
+    <string name="dream_empty">هنوز گزارشی وجود ندارد</string>
+    <string name="dream_hypothesis">فرضیه</string>
+    <string name="dream_experience">تجربهٔ پیشنهادی</string>
+    <string name="dream_evidence">کارهای منبع</string>
+    <string name="dream_accept">پذیرفتن تجربه</string>
+    <string name="dream_accepted">تجربه پذیرفته شد</string>
+    <string name="dream_ignored">پیشنهاد نادیده گرفته شد</string>
+    <string name="core_files_title">فایل‌های اصلی</string>
+    <string name="core_files_subtitle">دیدن دستورالعمل‌ها و یادداشت‌های کاری میکا</string>
+    <string name="core_files_editable">قابل ویرایش</string>
+    <string name="core_files_unavailable">فایل بارگیری نشد</string>
+    <string name="core_files_stale">فایل تغییر کرده است. پیش از ذخیره نسخهٔ تازه را بارگیری کنید.</string>
+    <string name="core_files_discard">تغییرات کنار گذاشته شوند؟</string>
+    <string name="dream_daily_subtitle">برای مرور شاخص‌های فعالیت کارهایی که اخیراً تکمیل شده‌اند از مدل اصلی فعلی استفاده می‌کند.</string>
+    <string name="dream_waiting">در انتظار شواهدی از کارهای تازه</string>
+    <string name="dream_no_result">بهبودی با پشتوانهٔ شواهد یافت نشد</string>
+    <string name="dream_failed">مرور کامل نشد. بعداً دوباره تلاش کنید.</string>
+    <string name="dream_model_changed">مدل اصلی تغییر کرده است. برای اجازهٔ استفاده از مدل تازه، Dream را خاموش و دوباره روشن کنید.</string>
+    <string name="core_files_sensitive">پیش از ذخیره اطلاعات حساس را حذف کنید.</string>
+    <string name="core_files_too_large">حجم فایل نباید از ۱۲ کیلوبایت بیشتر باشد.</string>
+</resources>

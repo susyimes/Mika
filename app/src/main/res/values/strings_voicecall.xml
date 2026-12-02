@@ -52,6 +52,10 @@
     <string name="voicecall_status_muted">Muted</string>
     <string name="voicecall_mute">Mute</string>
     <string name="voicecall_unmute">Unmute</string>
+    <string name="voicecall_agent_start_confirm">Allow Mika to start a voice call and use the microphone in this conversation?</string>
+    <string name="voicecall_agent_unmute_confirm">Allow Mika to turn the microphone back on for this call?</string>
+    <string name="voicecall_agent_speaker_confirm">Allow Mika to play this call through your speaker? People nearby may hear it.</string>
+    <string name="voicecall_agent_retry_confirm">Allow Mika to reconnect this call and use the microphone?</string>
     <string name="voicecall_keyboard">Type</string>
     <string name="voicecall_connected_at">Connected · %1$s</string>
     <string name="voicecall_ended_after">%1$s · %2$s</string>

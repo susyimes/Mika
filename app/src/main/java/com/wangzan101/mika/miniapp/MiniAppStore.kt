@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
@@ -80,12 +81,15 @@ internal class MiniAppStore(
 
     fun observeSummaries(): Flow<List<MiniAppSummary>> = summaries
 
-    private fun observeFiles(): Flow<Unit> = callbackFlow {
+    fun observeApp(id: String): Flow<MiniApp?> = observeFiles(id).conflate().map { get(id) }
+        .distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    private fun observeFiles(id: String? = null): Flow<Unit> = callbackFlow {
         directory.mkdirs()
         val changes = FileObserver.MOVED_TO or FileObserver.MOVED_FROM or FileObserver.DELETE or FileObserver.CLOSE_WRITE
         val observer = object : FileObserver(directory, changes) {
             override fun onEvent(event: Int, path: String?) {
-                if (path?.endsWith(".json") == true) trySend(Unit)
+                if (path?.endsWith(".json") == true && (id == null || path == "$id.json")) trySend(Unit)
             }
         }
         observer.startWatching()

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task.ui
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -44,7 +45,10 @@ import java.io.IOException
 import com.wangzan101.mika.settings.ui.models.use
 
 @Composable
-internal fun ReportExportMenu(runId: String, report: TaskReport?) {
+internal fun ReportExportMenu(
+    vm: TaskReportViewModel, report: TaskReport?, requestedFormat: TaskReportExport.Format?, onExportOpened: () -> Unit,
+) {
+    val runId = vm.runId
     val context = LocalContext.current
     val scope = LocalLifecycleOwner.current.lifecycleScope
     var open by remember { mutableStateOf(false) }
@@ -52,13 +56,14 @@ internal fun ReportExportMenu(runId: String, report: TaskReport?) {
     var sharing by remember { mutableStateOf(false) }
     var choosingShare by remember { mutableStateOf(false) }
     fun save(uri: Uri?, format: TaskReportExport.Format) {
-        if (uri == null || report == null) return
+        if (uri == null) return
         saving = true
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
+                    val selected = report ?: vm.load() ?: throw IOException("Report unavailable")
                     (context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No destination")).use {
-                        TaskReportExport.write(report, format, it)
+                        TaskReportExport.write(selected, format, it)
                     }
                     true
                 } catch (e: CancellationException) { throw e }
@@ -119,6 +124,24 @@ internal fun ReportExportMenu(runId: String, report: TaskReport?) {
     val md = rememberLauncherForActivityResult(CreateDocument(TaskReportExport.Format.Markdown.mime)) { save(it, TaskReportExport.Format.Markdown) }
     val word = rememberLauncherForActivityResult(CreateDocument(TaskReportExport.Format.Word.mime)) { save(it, TaskReportExport.Format.Word) }
     val txt = rememberLauncherForActivityResult(CreateDocument(TaskReportExport.Format.Text.mime)) { save(it, TaskReportExport.Format.Text) }
+    fun launchExport(format: TaskReportExport.Format) {
+        val fileName = "Mika-$runId.${format.extension}"
+        try {
+            when (format) {
+                TaskReportExport.Format.Markdown -> md.launch(fileName)
+                TaskReportExport.Format.Word -> word.launch(fileName)
+                TaskReportExport.Format.Text -> txt.launch(fileName)
+            }
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.report_save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(runId, requestedFormat, report) {
+        if (report != null && requestedFormat != null) {
+            onExportOpened()
+            launchExport(requestedFormat)
+        }
+    }
     Box {
         TextButton({ open = true }, enabled = report != null && !saving && !sharing) { Text(stringResource(R.string.report_export), style = MikaType.Caption) }
         DropdownMenu(open, { open = false }) {
@@ -138,9 +161,7 @@ internal fun ReportExportMenu(runId: String, report: TaskReport?) {
             listOf("Markdown (.md)", "Word (.docx)", "TXT (.txt)").forEachIndexed { index, label ->
                 DropdownMenuItem(text = { Text(label) }, onClick = {
                     open = false
-                    val format = TaskReportExport.Format.entries[index]
-                    val name = "Mika-${runId}.${format.extension}"
-                    when (index) { 0 -> md.launch(name); 1 -> word.launch(name); else -> txt.launch(name) }
+                    launchExport(TaskReportExport.Format.entries[index])
                 })
             }
         }

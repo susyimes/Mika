@@ -166,7 +166,7 @@ class FollowUpQueue(private val store: FollowUpQueueStore = MemoryFollowUpQueueS
      * 不给对话时每个对话至多取一件(按队列先后)。claim 不落盘:登记前死亡会重试,登记后由运行记录里的 followUpId 去重。
      */
     @Synchronized
-    fun claimNext(isFree: (String) -> Boolean, onlyConversation: String? = null,
+    fun claimNext(isFree: (String) -> Boolean, onlyConversation: String? = null, expectedMessageId: String? = null,
         alreadyStarted: (QueuedFollowUp) -> Boolean = { false }): List<QueuedFollowUp> {
         val picked = mutableListOf<QueuedFollowUp>()
         val conversations = mutableSetOf<String>()
@@ -174,6 +174,7 @@ class FollowUpQueue(private val store: FollowUpQueueStore = MemoryFollowUpQueueS
             if (item.claimed || alreadyStarted(item)) continue
             if (onlyConversation != null && item.conversationId != onlyConversation) continue
             if (!conversations.add(item.conversationId)) continue
+            if (expectedMessageId != null && item.id != expectedMessageId) continue
             if (!isFree(item.conversationId)) { conversations.remove(item.conversationId); continue }
             picked += item
             if (onlyConversation != null) break

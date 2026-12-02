@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">Когда вы просите запомнить, сохраняются и собственные выводы Mika — с пометкой, что это не ваши слова</string>
     <string name="memory_learn">Учиться на прошлых задачах (навыки и заметки о приложениях)</string>
     <string name="memory_learn_sub">Чему Mika научилась, используется только после вашего одобрения</string>
+    <string name="memory_periodic_learning">Регулярный обзор навыков</string>
+    <string name="memory_periodic_learning_sub">В режиме ожидания Mika примерно раз в 30 минут анализирует недавно завершённые задачи и может готовить черновики навыков для вашего одобрения. Требуется включить обучение на прошлых задачах.</string>
     <string name="memory_tasks">Помнить прошлые задачи</string>
     <string name="memory_tasks_sub">Сохранять краткий итог каждой выполненной задачи, чтобы вспомнить в следующий раз</string>
     <string name="memory_tasks_title">Прошлые задачи</string>

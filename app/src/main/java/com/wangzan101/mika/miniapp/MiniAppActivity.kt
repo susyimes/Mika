@@ -86,6 +86,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Native management destinations a caller can request without accepting their dialogs. */
+internal enum class MiniAppPanel { Feeds, Versions, Log, Delete, Export, ExportPackage, ExportWithData, PinHome, PinCapsule }
+
 /**
  * 一个小应用的界面（设计稿 §8）：外框是 [MiniAppScaffold]，里面一个 WebView 跑当前版本的页面，页面经 [MiniAppBridge] 用数据。
  * 每个小应用在最近任务里各占一格（intent 按 id 区分）；总开关关着、小应用不在了就提示一句关掉。
@@ -119,6 +122,7 @@ class MiniAppActivity : ComponentActivity() {
         }
         appId = entry.id
         setTaskDescription(ActivityManager.TaskDescription(entry.name))
+        applyRequestedPanel(intent, entry)
         // 「最近使用」：打开就算用过（页面里每次取数由端口按分钟节流地刷新）
         lifecycleScope.launch(Dispatchers.IO) { runCatching { mini.store.update(appId) { it.copy(usedMs = mini.store.clock()) } } }
         setContent {
@@ -133,6 +137,12 @@ class MiniAppActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumes++
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!::appId.isInitialized || intent.getStringExtra(EXTRA_APP) != appId || !mini.enabled()) return
+        mini.store.entry(appId)?.let { applyRequestedPanel(intent, it) }
     }
 
     override fun onDestroy() {
@@ -196,6 +206,23 @@ class MiniAppActivity : ComponentActivity() {
     private enum class Manage { Feeds, Versions, Log, Delete, Export }
 
     private var manage by mutableStateOf<Manage?>(null)
+
+    private fun applyRequestedPanel(intent: Intent, entry: MiniAppEntry) {
+        val name = intent.getStringExtra(EXTRA_PANEL) ?: return
+        intent.removeExtra(EXTRA_PANEL)
+        when (MiniAppPanel.entries.firstOrNull { it.name == name }) {
+            MiniAppPanel.Feeds -> manage = Manage.Feeds
+            MiniAppPanel.Versions -> manage = Manage.Versions
+            MiniAppPanel.Log -> manage = Manage.Log
+            MiniAppPanel.Delete -> manage = Manage.Delete
+            MiniAppPanel.Export -> manage = Manage.Export
+            MiniAppPanel.ExportPackage -> export(withData = false)
+            MiniAppPanel.ExportWithData -> askExportData()
+            MiniAppPanel.PinHome -> addToHome(entry)
+            MiniAppPanel.PinCapsule -> pinToCapsule(entry)
+            null -> Unit
+        }
+    }
 
     /**
      * 顶栏菜单：数据来源、版本、变化记录（Task 23），导出（Task 25），放到桌面、钉到胶囊（Task 21），删除（Task 23）放最后。
@@ -323,7 +350,7 @@ class MiniAppActivity : ComponentActivity() {
 
     /**
      * 「钉到胶囊」:已经在四格里就说一句;否则列出四格让用户挑一格换成这个小应用,和设置里换一格同一条路
-     * ([CapsuleLauncher.replace] 后存进 [FeatureFlags.setCapsuleSlots]),胶囊那边跟着变。格子的名字在后台读。
+     * ([CapsuleLauncher.replace] 后存进 [FeatureFlags.updateCapsuleSlots]),胶囊那边跟着变。格子的名字在后台读。
      */
     private fun pinToCapsule(entry: MiniAppEntry) {
         val flags = FeatureFlags.get(this)
@@ -337,10 +364,13 @@ class MiniAppActivity : ComponentActivity() {
             val labels = withContext(Dispatchers.IO) { slotLabels(slots) }
             capsulePick = CapsulePick(slots.mapIndexed { index, slot ->
                 SheetAction(labels[index], launchIcon(slot.entry)) {
-                    val now = flags.capsuleSlots()
                     // 挑的时候四格可能在设置里改过:按此刻的四格换;已经钉上了就不重复
-                    if (mine !in now) flags.setCapsuleSlots(CapsuleLauncher.replace(now, index, mine))
-                    Toast.makeText(this@MiniAppActivity, R.string.miniapp_capsule_pinned, Toast.LENGTH_SHORT).show()
+                    val result = flags.updateCapsuleSlots { now ->
+                        if (mine in now) now else CapsuleLauncher.replace(now, index, mine)
+                    }
+                    if (result == FeatureFlags.CapsuleSlotsChange.Updated || result == FeatureFlags.CapsuleSlotsChange.Unchanged) {
+                        Toast.makeText(this@MiniAppActivity, R.string.miniapp_capsule_pinned, Toast.LENGTH_SHORT).show()
+                    }
                 }
             })
         }
@@ -633,6 +663,7 @@ class MiniAppActivity : ComponentActivity() {
     companion object {
         private const val TAG = "MiniAppActivity"
         const val EXTRA_APP = "app"
+        private const val EXTRA_PANEL = "miniapp_management_panel"
         private const val MAX_TOAST = 200
         private const val MAX_NAME = 80
         private const val MAX_PICK_BYTES = 50L * 1024 * 1024
@@ -691,9 +722,15 @@ class MiniAppActivity : ComponentActivity() {
                 Toast.makeText(context, com.wangzan101.mika.i18n.tr(R.string.miniapp_closed), Toast.LENGTH_SHORT).show()
                 return
             }
-            val intent = intent(context, appId)
+            requestOpen(context, appId)
+        }
+
+        /** Submit a navigation request, leaving any authorization to the native destination. */
+        internal fun requestOpen(context: Context, appId: String, panel: MiniAppPanel? = null): Boolean {
+            if (!MiniApps.get(context).enabled()) return false
+            val intent = intent(context, appId).apply { if (panel != null) putExtra(EXTRA_PANEL, panel.name) }
             if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "open $appId", it) }
+            return runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "open $appId", it) }.isSuccess
         }
 
         /** 颜色写成 CSS 能认的 `#rrggbb` 或 `rgba(…)`。 */

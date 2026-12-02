@@ -25,6 +25,8 @@ import com.wangzan101.mika.core.trigger.PlanExecutionWindow
 import com.wangzan101.mika.core.trigger.PlanRepeat
 import com.wangzan101.mika.core.trigger.PlanValidation
 import com.wangzan101.mika.core.trigger.PlanValidationException
+import com.wangzan101.mika.core.trigger.ScheduleAdmin
+import com.wangzan101.mika.core.trigger.Scheduled
 import com.wangzan101.mika.core.trigger.TriggerDefinition
 import com.wangzan101.mika.core.trigger.customExecutionWindow
 import com.wangzan101.mika.core.trigger.editedTrigger
@@ -73,11 +75,19 @@ internal object ScheduleTask : AgentTool {
 
     override fun available(ctx: ToolContext) = ctx.config.scheduleTrigger != null || ctx.config.scheduleAdmin != null
 
-    override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
-        val thread = ctx.config.conversationId ?: return ToolExecution(okObj { put("scheduled", false); put("reason", "no_thread") })
+    override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution =
+        executeFor(a, ctx.config.conversationId, ctx.config.scheduleAdmin, ctx.config.scheduleTrigger)
+
+    internal fun executeFor(
+        a: Args,
+        threadId: String?,
+        administration: ScheduleAdmin?,
+        schedule: ((TriggerDefinition) -> Scheduled)?,
+    ): ToolExecution {
+        val thread = threadId ?: return ToolExecution(okObj { put("scheduled", false); put("reason", "no_thread") })
         val op = a.str("op") ?: "create"
         if (op != "create") {
-            val admin = ctx.config.scheduleAdmin ?: return ToolExecution(okObj { put("ok", false); put("reason", "unavailable") })
+            val admin = administration ?: return ToolExecution(okObj { put("ok", false); put("reason", "unavailable") })
             if (op == "list") return ToolExecution(okObj {
                 put("plans", buildJsonArray { admin.list(thread).forEach { plan ->
                     add(buildJsonObject {
@@ -197,7 +207,7 @@ internal object ScheduleTask : AgentTool {
             notifyWhen = notifyWhen, cooldownMs = cooldown, enabled = a.bool("enabled", true),
             calendarTimes = clocks?.takeIf { it.size > 1 }.orEmpty(),
             executionWindowZone = execution.zone, executionWindows = execution.windows)
-        val create = ctx.config.scheduleTrigger ?: return ToolExecution(okObj {
+        val create = schedule ?: return ToolExecution(okObj {
             put("scheduled", false); put("reason", "unavailable")
         })
         val saved = create(trigger)

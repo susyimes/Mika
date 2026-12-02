@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">Анализ недавних задач и предложения по повторному использованию опыта</string>
+    <string name="dream_daily">Ежедневный обзор</string>
+    <string name="dream_run_now">Поставить обзор в очередь</string>
+    <string name="dream_queued">Обзор поставлен в очередь</string>
+    <string name="dream_next">Следующий обзор примерно в %1$s</string>
+    <string name="dream_reports">Отчёты об обзорах</string>
+    <string name="dream_empty">Отчётов пока нет</string>
+    <string name="dream_hypothesis">Гипотеза</string>
+    <string name="dream_experience">Предложенный опыт</string>
+    <string name="dream_evidence">Задачи-источники</string>
+    <string name="dream_accept">Принять опыт</string>
+    <string name="dream_accepted">Опыт принят</string>
+    <string name="dream_ignored">Предложение отклонено</string>
+    <string name="core_files_title">Основные файлы</string>
+    <string name="core_files_subtitle">Инструкции и рабочие заметки Mika</string>
+    <string name="core_files_editable">Доступен для редактирования</string>
+    <string name="core_files_unavailable">Не удалось загрузить файл</string>
+    <string name="core_files_stale">Файл изменился. Перед сохранением загрузите последнюю версию.</string>
+    <string name="core_files_discard">Отменить ваши изменения?</string>
+    <string name="dream_daily_subtitle">Использует текущую основную модель для анализа показателей активности по недавно завершённым задачам.</string>
+    <string name="dream_waiting">Ожидание данных по новым задачам</string>
+    <string name="dream_no_result">Улучшений, подтверждённых данными, не найдено</string>
+    <string name="dream_failed">Не удалось завершить обзор. Повторите попытку позже.</string>
+    <string name="dream_model_changed">Основная модель изменилась. Выключите и снова включите Dream, чтобы разрешить использование новой модели.</string>
+    <string name="core_files_sensitive">Перед сохранением удалите конфиденциальные данные.</string>
+    <string name="core_files_too_large">Размер файла не должен превышать 12 КБ.</string>
+</resources>

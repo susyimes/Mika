@@ -82,6 +82,8 @@
     <string name="calls_history_clear_failed">Could not clear call history. Please try again.</string>
     <string name="calls_history_delete">Delete record</string>
     <string name="calls_history_delete_confirm">Delete this record and its saved transcript from this phone? This cannot be undone.</string>
+    <string name="calls_recording_delete_by_mika">Allow Mika to delete only this call’s saved audio from this phone? This cannot be undone.</string>
+    <string name="calls_transcript_share_with_mika">Allow Mika to send the requested part of this transcript to the conversation’s model?</string>
     <string name="calls_history_deleted">Record deleted</string>
     <string name="calls_history_done">Handled</string>
     <string name="calls_history_mark_done">Mark handled</string>

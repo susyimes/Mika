@@ -35,8 +35,7 @@ class PageBookmarks(dir: File, private val limit: Int = LIMIT, private val clock
         val u = clean(url) ?: return false
         val key = key(u)
         val page = PageBookmark(u, title?.trim().orEmpty(), clock())
-        save((listOf(page) + _entries.value.filter { key(it.url) != key }).take(limit))
-        return true
+        return save((listOf(page) + _entries.value.filter { key(it.url) != key }).take(limit))
     }
 
     /** 当前页标题后到时补上:只改已有的那一条,不挪位置;用户自己改过标题的不动。 */
@@ -64,14 +63,13 @@ class PageBookmarks(dir: File, private val limit: Int = LIMIT, private val clock
         val key = key(url)
         val rest = _entries.value.filter { key(it.url) != key }
         if (rest.size == _entries.value.size) return false
-        save(rest)
-        return true
+        return save(rest)
     }
 
     fun contains(url: String): Boolean = _entries.value.any { key(it.url) == key(url) }
 
     @Synchronized
-    fun clear() = save(emptyList())
+    fun clear() { save(emptyList()) }
 
     private fun key(url: String) = url.trim().substringBefore('#')
 
@@ -100,12 +98,15 @@ class PageBookmarks(dir: File, private val limit: Int = LIMIT, private val clock
         }
     }
 
-    private fun save(list: List<PageBookmark>) {
-        _entries.value = list
-        file.parentFile?.mkdirs()
-        val json = JsonArray(list.map { buildJsonObject { put("url", it.url); put("title", it.title); put("at", it.addedAtMs); put("edited", it.edited) } }).toString()
-        // 先写临时文件再改名,写到一半被杀不会留下半个文件
-        AtomicFiles.write(file, json, durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
+    private fun save(list: List<PageBookmark>): Boolean {
+        return runCatching {
+            file.parentFile?.mkdirs()
+            val json = JsonArray(list.map { buildJsonObject { put("url", it.url); put("title", it.title); put("at", it.addedAtMs); put("edited", it.edited) } }).toString()
+            // Publish the new shelf only after the replacement reaches disk.
+            AtomicFiles.write(file, json, durable = false, move = AtomicFiles.Move.AtomicThenRename).also { saved ->
+                if (saved) _entries.value = list
+            }
+        }.getOrDefault(false)
     }
 
     companion object {

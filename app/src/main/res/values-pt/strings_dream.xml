@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">Revise tarefas recentes e receba sugestões de descobertas e aprendizados reutilizáveis</string>
+    <string name="dream_daily">Revisão diária</string>
+    <string name="dream_run_now">Colocar revisão na fila</string>
+    <string name="dream_queued">Revisão na fila</string>
+    <string name="dream_next">Próxima revisão por volta de %1$s</string>
+    <string name="dream_reports">Relatórios de revisão</string>
+    <string name="dream_empty">Ainda não há relatórios</string>
+    <string name="dream_hypothesis">Hipótese</string>
+    <string name="dream_experience">Aprendizado sugerido</string>
+    <string name="dream_evidence">Tarefas de origem</string>
+    <string name="dream_accept">Aceitar aprendizado</string>
+    <string name="dream_accepted">Aprendizado aceito</string>
+    <string name="dream_ignored">Sugestão ignorada</string>
+    <string name="core_files_title">Arquivos principais</string>
+    <string name="core_files_subtitle">Veja as instruções e anotações de trabalho do Mika</string>
+    <string name="core_files_editable">Editável</string>
+    <string name="core_files_unavailable">Não foi possível carregar o arquivo</string>
+    <string name="core_files_stale">Este arquivo foi alterado. Recarregue a versão mais recente antes de salvar.</string>
+    <string name="core_files_discard">Descartar suas alterações?</string>
+    <string name="dream_daily_subtitle">Usa o modelo principal atual para revisar os indicadores de atividade das tarefas concluídas recentemente.</string>
+    <string name="dream_waiting">Aguardando dados de novas tarefas</string>
+    <string name="dream_no_result">Nenhuma melhoria com base nos dados foi encontrada</string>
+    <string name="dream_failed">Não foi possível concluir a revisão. Tente novamente mais tarde.</string>
+    <string name="dream_model_changed">O modelo principal mudou. Desative e reative o Dream para permitir o uso do novo modelo.</string>
+    <string name="core_files_sensitive">Remova as informações sensíveis antes de salvar.</string>
+    <string name="core_files_too_large">O arquivo deve ter no máximo 12 KB.</string>
+</resources>

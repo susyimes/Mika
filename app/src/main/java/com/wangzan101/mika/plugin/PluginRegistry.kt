@@ -14,6 +14,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.io.File
+import java.util.UUID
 
 /**
  * 已安装插件与启用状态的唯一入口。磁盘布局见 `PluginInstaller`:
@@ -123,21 +124,42 @@ class PluginRegistry(
         writeRegistry(next)
     }
 
-    fun setEnabled(id: String, enabled: Boolean) = synchronized(lock) {
+    fun setEnabled(id: String, enabled: Boolean): Boolean = synchronized(lock) {
+        val current = _plugins.value.firstOrNull { it.id == id } ?: return@synchronized false
+        if (current.enabled == enabled) return@synchronized true
         val next = _plugins.value.map { if (it.id == id) it.copy(enabled = enabled) else it }
-        _plugins.value = next
         writeRegistry(next)
+        _plugins.value = next
+        true
     }
 
-    /** 删插件目录与注册表项;用户对话/记忆不受影响。 */
-    fun uninstall(id: String): Boolean = synchronized(lock) {
-        if (!PluginManifest.ID.matches(id)) return@synchronized false
+    /** Reuse the installed record seen by the caller when completion follows a confirmation. */
+    fun uninstall(id: String, expected: PluginRecord? = null): Boolean = synchronized(lock) {
+        val target = pluginDir(id) ?: return@synchronized false
+        if (expected != null && record(id) != expected) return@synchronized false
         val next = _plugins.value.filter { it.id != id }
-        if (next.size == _plugins.value.size) return@synchronized false
-        File(root, id).deleteRecursively()
+        val trashDir = File(root, TRASH)
+        val trash = File(trashDir, UUID.randomUUID().toString())
+        val moved = target.exists()
+        if (moved) {
+            if (!trashDir.isDirectory && !trashDir.mkdirs()) return@synchronized false
+            if (!target.renameTo(trash)) return@synchronized false
+        }
+        try {
+            writeRegistry(next)
+        } catch (e: Exception) {
+            if (moved && !trash.renameTo(target)) log("could not restore plugin $id", e)
+            throw e
+        }
         _plugins.value = next
-        writeRegistry(next)
+        if (moved && !trash.deleteRecursively()) log("could not clear trashed plugin $id", null)
         true
+    }
+
+    fun restoreRules(id: String, expected: PluginRecord? = null): Boolean = synchronized(lock) {
+        val dir = pluginDir(id)?.takeIf { it.isDirectory } ?: return@synchronized false
+        if (expected != null && record(id) != expected) return@synchronized false
+        AtomicFiles.write(File(dir, "persona.conf"), DEFAULT_PERSONA_CONF, durable = true)
     }
 
     fun pluginDir(id: String): File? =

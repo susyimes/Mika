@@ -1,0 +1,1 @@
+Invoke an authorized product operation discovered through mika_product_actions. Respect the user's request and present returned approval or user-action requirements. Report a change only when its receipt confirms it.

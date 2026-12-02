@@ -1,11 +1,15 @@
 package com.wangzan101.mika.agent
 
 import com.wangzan101.mika.chat.ui.ChatTarget
+import com.wangzan101.mika.core.remote.RunRecordExport
+import com.wangzan101.mika.task.ui.TaskReportExport
 import java.net.URI
 
-/** In-app references to records. Opening one only navigates to an existing screen. */
+/** Local navigation and user-driven document export links. */
 internal sealed interface MikaResourceLink {
     data class Run(val id: String) : MikaResourceLink
+    data class Report(val id: String, val export: TaskReportExport.Format? = null) : MikaResourceLink
+    data class Replay(val id: String, val screenshotId: Int? = null) : MikaResourceLink
     data class Plan(val id: String) : MikaResourceLink
     data class Files(val conversationId: String) : MikaResourceLink
     data class MiniApp(val id: String) : MikaResourceLink
@@ -14,6 +18,8 @@ internal sealed interface MikaResourceLink {
 
     fun url(): String = "$PREFIX" + when (this) {
         is Run -> "run/$id"
+        is Report -> "run/$id/report" + (export?.let { "/export/${it.extension}" } ?: "")
+        is Replay -> "run/$id/replay" + (screenshotId?.let { "/$it" } ?: "")
         is Plan -> "plan/$id"
         is Files -> "files/$conversationId"
         is MiniApp -> "app/$id"
@@ -36,7 +42,7 @@ internal sealed interface MikaResourceLink {
             val parts = uri.rawPath.removePrefix("/").split('/')
             val resource = parts.getOrNull(1)?.takeIf(id::matches) ?: return null
             return when (parts[0]) {
-                "run" -> if (parts.size == 2) Run(resource) else null
+                "run" -> runLink(resource, parts)
                 "plan" -> if (parts.size == 2) Plan(resource) else null
                 "files" -> if (parts.size == 2) Files(resource) else null
                 "app" -> if (parts.size == 2) MiniApp(resource) else null
@@ -48,6 +54,25 @@ internal sealed interface MikaResourceLink {
                 "chat" -> when (parts.size) {
                     2 -> Chat(resource)
                     4, 5 -> chatPosition(parts)?.let { Chat(resource, it) }
+                    else -> null
+                }
+                else -> null
+            }
+        }
+
+        private fun runLink(id: String, parts: List<String>): MikaResourceLink? {
+            if (parts.size == 2) return Run(id)
+            if (!RunRecordExport.RUN_ID.matches(id)) return null
+            return when (parts[2]) {
+                "report" -> when {
+                    parts.size == 3 -> Report(id)
+                    parts.size == 5 && parts[3] == "export" ->
+                        TaskReportExport.Format.entries.find { it.extension == parts[4] }?.let { Report(id, it) }
+                    else -> null
+                }
+                "replay" -> when (parts.size) {
+                    3 -> Replay(id)
+                    4 -> parts[3].takeIf { it.all { digit -> digit in '0'..'9' } }?.toIntOrNull()?.let { Replay(id, it) }
                     else -> null
                 }
                 else -> null

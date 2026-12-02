@@ -1,6 +1,8 @@
 package com.wangzan101.mika.miniapp.ui
 
+import android.content.Context
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +47,7 @@ import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -86,7 +89,7 @@ internal fun MiniAppMarketScreen(onBack: () -> Unit) {
     val market = remember { MiniAppMarket() }
     // null：还没读到设置
     var repo by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { repo = withContext(Dispatchers.IO) { MiniAppMarket.repo(context) } }
+    LaunchedEffect(context) { MiniAppMarket.observeRepo(context).collect { repo = it } }
     var editing by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var fetching by remember { mutableStateOf<String?>(null) }
@@ -148,8 +151,7 @@ internal fun MiniAppMarketScreen(onBack: () -> Unit) {
     if (editing) {
         MiniAppRepoDialog(repo.orEmpty(), onDismiss = { editing = false }) { value ->
             editing = false
-            repo = value
-            scope.launch(Dispatchers.IO) { MiniAppMarket.setRepo(context, value) }
+            scope.launch { saveRepo(context, value) }
         }
     }
 }
@@ -157,6 +159,7 @@ internal fun MiniAppMarketScreen(onBack: () -> Unit) {
 /** 下载、核对后交给导入页；不成时返回给人看的原因。 */
 private suspend fun get(context: android.content.Context, market: MiniAppMarket, repo: String, app: MarketApp): String? = try {
     val bytes = withContext(Dispatchers.IO) { market.download(repo, app) }
+    check(MiniAppMarket.repo(context) == repo) { "catalog changed" }
     MiniAppImportActivity.openHanded(context, MiniAppTransfer.handoff(bytes, AppOrigin.Directory))
     null
 } catch (e: CancellationException) {
@@ -185,7 +188,7 @@ fun MiniAppRepoRow() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var repo by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { repo = withContext(Dispatchers.IO) { MiniAppMarket.repo(context) } }
+    LaunchedEffect(context) { MiniAppMarket.observeRepo(context).collect { repo = it } }
     var editing by rememberSaveable { mutableStateOf(false) }
     ListRow(MikaIcons.Globe, stringResource(R.string.miniapp_market_repo), onClick = { editing = true }, modifier = Modifier.testTag("settings-miniapp-repo")) {
         repo?.let { RowValue(it.ifEmpty { stringResource(R.string.miniapp_market_repo_none) }) }
@@ -194,10 +197,14 @@ fun MiniAppRepoRow() {
     if (editing) {
         MiniAppRepoDialog(repo.orEmpty(), onDismiss = { editing = false }) { value ->
             editing = false
-            repo = value
-            scope.launch(Dispatchers.IO) { MiniAppMarket.setRepo(context, value) }
+            scope.launch { saveRepo(context, value) }
         }
     }
+}
+
+private suspend fun saveRepo(context: Context, value: String) {
+    val saved = withContext(Dispatchers.IO) { MiniAppMarket.setRepo(context, value) }
+    if (saved == null) Toast.makeText(context, R.string.miniapp_market_failed, Toast.LENGTH_SHORT).show()
 }
 
 /** 填目录仓库：owner/repository，不合规时存不了；清空就是不用目录。 */

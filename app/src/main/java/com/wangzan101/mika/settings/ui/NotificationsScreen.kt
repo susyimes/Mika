@@ -9,13 +9,11 @@ import androidx.compose.ui.platform.testTag
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.ui.components.MikaSwitch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.wangzan101.mika.settings.ChannelRow
-import com.wangzan101.mika.settings.ScheduledQuietHours
 import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.settings.notificationOverview
 import com.wangzan101.mika.task.ParallelLimit
@@ -41,16 +39,8 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
     val o = status.notificationOverview()
     val context = LocalContext.current
     val flags = remember(context) { FeatureFlags.get(context) }
-    var quietHours by remember(flags) { mutableStateOf(flags.scheduledQuietHours()) }
-    var resultAlerts by remember(flags) { mutableStateOf(flags.taskResultAlerts()) }
-    fun updateQuietHours(hours: ScheduledQuietHours) {
-        flags.setScheduledQuietHours(hours)
-        quietHours = hours
-    }
-    fun updateResultAlerts(enabled: Boolean) {
-        flags.setTaskResultAlerts(enabled)
-        resultAlerts = enabled
-    }
+    val quietHours by remember(flags) { flags.scheduledQuietHoursChanges() }.collectAsState(flags.scheduledQuietHours())
+    val resultAlerts by remember(flags) { flags.taskResultAlertsChanges() }.collectAsState(flags.taskResultAlerts())
     PageScaffold(StatusCopy.NOTIFICATIONS, onBack) {
         GroupCard {
             ListRow(
@@ -80,23 +70,23 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
         } else null
         GroupCard(note = quietHoursNote) {
             ListRow(MikaIcons.Bell, stringResource(R.string.notif_task_result_alerts),
-                first = true, onClick = { updateResultAlerts(!resultAlerts) }) {
-                MikaSwitch(resultAlerts, ::updateResultAlerts, Modifier.testTag("task-result-alerts-switch"))
+                first = true, onClick = { flags.setTaskResultAlerts(!flags.taskResultAlerts()) }) {
+                MikaSwitch(resultAlerts, flags::setTaskResultAlerts, Modifier.testTag("task-result-alerts-switch"))
             }
             ListRow(
                 MikaIcons.Mute, stringResource(R.string.settings_scheduled_quiet),
-                onClick = { updateQuietHours(quietHours.copy(enabled = !quietHours.enabled)) },
+                onClick = { flags.updateScheduledQuietHours { it.copy(enabled = !it.enabled) } },
                 modifier = Modifier.focusHighlightTarget(SettingsFocusKey.SCHEDULED_QUIET),
             ) {
-                MikaSwitch(quietHours.enabled, { updateQuietHours(quietHours.copy(enabled = it)) },
+                MikaSwitch(quietHours.enabled, { enabled -> flags.updateScheduledQuietHours { it.copy(enabled = enabled) } },
                     Modifier.testTag("scheduled-quiet-switch"))
             }
             if (quietHours.enabled) {
-                QuietHoursTimeRow(R.string.settings_scheduled_quiet_start, quietHours.start) {
-                    updateQuietHours(quietHours.copy(start = it))
+                QuietHoursTimeRow(R.string.settings_scheduled_quiet_start, quietHours.start) { start ->
+                    flags.updateScheduledQuietHours { it.copy(start = start) }
                 }
-                QuietHoursTimeRow(R.string.settings_scheduled_quiet_end, quietHours.end) {
-                    updateQuietHours(quietHours.copy(end = it))
+                QuietHoursTimeRow(R.string.settings_scheduled_quiet_end, quietHours.end) { end ->
+                    flags.updateScheduledQuietHours { it.copy(end = end) }
                 }
             }
         }

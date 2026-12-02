@@ -20,12 +20,25 @@ import com.wangzan101.mika.task.ParallelCapability
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.time.LocalTime
 
 /** 功能开关。提速开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
 class FeatureFlags(private val prefs: SharedPreferences) {
+    internal fun <T> watchPreferences(read: () -> T): Flow<T> = callbackFlow<Unit> {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(Unit) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(Unit)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate().map { read() }.flowOn(Dispatchers.IO).distinctUntilChanged()
+
     fun taskResultAlerts(): Boolean = prefs.getBoolean(TASK_RESULT_ALERTS, false)
+
+    fun taskResultAlertsChanges(): Flow<Boolean> = booleanChanges(TASK_RESULT_ALERTS, ::taskResultAlerts)
 
     fun setTaskResultAlerts(enabled: Boolean) {
         prefs.edit().putBoolean(TASK_RESULT_ALERTS, enabled).apply()
@@ -39,7 +52,19 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         }.getOrDefault(ScheduledQuietHours.DEFAULT)
     }
 
-    fun setScheduledQuietHours(hours: ScheduledQuietHours) {
+    fun scheduledQuietHoursChanges(): Flow<ScheduledQuietHours> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == SCHEDULED_QUIET_HOURS) trySend(scheduledQuietHours())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(scheduledQuietHours())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    fun setScheduledQuietHours(hours: ScheduledQuietHours) = updateScheduledQuietHours { hours }
+
+    fun updateScheduledQuietHours(transform: (ScheduledQuietHours) -> ScheduledQuietHours) = synchronized(prefs) {
+        val hours = transform(scheduledQuietHours())
         prefs.edit().putString(SCHEDULED_QUIET_HOURS, "${hours.enabled},${hours.start},${hours.end}").apply()
     }
 
@@ -75,15 +100,17 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     /** 最多几个任务同时操作手机(手机座位,用户设定,1–3);真正的座位数还要看设备,见 ParallelCapability。 */
     fun parallelMax(): Int = prefs.getInt(PARALLEL_MAX, ParallelCapability.DEFAULT_MAX)
 
-    fun setParallelMax(max: Int) {
-        prefs.edit().putInt(PARALLEL_MAX, max).commit()
-    }
+    fun setParallelMax(max: Int, onlyReduce: Boolean = false): LimitChange =
+        writeLimit(max.toLong(), onlyReduce, { parallelMax().toLong() }) { prefs.edit().putInt(PARALLEL_MAX, max).commit() }
 
     /** 每个任务最多走多少步;null 表示不限制。默认不限制,下次任务起生效。 */
     fun taskStepLimit(): Int? = prefs.getInt(TASK_STEP_LIMIT, 0).takeIf { it in 1..MAX_TASK_STEP_LIMIT }
 
-    fun setTaskStepLimit(limit: Int?) {
-        prefs.edit().putInt(TASK_STEP_LIMIT, (limit ?: 0).coerceIn(0, MAX_TASK_STEP_LIMIT)).commit()
+    fun setTaskStepLimit(limit: Int?, onlyReduce: Boolean = false): LimitChange {
+        val stored = (limit ?: 0).coerceIn(0, MAX_TASK_STEP_LIMIT)
+        return writeLimit(stored.takeIf { it != 0 }?.toLong(), onlyReduce, { taskStepLimit()?.toLong() }) {
+            prefs.edit().putInt(TASK_STEP_LIMIT, stored).commit()
+        }
     }
 
     /**
@@ -92,8 +119,11 @@ class FeatureFlags(private val prefs: SharedPreferences) {
      */
     fun triggerRunMinutes(): Int? = prefs.getInt(TRIGGER_RUN_LIMIT, 0).takeIf { it in TRIGGER_RUN_MINUTES }
 
-    fun setTriggerRunMinutes(minutes: Int?) {
-        prefs.edit().putInt(TRIGGER_RUN_LIMIT, minutes?.takeIf { it in TRIGGER_RUN_MINUTES } ?: 0).commit()
+    fun setTriggerRunMinutes(minutes: Int?, onlyReduce: Boolean = false): LimitChange {
+        val stored = minutes?.takeIf { it in TRIGGER_RUN_MINUTES }
+        return writeLimit(stored?.toLong(), onlyReduce, { triggerRunMinutes()?.toLong() }) {
+            prefs.edit().putInt(TRIGGER_RUN_LIMIT, stored ?: 0).commit()
+        }
     }
 
     /**
@@ -103,8 +133,11 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     fun sandboxBudgetMinutes(): Int =
         prefs.getInt(SANDBOX_BUDGET_LIMIT, 0).takeIf { it in SANDBOX_BUDGET_MINUTES } ?: DEFAULT_SANDBOX_BUDGET_MINUTES
 
-    fun setSandboxBudgetMinutes(minutes: Int) {
-        prefs.edit().putInt(SANDBOX_BUDGET_LIMIT, minutes.takeIf { it in SANDBOX_BUDGET_MINUTES } ?: 0).commit()
+    fun setSandboxBudgetMinutes(minutes: Int, onlyReduce: Boolean = false): LimitChange {
+        val stored = minutes.takeIf { it in SANDBOX_BUDGET_MINUTES }
+        return writeLimit((stored ?: DEFAULT_SANDBOX_BUDGET_MINUTES).toLong(), onlyReduce, { sandboxBudgetMinutes().toLong() }) {
+            prefs.edit().putInt(SANDBOX_BUDGET_LIMIT, stored ?: 0).commit()
+        }
     }
 
     /**
@@ -116,8 +149,11 @@ class FeatureFlags(private val prefs: SharedPreferences) {
 
     fun attachmentMaxBytes(): Long = attachmentMaxMb().toLong() shl 20
 
-    fun setAttachmentMaxMb(mb: Int) {
-        prefs.edit().putInt(ATTACHMENT_FILE_LIMIT, mb.takeIf { it in ATTACHMENT_FILE_LIMIT_MB } ?: 0).commit()
+    fun setAttachmentMaxMb(mb: Int, onlyReduce: Boolean = false): LimitChange {
+        val stored = mb.takeIf { it in ATTACHMENT_FILE_LIMIT_MB }
+        return writeLimit((stored ?: DEFAULT_ATTACHMENT_FILE_LIMIT_MB).toLong(), onlyReduce, { attachmentMaxMb().toLong() }) {
+            prefs.edit().putInt(ATTACHMENT_FILE_LIMIT, stored ?: 0).commit()
+        }
     }
 
     /**
@@ -132,16 +168,36 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     /** 聊天附件与设备文件导入共用的体积档位,每次取用都是当前设置。 */
     fun attachmentLimits() = com.wangzan101.mika.cap.sandbox.AttachmentLimits(attachmentMaxBytes(), workspaceMaxBytes())
 
-    fun setWorkspaceMaxGb(gb: Int) {
-        prefs.edit().putInt(WORKSPACE_LIMIT, gb.takeIf { it in WORKSPACE_LIMIT_GB } ?: 0).commit()
+    fun setWorkspaceMaxGb(gb: Int, onlyReduce: Boolean = false): LimitChange {
+        val stored = gb.takeIf { it in WORKSPACE_LIMIT_GB }
+        return writeLimit((stored ?: DEFAULT_WORKSPACE_LIMIT_GB).toLong(), onlyReduce, { workspaceMaxGb().toLong() }) {
+            prefs.edit().putInt(WORKSPACE_LIMIT, stored ?: 0).commit()
+        }
     }
 
     /** 每个任务允许已报告的输入加输出 Token 总量;null 表示不限制,下次任务起生效。 */
     fun taskTokenBudget(): Long? = prefs.getLong(TASK_TOKEN_BUDGET, 0L).takeIf(TokenBudgetLimits::valid)
 
-    fun setTaskTokenBudget(limit: Long?) {
-        prefs.edit().putLong(TASK_TOKEN_BUDGET, limit?.takeIf(TokenBudgetLimits::valid) ?: 0L).commit()
+    fun setTaskTokenBudget(limit: Long?, onlyReduce: Boolean = false): LimitChange {
+        val stored = limit?.takeIf(TokenBudgetLimits::valid)
+        return writeLimit(stored, onlyReduce, ::taskTokenBudget) {
+            prefs.edit().putLong(TASK_TOKEN_BUDGET, stored ?: 0L).commit()
+        }
     }
+
+    /** Serialize both UI edits and agent reductions against the same current persisted value. Null is unlimited. */
+    private fun writeLimit(desired: Long?, onlyReduce: Boolean, current: () -> Long?, commit: () -> Boolean): LimitChange =
+        synchronized(prefs) {
+            val actual = current()
+            when {
+                actual == desired && onlyReduce -> LimitChange.Unchanged
+                onlyReduce && actual != null && (desired == null || desired > actual) -> LimitChange.RequiresUser
+                commit() -> LimitChange.Updated
+                else -> LimitChange.Failed
+            }
+        }
+
+    enum class LimitChange { Updated, Unchanged, RequiresUser, Failed }
 
     /** 主动能力每天(本地日历日,各服务商合计)允许已报告的 Token;没设或不合法时按默认值,没有「不限制」。 */
     fun proactiveDailyTokenBudget(): Long =
@@ -206,23 +262,34 @@ class FeatureFlags(private val prefs: SharedPreferences) {
      * (见 [GuideCatalog.carefulApps]);之后运行时只看这份列表,App 知识的 pace 不再参与。
      * 解析失败按没初始化处理(下次读取重新预置)。
      */
-    fun appPaceOverrides(): Map<String, OperatingPace> {
+    fun appPaceOverrides(): Map<String, OperatingPace> = readAppPaceOverrides(seedIfMissing = true)
+
+    internal fun previewAppPaceOverrides(): Map<String, OperatingPace> = readAppPaceOverrides(seedIfMissing = false)
+
+    private fun readAppPaceOverrides(seedIfMissing: Boolean): Map<String, OperatingPace> = synchronized(prefs) {
         val stored = prefs.getString(APP_PACE_OVERRIDES, null)
         if (stored != null) {
             val parsed = runCatching { parseAppPaceOverrides(stored) }.getOrNull()
-            if (parsed != null) return parsed
+            if (parsed != null) return@synchronized parsed
         }
         val seeded = GuideCatalog.loadBundled().carefulApps().associateWith { OperatingPace.HUMAN }
-        setAppPaceOverrides(seeded)
-        return seeded
+        if (seedIfMissing) setAppPaceOverrides(seeded)
+        seeded
     }
 
     /** 整表写回(设置页增删改后调用);空表也落盘(用户删光 = 明确不再按应用区分,别再重新预置)。 */
-    fun setAppPaceOverrides(overrides: Map<String, OperatingPace>) {
+    fun setAppPaceOverrides(overrides: Map<String, OperatingPace>): Boolean = synchronized(prefs) {
         val json = overrides.toSortedMap().entries.joinToString(prefix = "{", postfix = "}") { (pkg, pace) ->
             "\"${pkg.replace("\\", "\\\\").replace("\"", "\\\"")}\":\"${pace.name}\""
         }
         prefs.edit().putString(APP_PACE_OVERRIDES, json).commit()
+    }
+
+    /** Updates one override without overwriting edits to another package. */
+    fun updateAppPaceOverride(packageName: String, pace: OperatingPace?): Boolean = synchronized(prefs) {
+        val current = appPaceOverrides()
+        val updated = if (pace == null) current - packageName else current + (packageName to pace)
+        updated == current || setAppPaceOverrides(updated)
     }
 
     private fun parseAppPaceOverrides(json: String): Map<String, OperatingPace> =
@@ -334,6 +401,15 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putBoolean(SELF_OPERATE, on).commit()
     }
 
+    /** Invalidates a pending UI handoff if either of its Agent permissions changes. */
+    internal fun watchSelfPermissions(invalidate: () -> Unit): () -> Unit {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == SELF_CONFIG || key == SELF_OPERATE) invalidate()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     /**
      * 允许用户在对话里的虚拟屏小窗直接操作(点 / 滑 / 返回),不用把 App 整个挪到主屏。
      * 默认关:开着时小窗展开后点画面会真实注入到虚拟屏,手滑一下可能点歪 AI 正在跑的任务。
@@ -364,9 +440,8 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭(默认)。 */
     fun autoArchiveDays(): Int = prefs.getInt(AUTO_ARCHIVE_DAYS, 0).takeIf { it in AutoArchive.DAYS } ?: 0
 
-    fun setAutoArchiveDays(days: Int) {
+    fun setAutoArchiveDays(days: Int): Boolean =
         prefs.edit().putInt(AUTO_ARCHIVE_DAYS, days.takeIf { it in AutoArchive.DAYS } ?: 0).commit()
-    }
 
     /** 主动能力(见 [com.wangzan101.mika.proactive.ProactiveRuntime]):读所选 App 的通知;默认关。 */
     fun proactive(): Boolean = prefs.getBoolean(PROACTIVE, false)
@@ -478,9 +553,18 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     /** 点开胶囊后扇形里能换的那四格,按从上到下的顺序;没存过或存坏了就是默认四个。 */
     fun capsuleSlots(): List<LaunchSlot> = CapsuleLauncher.parse(prefs.getString(CAPSULE_SLOTS, null))
 
-    fun setCapsuleSlots(slots: List<LaunchSlot>) {
-        prefs.edit().putString(CAPSULE_SLOTS, CapsuleLauncher.format(slots)).commit()
+    fun updateCapsuleSlots(transform: (List<LaunchSlot>) -> List<LaunchSlot>?): CapsuleSlotsChange = synchronized(prefs) {
+        val before = capsuleSlots()
+        val after = transform(before) ?: return@synchronized CapsuleSlotsChange.Conflict
+        if (before == after) return@synchronized CapsuleSlotsChange.Unchanged
+        val stored = CapsuleLauncher.format(after)
+        if (CapsuleLauncher.parse(stored) != after) return@synchronized CapsuleSlotsChange.Conflict
+        if (prefs.edit().putString(CAPSULE_SLOTS, stored).commit()) CapsuleSlotsChange.Updated else CapsuleSlotsChange.Failed
     }
+
+    fun setCapsuleSlots(slots: List<LaunchSlot>) { updateCapsuleSlots { slots } }
+
+    enum class CapsuleSlotsChange { Updated, Unchanged, Conflict, Failed }
 
     fun capsuleSlotsChanges(): Flow<List<LaunchSlot>> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->

@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">Ön ayar</string>
     <string name="device_dirs_source_user">Sizin düzenlediğiniz</string>
     <string name="device_dirs_source_mika">Mika\'nın düzenlediği</string>
+    <string name="device_dirs_agent_change_access">Yardımcının klasöre erişimini değiştir</string>
+    <string name="device_dirs_agent_folder_only">Yalnızca bu klasörün okunmasına izin ver</string>
+    <string name="device_dirs_agent_with_subfolders">Bu klasörün ve alt klasörlerinin okunmasına izin ver</string>
 </resources>

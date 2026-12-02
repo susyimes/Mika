@@ -1,13 +1,22 @@
 package com.wangzan101.mika.task.ui
 
+import android.app.Activity
 import android.content.ClipboardManager
+import android.content.Intent
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wangzan101.mika.ChineseUi
@@ -17,17 +26,19 @@ import com.wangzan101.mika.record.RunStore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicInteger
 import com.wangzan101.mika.settings.ui.models.use
 
 /** 使用独立测试记录，不操作真实设备或调用模型。 */
 @RunWith(AndroidJUnit4::class)
 class TaskReportScreenTest {
     @get:Rule(order = Int.MIN_VALUE) val chinese = ChineseUi()
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val dirs = mutableListOf<java.io.File>()
     @After fun cleanup() { dirs.forEach { it.deleteRecursively() } }
@@ -64,18 +75,18 @@ class TaskReportScreenTest {
         compose.onNodeWithText("任务报告").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("完整的测试报告。").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("操作回放").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-mark-tap").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-mark-tap", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("下一步").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-2").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("playback-mark-tap").assertDoesNotExist()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-2", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("playback-mark-tap", useUnmergedTree = true).assertDoesNotExist()
         compose.onAllNodesWithText("操作结果").assertCountEquals(2)
         compose.onNodeWithText("下一步").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-mark-swipe").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-mark-swipe", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("下一步").performClick()
-        compose.onNodeWithTag("playback-mark-swipe").assertDoesNotExist()
+        compose.onNodeWithTag("playback-mark-swipe", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("操作前").assertDoesNotExist()
         compose.onNodeWithText("操作后").assertDoesNotExist()
-        val image = compose.onNodeWithTag("playback-image").fetchSemanticsNode().boundsInRoot
+        val image = compose.onNodeWithTag("playback-image", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val viewport = compose.onNodeWithTag("playback-viewport").fetchSemanticsNode().boundsInRoot
         assertTrue(image.top >= viewport.top && image.bottom <= viewport.bottom + 1)
         assertTrue(image.left >= viewport.left && image.right <= viewport.right + 1)
@@ -99,9 +110,16 @@ class TaskReportScreenTest {
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithText("导出").performClick()
         compose.onNodeWithText("复制为纯文本").performClick()
-        val clipboard = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(ClipboardManager::class.java)
-        compose.waitUntil(5_000) { clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.contains("完整的测试报告。") == true }
-        val copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        var copied = ""
+        compose.waitUntil(5_000) {
+            copied = compose.runOnIdle {
+                val activity = compose.activity
+                if (!activity.hasWindowFocus()) return@runOnIdle ""
+                activity.getSystemService(ClipboardManager::class.java)
+                    ?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+            }
+            "完整的测试报告。" in copied
+        }
         assertTrue(copied.contains("报告界面测试"))
         assertTrue(copied.contains("完整的测试报告。"))
         assertFalse(copied.contains("**"))
@@ -117,22 +135,50 @@ class TaskReportScreenTest {
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("完整的测试报告。").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("结束时页面").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-4").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("playback-mark-swipe").assertDoesNotExist()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("playback-mark-swipe", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("上一步").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-3").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("playback-mark-swipe").assertExists()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-3", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("playback-mark-swipe", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun requestedExportOpensTheNativePickerOnceForTheExactRunAndFormat() {
+        val vm = vm()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var launched: Intent? = null
+        val launches = AtomicInteger()
+        val registry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                launched = contract.createIntent(context, input)
+                launches.incrementAndGet()
+                dispatchResult(requestCode, Activity.RESULT_CANCELED, null)
+            }
+        }
+        val owner = object : ActivityResultRegistryOwner { override val activityResultRegistry = registry }
+        compose.setContent {
+            var request by remember { mutableStateOf<TaskReportExport.Format?>(TaskReportExport.Format.Word) }
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                TaskReportScreen(vm, {}, {}, {}, request) { request = null }
+            }
+        }
+        compose.waitUntil(5_000) { launches.get() > 0 }
+        compose.runOnIdle {
+            assertEquals(1, launches.get())
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, launched?.action)
+            assertEquals(TaskReportExport.Format.Word.mime, launched?.type)
+            assertEquals("Mika-${vm.runId}.docx", launched?.getStringExtra(Intent.EXTRA_TITLE))
+        }
     }
 
     @Test fun imageSwipeNavigatesAndPausesWithoutOpeningFullscreen() {
         val vm = vm()
         compose.setContent { TaskPlaybackScreen(vm, null, {}) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("playback-viewport").performTouchInput { swipeLeft() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-2").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-2", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("playback-fullscreen").assertDoesNotExist()
         compose.onNodeWithTag("playback-viewport").performTouchInput { swipeDown() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("playback-frame-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("播放回放").performClick()
         compose.onNodeWithTag("playback-viewport").performTouchInput { swipeUp() }
         compose.onNodeWithText("播放回放").assertExists()

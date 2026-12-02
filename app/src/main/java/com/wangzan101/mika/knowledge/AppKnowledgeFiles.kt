@@ -53,7 +53,9 @@ class AppKnowledgeFiles(dir: File) : AppKnowledgeDraftStore {
     }
 
     @Synchronized override fun reject(id: String): Boolean {
-        val old = all().firstOrNull { it.id == id && it.stage != AppKnowledgeStage.Archived } ?: return false
+        val rows = all()
+        val old = rows.firstOrNull { it.id == id && it.stage != AppKnowledgeStage.Archived } ?: return false
+        if (old.stage != AppKnowledgeStage.Draft && AppKnowledgeTrial.inUse(rows, old.appName)?.id != id) return false
         save(old.copy(stage = AppKnowledgeStage.Archived))
         archiveStale(old.appName)
         return true

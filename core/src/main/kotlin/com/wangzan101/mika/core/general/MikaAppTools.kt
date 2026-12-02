@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.general
 
+import com.wangzan101.mika.core.house.CoreFiles
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.tool.AgentTool
@@ -10,17 +11,21 @@ import com.wangzan101.mika.core.tool.ToolContext
 import com.wangzan101.mika.core.tool.ToolDef
 import com.wangzan101.mika.core.tool.ToolExecution
 import com.wangzan101.mika.core.tool.Verb
+import com.wangzan101.mika.core.tool.bool
 import com.wangzan101.mika.core.tool.fail
 import com.wangzan101.mika.core.tool.int
 import com.wangzan101.mika.core.tool.invalid
+import com.wangzan101.mika.core.tool.obj
 import com.wangzan101.mika.core.tool.ok
 import com.wangzan101.mika.core.tool.str
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -38,6 +43,15 @@ internal object MikaAppTools {
     private const val PLANS = "mika_list_plans"
     private const val PAUSE = "mika_pause_plan"
     private const val RESUME = "mika_resume_plan"
+    private const val LEARNING_REVIEW = "mika_learning_review"
+    private const val SET_LEARNING_REVIEW = "mika_set_learning_review"
+    private const val LIST_CORE_FILES = "mika_list_core_files"
+    private const val READ_CORE_FILE = "mika_read_core_file"
+    private const val SAVE_CORE_FILE = "mika_save_core_file"
+    private const val DREAM_STATUS = "mika_dream_status"
+    private const val SET_DREAM = "mika_set_dream"
+    private const val RUN_DREAM = "mika_run_dream"
+    private const val REVIEW_DREAM = "mika_review_dream"
     private const val PROJECTS = "mika_list_projects"
     private const val CREATE_PROJECT = "mika_create_project"
     private const val RENAME_PROJECT = "mika_rename_project"
@@ -53,8 +67,10 @@ internal object MikaAppTools {
     private const val MAX_EMOJI = 32
     private const val MAX_SOURCE_PAGE = 16000
     private const val MAX_TEST_ACTIONS = 12
+    private const val MAX_DREAM_PAGE = 10
+    private const val MAX_DREAM_OFFSET = 30
     private val projectId = Regex("[A-Za-z0-9_-]+")
-    private val appId = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    private val uuid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     private val revision = Regex("[0-9a-f]{64}")
     private val textLimits = mapOf(
         "query" to 240,
@@ -68,6 +84,8 @@ internal object MikaAppTools {
         "description" to 500,
         "html" to MAX_HTML,
         "emoji" to MAX_EMOJI,
+        "text" to CoreFiles.MAX_TEXT_BYTES,
+        "report_id" to 36,
     )
 
     private val searchArgs = mapOf(
@@ -75,6 +93,21 @@ internal object MikaAppTools {
         "limit" to int("Maximum number of matching records.", 1, MAX_LIMIT),
     )
     private val planArgs = mapOf("plan_id" to str("Stable ID returned by mika_list_plans."))
+    private val learningArgs = mapOf("enabled" to bool("Whether periodic skill review is enabled."))
+    private val coreFileArgs = mapOf("name" to str("The exact name returned by mika_list_core_files."))
+    private val saveCoreFileArgs = coreFileArgs + mapOf(
+        "revision" to str("Current revision returned by mika_read_core_file."),
+        "text" to str("The complete Markdown document, up to ${CoreFiles.MAX_TEXT_BYTES} UTF-8 bytes."),
+    )
+    private val dreamArgs = mapOf("enabled" to bool("Whether scheduled Dream is enabled."))
+    private val dreamStatusArgs = mapOf(
+        "limit" to int("Maximum number of recent reports. Defaults to 5.", 1, MAX_DREAM_PAGE),
+        "offset" to int("Number of reports to skip. Use next_offset to continue.", 0, MAX_DREAM_OFFSET),
+    )
+    private val reviewDreamArgs = mapOf(
+        "report_id" to str("Report ID returned by mika_dream_status."),
+        "approve" to bool("True to accept the experience or false to dismiss it."),
+    )
     private val projectArgs = mapOf("project_id" to str("Stable ID returned by mika_list_projects."))
     private val projectNameArgs = mapOf("name" to str("Project name, up to 80 characters."))
     private val projectChatArgs = projectArgs + mapOf(
@@ -124,12 +157,27 @@ internal object MikaAppTools {
 
     private val operations = listOf(
         AppTool(CAPABILITIES, Verb.MikaAppRead),
+        AppTool(MikaProductOperations.CATALOG, Verb.MikaAppRead, mapOf(
+            "query" to str("Optional domain, search terms or exact operation name."),
+            "offset" to int("Pagination offset returned by the previous page.", 0),
+        )),
+        AppTool(MikaProductOperations.READ, Verb.MikaAppRead, productArgs(), listOf("operation")),
+        AppTool(MikaProductOperations.CHANGE, Verb.MikaAppWrite, productArgs(), listOf("operation")),
         AppTool(ATTENTION, Verb.MikaAppRead),
         AppTool(RUNS, Verb.MikaAppRead, searchArgs),
         AppTool(FILES, Verb.MikaAppRead, searchArgs),
         AppTool(PLANS, Verb.MikaAppRead, searchArgs),
         AppTool(PAUSE, Verb.MikaAppWrite, planArgs, listOf("plan_id")),
         AppTool(RESUME, Verb.MikaAppWrite, planArgs, listOf("plan_id")),
+        AppTool(LEARNING_REVIEW, Verb.MikaAppRead),
+        AppTool(SET_LEARNING_REVIEW, Verb.MikaAppWrite, learningArgs, listOf("enabled")),
+        AppTool(LIST_CORE_FILES, Verb.MikaAppRead),
+        AppTool(READ_CORE_FILE, Verb.MikaAppRead, coreFileArgs, listOf("name")),
+        AppTool(SAVE_CORE_FILE, Verb.MikaAppWrite, saveCoreFileArgs, listOf("name", "revision", "text")),
+        AppTool(DREAM_STATUS, Verb.MikaAppRead, dreamStatusArgs),
+        AppTool(SET_DREAM, Verb.MikaAppWrite, dreamArgs, listOf("enabled")),
+        AppTool(RUN_DREAM, Verb.MikaAppWrite),
+        AppTool(REVIEW_DREAM, Verb.MikaAppWrite, reviewDreamArgs, listOf("report_id", "approve")),
         AppTool(PROJECTS, Verb.MikaAppRead, searchArgs + projectArgs),
         AppTool(CREATE_PROJECT, Verb.MikaAppWrite, projectNameArgs, listOf("name")),
         AppTool(RENAME_PROJECT, Verb.MikaAppWrite, projectArgs + projectNameArgs, listOf("project_id", "name")),
@@ -190,9 +238,29 @@ internal object MikaAppTools {
 
         suspend fun call(a: Args, port: MikaAppToolPort, writes: Boolean, sideChats: Boolean): ToolExecution {
             if (name == CAPABILITIES) return catalog(writes, sideChats)
+            if (name == MikaProductOperations.CATALOG) return MikaProductOperations.catalog(a, writes)
+            if (name == MikaProductOperations.READ || name == MikaProductOperations.CHANGE) {
+                return MikaProductOperations.invoke(name, a, port, writes)
+            }
             val args = buildJsonObject {
-                a.int("limit", 1, if (name == READ_APP) MAX_SOURCE_PAGE else MAX_LIMIT)?.let { put("limit", it) }
-                a.int("offset", 0, MAX_HTML)?.let { put("offset", it) }
+                val booleanField = when (name) {
+                    SET_LEARNING_REVIEW, SET_DREAM -> "enabled"
+                    REVIEW_DREAM -> "approve"
+                    else -> null
+                }
+                if (booleanField != null) {
+                    val value = (a.o[booleanField] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+                        ?: throw ArgError(booleanField, "must be a boolean")
+                    put(booleanField, value)
+                }
+                val maxLimit = when (name) {
+                    READ_APP -> MAX_SOURCE_PAGE
+                    DREAM_STATUS -> MAX_DREAM_PAGE
+                    else -> MAX_LIMIT
+                }
+                val maxOffset = if (name == DREAM_STATUS) MAX_DREAM_OFFSET else MAX_HTML
+                a.int("limit", 1, maxLimit)?.let { put("limit", it) }
+                a.int("offset", 0, maxOffset)?.let { put("offset", it) }
                 a.o["actions"]?.takeUnless { it == JsonNull }?.let { actions ->
                     if (actions !is JsonArray || actions.size > MAX_TEST_ACTIONS || actions.any { it !is JsonObject }) {
                         throw ArgError("actions", "must be an array of up to $MAX_TEST_ACTIONS objects")
@@ -200,12 +268,16 @@ internal object MikaAppTools {
                     put("actions", actions)
                 }
                 for ((field, max) in textLimits) {
-                    val min = if (name == UPDATE_APP && (field == "description" || field == "emoji")) 0 else 1
+                    val min = if (field == "text" || (name == UPDATE_APP && (field == "description" || field == "emoji"))) 0 else 1
                     val raw = a.str(field, min = min, max = max) ?: continue
-                    val value = if (field == "html") raw else raw.trim()
+                    val value = if (field == "html" || field == "text") raw else raw.trim()
                     if (field == "project_id" && !projectId.matches(value)) throw ArgError(field, "must be a project ID returned by mika_list_projects")
-                    if (field == "app_id" && !appId.matches(value)) throw ArgError(field, "must be an app ID returned by the mini app tools")
-                    if (field == "revision" && !revision.matches(value)) throw ArgError(field, "must be the revision returned by mika_read_app")
+                    if (field == "app_id" && !uuid.matches(value)) throw ArgError(field, "must be an app ID returned by the mini app tools")
+                    if (field == "report_id" && !uuid.matches(value)) throw ArgError(field, "must be a report ID returned by mika_dream_status")
+                    if (field == "revision" && !revision.matches(value)) {
+                        val reader = if (name == SAVE_CORE_FILE) READ_CORE_FILE else READ_APP
+                        throw ArgError(field, "must be the revision returned by $reader")
+                    }
                     put(field, value)
                 }
             }
@@ -213,7 +285,14 @@ internal object MikaAppTools {
                 throw ArgError("update", "provide at least one of title, emoji, description, or html")
             }
             return try {
-                ToolExecution(port.call(name, args))
+                val content = port.call(name, args)
+                val committed = content["ok"] == JsonPrimitive(true) && when (name) {
+                    SAVE_CORE_FILE -> content["status"] == JsonPrimitive("saved")
+                    SET_DREAM -> content["enabled"] == args["enabled"]
+                    REVIEW_DREAM -> content["status"] == JsonPrimitive("accepted") || content["status"] == JsonPrimitive("dismissed")
+                    else -> false
+                }
+                ToolExecution(content, committed = committed)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -223,6 +302,11 @@ internal object MikaAppTools {
     }
 
     private fun unavailable() = fail("mika_tool_unavailable", "This operation is unavailable in this context.", recoverable = false)
+
+    private fun productArgs() = mapOf(
+        "operation" to str("Exact operation ID from ${MikaProductOperations.CATALOG}."),
+        "arguments" to obj("Use the operation's properties and required fields from the catalog."),
+    )
 
     private fun catalog(writes: Boolean, sideChats: Boolean) = ok {
         putJsonArray("current_tools") {
@@ -237,12 +321,24 @@ internal object MikaAppTools {
                 if (names.isNotEmpty()) putJsonArray("tools") { names.forEach { add(it) } }
             }
             capability("attention", "current", "Items needing the user's attention and relevant results.", ATTENTION)
+            capability(
+                "app_operations", "current_and_task",
+                "Discover and invoke shared operations for Mika's conversations, tasks, files, settings and other app features.",
+                *listOfNotNull(MikaProductOperations.CATALOG, MikaProductOperations.READ,
+                    MikaProductOperations.CHANGE.takeIf { writes }).toTypedArray(),
+            )
             capability("tasks_and_runs", "current_and_task", "Find local records here. A task session handles execution, status and results.", RUNS)
             if (writes) capability("plans", "current_and_task", "Read, pause and resume local plans here. Task sessions can manage schedules where enabled.", PLANS, PAUSE, RESUME)
             else capability("plans", "current_read", "Read local plans here. Updates require an authorized user context.", PLANS)
+            if (writes) capability("learning_review", "current_and_task", "Check or change periodic review of completed tasks for skill drafts.", LEARNING_REVIEW, SET_LEARNING_REVIEW)
+            else capability("learning_review", "current_read", "Check periodic skill review. Updates require an authorized user context.", LEARNING_REVIEW)
+            if (writes) capability("core_files", "current_and_task", "Inspect Mika's core files and save authorized edits to editable files.", LIST_CORE_FILES, READ_CORE_FILE, SAVE_CORE_FILE)
+            else capability("core_files", "current_read", "Inspect Mika's core files.", LIST_CORE_FILES, READ_CORE_FILE)
+            if (writes) capability("dream", "current_and_task", "Check Dream status and reports, schedule a run, or review an experience.", DREAM_STATUS, SET_DREAM, RUN_DREAM, REVIEW_DREAM)
+            else capability("dream", "current_read", "Check Dream status and reports.", DREAM_STATUS)
             capability("files", "current_and_task", "Find saved files here. Processing and export use the task workspace or user-approved file access.", FILES)
-            if (sideChats) capability("conversations", "current_or_user", "Start a side discussion here. The conversation drawer manages existing chats and archives.", StartSideChat.NAME)
-            else capability("conversations", "user_control", "The conversation drawer manages chats and archives.")
+            if (sideChats) capability("conversations", "current_and_task", "Start a side discussion or discover operations for existing conversations.", StartSideChat.NAME, MikaProductOperations.CATALOG)
+            else capability("conversations", "current_and_task", "Discover operations for existing conversations.", MikaProductOperations.CATALOG)
             if (writes) capability("projects", "current", "Find projects and their chats, create or rename projects, or start a chat in a project workspace.", PROJECTS, CREATE_PROJECT, RENAME_PROJECT, PROJECT_CHAT)
             else capability("projects", "current_read", "Find projects and their chats. Changes require an authorized user context.", PROJECTS)
             if (writes) capability("miniapps", "current", "Find, create, read, test, rename, change icons, repair and delete offline mini apps.", APPS, CREATE_APP, READ_APP, TEST_APP, UPDATE_APP, DELETE_APP)

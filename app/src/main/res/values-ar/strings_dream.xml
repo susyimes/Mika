@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">مراجعة المهام الأخيرة واقتراح استنتاجات وخبرات قابلة لإعادة الاستخدام</string>
+    <string name="dream_daily">مراجعة يومية</string>
+    <string name="dream_run_now">إضافة مراجعة إلى قائمة الانتظار</string>
+    <string name="dream_queued">أُضيفت المراجعة إلى قائمة الانتظار</string>
+    <string name="dream_next">المراجعة التالية نحو %1$s</string>
+    <string name="dream_reports">تقارير المراجعة</string>
+    <string name="dream_empty">لا توجد تقارير حتى الآن</string>
+    <string name="dream_hypothesis">فرضية</string>
+    <string name="dream_experience">الخبرة المقترحة</string>
+    <string name="dream_evidence">المهام المرجعية</string>
+    <string name="dream_accept">قبول الخبرة</string>
+    <string name="dream_accepted">قُبلت الخبرة</string>
+    <string name="dream_ignored">تم تجاهل الاقتراح</string>
+    <string name="core_files_title">الملفات الأساسية</string>
+    <string name="core_files_subtitle">عرض تعليمات Mika وملاحظات العمل</string>
+    <string name="core_files_editable">قابل للتعديل</string>
+    <string name="core_files_unavailable">تعذّر تحميل الملف</string>
+    <string name="core_files_stale">تغيّر هذا الملف. أعد تحميل أحدث إصدار قبل الحفظ.</string>
+    <string name="core_files_discard">هل تريد تجاهل تغييراتك؟</string>
+    <string name="dream_daily_subtitle">يستخدم النموذج الأساسي الحالي لمراجعة مؤشرات النشاط للمهام المكتملة مؤخرًا.</string>
+    <string name="dream_waiting">بانتظار أدلة من مهام جديدة</string>
+    <string name="dream_no_result">لم يُعثر على تحسين تدعمه الأدلة</string>
+    <string name="dream_failed">تعذّر إكمال المراجعة. حاول مرة أخرى لاحقًا.</string>
+    <string name="dream_model_changed">تغيّر النموذج الأساسي. أوقف Dream ثم شغّله مجددًا للسماح باستخدام النموذج الجديد.</string>
+    <string name="core_files_sensitive">أزِل المعلومات الحسّاسة قبل الحفظ.</string>
+    <string name="core_files_too_large">يجب ألا يتجاوز حجم الملف 12 كيلوبايت.</string>
+</resources>

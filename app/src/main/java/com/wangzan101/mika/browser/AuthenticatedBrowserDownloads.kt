@@ -85,14 +85,14 @@ internal class AuthenticatedBrowserDownloads(context: Context) {
         return (completed + active).distinctBy { it.id }
     }
 
-    fun remove(id: Long) {
-        val transfer = transfers[id]
-        if (transfer == null) {
-            delete(uri(id))
-        } else synchronized(transfer) {
+    fun remove(id: Long, expectedRunning: Boolean? = null): Boolean {
+        val transfer = transfers[id] ?: return expectedRunning != true && delete(uri(id))
+        return synchronized(transfer) {
+            if (expectedRunning != null && (transfers[id] !== transfer || transfer.item.running != expectedRunning)) return@synchronized false
             transfer.call.cancel()
-            transfers.remove(id, transfer)
-            delete(transfer.uri)
+            val deleted = delete(transfer.uri)
+            if (deleted || transfer.item.failed) transfers.remove(id, transfer)
+            deleted || transfer.item.failed
         }
     }
 
@@ -135,9 +135,7 @@ internal class AuthenticatedBrowserDownloads(context: Context) {
         }
     }
 
-    private fun delete(uri: Uri) {
-        runCatching { resolver.delete(uri, null, null) }
-    }
+    private fun delete(uri: Uri): Boolean = runCatching { resolver.delete(uri, null, null) > 0 }.getOrDefault(false)
 
     private fun queryArgs(pending: Boolean) = Bundle().apply {
         putString(ContentResolver.QUERY_ARG_SQL_SELECTION,

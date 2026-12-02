@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">プリセット</string>
     <string name="device_dirs_source_user">あなたが編集</string>
     <string name="device_dirs_source_mika">Mika が編集</string>
+    <string name="device_dirs_agent_change_access">ヘルパーのフォルダアクセス権限を変更</string>
+    <string name="device_dirs_agent_folder_only">このフォルダのみ読み取りを許可</string>
+    <string name="device_dirs_agent_with_subfolders">このフォルダとそのサブフォルダの読み取りを許可</string>
 </resources>

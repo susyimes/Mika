@@ -32,8 +32,7 @@ class SearchEngineStore(dir: File) {
     fun set(engine: SearchEngineSpec) {
         val c = _choices.value
         if (c.selected.id == engine.id) return
-        _choices.value = c.copy(selected = engine)
-        save(_choices.value)
+        save(c.copy(selected = engine))
     }
 
     /** 加一个自定义搜索引擎并换成它;同一个 id 已经有了就不动。 */
@@ -41,8 +40,7 @@ class SearchEngineStore(dir: File) {
     fun addCustom(engine: CustomSearchEngine) {
         val c = _choices.value
         if (c.custom.any { it.id == engine.id }) return
-        _choices.value = SearchEngineChoices(engine, c.custom + engine)
-        save(_choices.value)
+        save(SearchEngineChoices(engine, c.custom + engine))
     }
 
     /** 删掉一个自定义搜索引擎;删的是当前选的就换回必应。 */
@@ -52,8 +50,7 @@ class SearchEngineStore(dir: File) {
         val rest = c.custom.filterNot { it.id == id }
         if (rest.size == c.custom.size) return
         val selected = if (c.selected.id == id) SearchEngine.Bing else c.selected
-        _choices.value = SearchEngineChoices(selected, rest)
-        save(_choices.value)
+        save(SearchEngineChoices(selected, rest))
     }
 
     private fun load(): SearchEngineChoices {
@@ -91,7 +88,7 @@ class SearchEngineStore(dir: File) {
                 )
             }.toString()
             // 先写临时文件再改名,写到一半被杀不会留下半个文件
-            AtomicFiles.write(file, json, durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
+            if (AtomicFiles.write(file, json, durable = false, move = AtomicFiles.Move.AtomicThenRename)) _choices.value = choices
         }
     }
 

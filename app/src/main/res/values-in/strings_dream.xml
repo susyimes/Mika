@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">Meninjau tugas terbaru dan menyarankan temuan serta pengalaman yang bisa dipakai kembali</string>
+    <string name="dream_daily">Tinjauan harian</string>
+    <string name="dream_run_now">Antrekan tinjauan</string>
+    <string name="dream_queued">Tinjauan masuk antrean</string>
+    <string name="dream_next">Tinjauan berikutnya sekitar %1$s</string>
+    <string name="dream_reports">Laporan tinjauan</string>
+    <string name="dream_empty">Belum ada laporan</string>
+    <string name="dream_hypothesis">Hipotesis</string>
+    <string name="dream_experience">Pengalaman yang disarankan</string>
+    <string name="dream_evidence">Tugas sumber</string>
+    <string name="dream_accept">Terima pengalaman</string>
+    <string name="dream_accepted">Pengalaman diterima</string>
+    <string name="dream_ignored">Saran diabaikan</string>
+    <string name="core_files_title">File inti</string>
+    <string name="core_files_subtitle">Lihat petunjuk dan catatan kerja Mika</string>
+    <string name="core_files_editable">Dapat diedit</string>
+    <string name="core_files_unavailable">File tidak dapat dimuat</string>
+    <string name="core_files_stale">File ini telah berubah. Muat ulang versi terbaru sebelum menyimpan.</string>
+    <string name="core_files_discard">Buang perubahan Anda?</string>
+    <string name="dream_daily_subtitle">Menggunakan model utama saat ini untuk meninjau metrik aktivitas dari tugas yang baru diselesaikan.</string>
+    <string name="dream_waiting">Menunggu bukti dari tugas baru</string>
+    <string name="dream_no_result">Tidak ditemukan perbaikan yang didukung bukti</string>
+    <string name="dream_failed">Tinjauan tidak dapat diselesaikan. Coba lagi nanti.</string>
+    <string name="dream_model_changed">Model utama telah berubah. Nonaktifkan lalu aktifkan kembali Dream untuk mengizinkan model baru.</string>
+    <string name="core_files_sensitive">Hapus informasi sensitif sebelum menyimpan.</string>
+    <string name="core_files_too_large">Ukuran file tidak boleh melebihi 12 KB.</string>
+</resources>

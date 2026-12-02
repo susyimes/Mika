@@ -6,6 +6,8 @@ import com.wangzan101.mika.chat.DeleteImpact
 import com.wangzan101.mika.chat.Project
 import com.wangzan101.mika.chat.ProjectDeleteImpact
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -114,6 +116,25 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
     /** 删除项目及其全部成员对话和共享工作区 `p-<projectId>`。 */
     fun deleteProject(projectId: String) {
         val members = store.list(includeArchived = true).filter { it.projectId == projectId }.map { it.id }
+        val targets = removeProjectChatsFromUi(projectId, members).toSet()
+        scope.launch {
+            try {
+                removeProject(projectId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _deleted.update { it - targets }
+            } finally {
+                deleting.removeAll(targets)
+            }
+        }
+    }
+
+    fun finishConfirmedProjectRemoval(projectId: String, members: Set<String>) {
+        deleting.removeAll(removeProjectChatsFromUi(projectId, members).toSet())
+    }
+
+    private fun removeProjectChatsFromUi(projectId: String, members: Collection<String>): List<String> {
         val draftMembers = drafts.value.filterValues { it.projectId == projectId }.keys
         val openMember = _ui.value.conversationId?.takeIf {
             _ui.value.projectId == projectId || store.projectId(it) == projectId
@@ -130,17 +151,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
             _ui.update { it.copy(projectId = null) }
         }
         session.releaseUnusedLibraryCopies()
-        scope.launch {
-            try {
-                removeProject(projectId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _deleted.update { it - targets.toSet() }
-            } finally {
-                deleting.removeAll(targets.toSet())
-            }
-        }
+        return targets
     }
 
     /** 切到某个对话;Mika 办事用的子对话换成它所属的那条聊天。 */
@@ -195,9 +206,15 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         deleteConversations(ids, report = true)
     }
 
-    private fun deleteConversations(ids: Collection<String>, report: Boolean) {
+    suspend fun deleteConfirmedConversation(id: String): Boolean =
+        deleteConversations(listOf(id), report = false)?.await()?.let { it.finished && it.failed == 0 } == true
+
+    suspend fun deleteConfirmedConversations(ids: Collection<String>): DeleteBatch? =
+        deleteConversations(ids, report = true)?.await()
+
+    private fun deleteConversations(ids: Collection<String>, report: Boolean): Deferred<DeleteBatch>? {
         val targets = ids.filter { it != ConversationStore.MAIN_ID && deleting.add(it) }
-        if (targets.isEmpty()) return
+        if (targets.isEmpty()) return null
         targets.forEach { id ->
             drafts.update { it - id }
             sharedDrafts?.clear(id)
@@ -206,7 +223,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         }
         session.releaseUnusedLibraryCopies()
         if (report) _deleteBatch.value = DeleteBatch(targets.size, 0, 0)
-        scope.launch {
+        return scope.async {
             var done = 0
             var failed = 0
             // 一条删不掉(存储读写失败等)不挡住后面的;最后照实说几条失败
@@ -227,6 +244,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
                 done++
                 if (report) _deleteBatch.value = DeleteBatch(targets.size, done, failed)
             }
+            DeleteBatch(targets.size, done, failed)
         }
     }
 

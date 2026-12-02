@@ -193,7 +193,9 @@ class TaskService : Service() {
                     ?: QueuedSource.Explicit
                 if (thread != null && text.isNotBlank()) queueFollowUp(thread, text, id, source)
             }
-            ACTION_DRAIN_FOLLOWUPS -> drainReady(intent.getStringExtra(EXTRA_CONVERSATION))
+            ACTION_DRAIN_FOLLOWUPS -> drainReady(
+                intent.getStringExtra(EXTRA_CONVERSATION), intent.getStringExtra(EXTRA_EXPECTED_FOLLOWUP),
+            )
             // 开跑的任务当场拿上自己那份 CPU 锁([launch]);排队、因暂停不开的也到此为止:派发时撑着的那把都可以放开
             ACTION_START_TRIGGER -> try {
                 begin(intent.getStringExtra(EXTRA_GOAL).orEmpty(), intent.getStringExtra(EXTRA_CONVERSATION),
@@ -377,6 +379,7 @@ class TaskService : Service() {
         const val ACTION_START = "com.wangzan101.mika.task.START"
         const val ACTION_ENQUEUE_FOLLOWUP = "com.wangzan101.mika.task.ENQUEUE_FOLLOWUP"
         const val ACTION_DRAIN_FOLLOWUPS = "com.wangzan101.mika.task.DRAIN_FOLLOWUPS"
+        private const val EXTRA_EXPECTED_FOLLOWUP = "expected_follow_up"
         const val ACTION_START_TRIGGER = "com.wangzan101.mika.task.START_TRIGGER"
         internal const val ACTION_START_WORKFLOW = "com.wangzan101.mika.task.START_WORKFLOW"
         internal const val EXTRA_WORKFLOW_ATTEMPT = "workflow_attempt"
@@ -525,15 +528,20 @@ class TaskService : Service() {
 
         /** 打开对话时:这个对话还有排队的下一件、又没有任务在跑,就让服务取一件开始。 */
         fun drainFollowUps(context: Context, conversationId: String) {
-            if (FeatureFlags.get(context).quitRequested() || MikaPause.get(context).paused()) return
-            val app = context.applicationContext as? com.wangzan101.mika.MikaApp ?: return
-            if (!app.followUpQueue.contains(conversationId)) return
-            runCatching {
+            requestFollowUpStart(context, conversationId)
+        }
+
+        internal fun requestFollowUpStart(context: Context, conversationId: String, expectedMessageId: String? = null): Boolean {
+            if (FeatureFlags.get(context).quitRequested() || MikaPause.get(context).paused()) return false
+            val app = context.applicationContext as? com.wangzan101.mika.MikaApp ?: return false
+            if (!app.followUpQueue.contains(conversationId)) return false
+            return runCatching {
                 context.startService(
                     Intent(context, TaskService::class.java).setAction(ACTION_DRAIN_FOLLOWUPS)
-                        .putExtra(EXTRA_CONVERSATION, conversationId),
+                        .putExtra(EXTRA_CONVERSATION, conversationId)
+                        .putExtra(EXTRA_EXPECTED_FOLLOWUP, expectedMessageId),
                 )
-            }
+            }.getOrNull() != null
         }
 
         /**

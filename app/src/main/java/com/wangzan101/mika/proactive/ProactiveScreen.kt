@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
  * 通知内容和模型写的判定理由都来自别处,一律当普通文字显示:不识别链接,不渲染格式。
  */
 @Composable
-fun ProactiveScreen(onBack: () -> Unit) {
+fun ProactiveScreen(onBack: () -> Unit, openLearn: Boolean = false, onLearnOpened: () -> Unit = {}) {
     val context = LocalContext.current
     val app = context.applicationContext as MikaApp
     val runtime = app.proactive
@@ -164,6 +164,12 @@ fun ProactiveScreen(onBack: () -> Unit) {
     val dateFormat = remember { android.text.format.DateFormat.getMediumDateFormat(context) }
     // 「Mika 知道了什么」是本页下面的一页;放在所有 remember 之后,回来时本页的状态还在
     var knownOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openLearn) {
+        if (openLearn) {
+            knownOpen = true
+            onLearnOpened()
+        }
+    }
     if (knownOpen) return ProactiveLearnScreen(onBack = { knownOpen = false })
     val gate = TriageGate.of(true, consent, target)
 

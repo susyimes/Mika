@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">Predefinida</string>
     <string name="device_dirs_source_user">Editada por você</string>
     <string name="device_dirs_source_mika">Editada pelo Mika</string>
+    <string name="device_dirs_agent_change_access">Alterar o acesso do assistente à pasta</string>
+    <string name="device_dirs_agent_folder_only">Permitir a leitura apenas desta pasta</string>
+    <string name="device_dirs_agent_with_subfolders">Permitir a leitura desta pasta e das respetivas subpastas</string>
 </resources>

@@ -122,6 +122,36 @@ class PersonalSkillFilesTest {
         assertTrue(files().get("my-trip")!!.markdown.endsWith("旧版本"))
     }
 
+    @Test fun restoringAnImportedRevisionReplacesItsWholeFileTree() {
+        val f = files()
+        val old = skill("pdf", body = "previous", status = SkillStatus.trial)
+        val current = skill("pdf", body = "current", status = SkillStatus.suspended)
+        f.putImported(old, mapOf("scripts/previous.py" to "previous".toByteArray(), "reference.md" to "old".toByteArray()))
+        f.putImported(current, mapOf("scripts/current.py" to "current".toByteArray(), "reference.md" to "new".toByteArray()))
+
+        assertTrue(f.restore(f.revisions("pdf").first().id))
+        assertEquals(old, f.get("pdf"))
+        assertEquals(listOf("reference.md", "scripts/previous.py"), f.files("pdf"))
+        assertEquals("old", f.readFile("pdf", "reference.md")!!.decodeToString())
+        assertNull(f.readFile("pdf", "scripts/current.py"))
+
+        assertTrue(f.restore(f.revisions("pdf").first().id))
+        assertEquals(current, f.get("pdf"))
+        assertNull(f.readFile("pdf", "scripts/previous.py"))
+    }
+
+    @Test fun reopeningRestoresTheMovedAsideSkillAfterInterruptedInstall() {
+        val old = skill("pdf")
+        files().put(old)
+        val restoring = File(tmp.root, "skills/restoring/pdf").apply { mkdirs() }
+        val target = File(tmp.root, "skills/personal/pdf")
+        assertTrue(target.renameTo(File(restoring, "previous")))
+        File(restoring, "next").mkdirs()
+
+        assertEquals(old, files().get("pdf"))
+        assertFalse(restoring.exists())
+    }
+
     @Test fun missingSkillFileStillListed() {
         files().put(skill("lao-ma-msg"))
         File(tmp.root, "skills/personal/lao-ma-msg/SKILL.md").delete()

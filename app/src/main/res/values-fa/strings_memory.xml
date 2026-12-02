@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">وقتی می‌خواهید به خاطر بسپارد، برداشت‌های خودش هم ذخیره می‌شود و مشخص می‌شود گفتهٔ شما نیست</string>
     <string name="memory_learn">یادگیری از کارهای گذشته (مهارت‌ها و یادداشت‌های برنامه)</string>
     <string name="memory_learn_sub">آموخته‌های میکا فقط پس از پذیرش شما استفاده می‌شوند</string>
+    <string name="memory_periodic_learning">مرور دوره‌ای مهارت‌ها</string>
+    <string name="memory_periodic_learning_sub">میکا در زمان بیکاری تقریباً هر ۳۰ دقیقه کارهای تازه‌انجام‌شده را مرور می‌کند و می‌تواند پیش‌نویس مهارت‌ها را برای تأیید شما آماده کند. این قابلیت به فعال بودن یادگیری از کارهای گذشته نیاز دارد.</string>
     <string name="memory_tasks">به خاطر سپردن کارهای گذشته</string>
     <string name="memory_tasks_sub">از هر کار تمام‌شده خلاصه‌ای کوتاه نگه می‌دارد تا دفعه بعد یادآوری شود</string>
     <string name="memory_tasks_title">کارهای گذشته</string>

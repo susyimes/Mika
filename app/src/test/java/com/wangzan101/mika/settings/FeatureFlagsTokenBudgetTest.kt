@@ -1,6 +1,7 @@
 package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.core.model.usage.TokenBudgetLimits
+import com.wangzan101.mika.settings.FeatureFlags.LimitChange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -27,6 +28,20 @@ class FeatureFlagsTokenBudgetTest {
             f.setTaskTokenBudget(invalid)
             assertNull("非法值按不限制处理: $invalid", f.taskTokenBudget())
         }
+    }
+
+    @Test fun toolReductionsCannotWidenOrRemoveTheLatestOwnerLimit() {
+        val f = flags()
+        assertEquals(LimitChange.Updated, f.setTaskTokenBudget(500_000, onlyReduce = true))
+        assertEquals(LimitChange.Unchanged, f.setTaskTokenBudget(500_000, onlyReduce = true))
+        assertEquals(LimitChange.RequiresUser, f.setTaskTokenBudget(null, onlyReduce = true))
+        assertEquals(LimitChange.RequiresUser, f.setTaskTokenBudget(1_000_000, onlyReduce = true))
+        assertEquals(500_000L, f.taskTokenBudget())
+
+        f.setTaskTokenBudget(250_000)
+        assertEquals(LimitChange.RequiresUser, f.setTaskTokenBudget(400_000, onlyReduce = true))
+        assertEquals(LimitChange.Updated, f.setTaskTokenBudget(200_000, onlyReduce = true))
+        assertEquals(200_000L, f.taskTokenBudget())
     }
 
     @Test fun proactiveDailyBudgetDefaultsTo200kAndNeverBecomesUnlimited() {

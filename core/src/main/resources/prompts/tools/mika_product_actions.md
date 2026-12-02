@@ -1,0 +1,1 @@
+Discover supported product operations in Mika. Search by domain or exact operation ID. Results include the argument schema and which tool can invoke each operation. Operation IDs are arguments to those tools.

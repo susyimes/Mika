@@ -107,6 +107,12 @@ class TeachRuntime(
 
     fun blocksTasks(): Boolean = synchronized(lock) { session?.phase?.blocksTasks() == true }
 
+    internal fun updateIfCurrent(expected: TeachSession, change: () -> Unit): Boolean = synchronized(lock) {
+        if (session != expected) return@synchronized false
+        change()
+        true
+    }
+
     fun offer(event: TeachObservation) {
         val saved = synchronized(lock) {
             val cur = session ?: return
@@ -431,10 +437,11 @@ class TeachRuntime(
         if (stopped) publish(TeachNotice.WatchLost)
     }
 
-    private fun openReview() {
+    internal fun openReview(goal: String? = null): Boolean {
         val intent = com.wangzan101.mika.task.TaskService.openAppIntent(app)
             .putExtra(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_TEACH, true)
-        runCatching { app.startActivity(intent) }
+        if (goal != null) intent.putExtra(com.wangzan101.mika.ui.MainActivity.EXTRA_TEACH_GOAL, goal)
+        return runCatching { app.startActivity(intent) }.isSuccess
     }
 
     private fun setPhase(next: TeachPhase, from: TeachPhase) {

@@ -7,6 +7,7 @@ package com.wangzan101.mika.settings.ui
 object SettingsFocusKey {
     // 首页
     const val PERSONAL_START = "personal_start"
+    const val RUN_SCREENSHOTS = "run_screenshots"
 
     // 任务运行
     const val AUTONOMOUS = "autonomous"
@@ -74,6 +75,7 @@ object SettingsFocusKey {
     /** 全部页内定位标识,供单测核对索引没有漏标或拼错。 */
     val ALL: Set<String> = setOf(
         PERSONAL_START,
+        RUN_SCREENSHOTS,
         AUTONOMOUS,
         KEEP_SCREEN_ON,
         POCKET_GUARD,

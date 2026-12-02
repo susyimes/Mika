@@ -80,7 +80,9 @@ fun TaskPlaybackScreen(vm: TaskReportViewModel, initialScreenshotId: Int?, onBac
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val frames = report?.frames.orEmpty()
+    val retainedFrames = report?.frames.orEmpty()
+    val exactFrameMissing = initialScreenshotId != null && retainedFrames.none { it.frame.screenshotId == initialScreenshotId }
+    val frames = if (exactFrameMissing) emptyList() else retainedFrames
     LaunchedEffect(frames, initialScreenshotId) {
         if (position < 0 && frames.isNotEmpty()) {
             // 关键页直接打开对应截图；普通回放从首张可用画面开始。
@@ -100,7 +102,11 @@ fun TaskPlaybackScreen(vm: TaskReportViewModel, initialScreenshotId: Int?, onBac
             TopBar(stringResource(R.string.playback_title), MikaIcons.Back, onBack, stringResource(R.string.back))
             val r = report
             if (r == null || frames.isEmpty()) {
-                if (loaded) EmptyNote(stringResource(if (r == null) R.string.timeline_expired else if (r.missingFrames > 0) R.string.playback_missing else R.string.playback_empty), Modifier.padding(24.dp))
+                if (loaded) EmptyNote(stringResource(when {
+                    r == null -> R.string.timeline_expired
+                    exactFrameMissing || r.missingFrames > 0 -> R.string.playback_missing
+                    else -> R.string.playback_empty
+                }), Modifier.padding(24.dp))
             } else {
                 val frame = frames[current]
                 val step = r.playback[frame.stepIndex]

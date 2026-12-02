@@ -78,12 +78,8 @@ class SystemStatusMonitor(context: Context, private val shell: BuiltinShellContr
     private fun read(): SystemStatus {
         val shizukuState = (app as? PhoneServices.Owner)?.phone?.shellManager?.shizuku?.state?.value
             ?: ShizukuPlatformState.Unavailable
-        return SystemStatus(
-            sdkInt = Build.VERSION.SDK_INT,
-            builtinShell = shell.status.value,
-            accessibility = accessibilityState(),
+        return readSelfCheckSystemStatus(app, shell).copy(
             userLocked = userLocked(),
-            notificationsAllowed = app.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
             attentionLowered = channelLowered(TaskService.CHANNEL_ATTENTION),
             resultLowered = channelLowered(TaskService.CHANNEL_RESULT),
             // 先建好频道:配对前就能看出它是不是被关了或调低了,也能直接打开它的设置页
@@ -97,7 +93,6 @@ class SystemStatusMonitor(context: Context, private val shell: BuiltinShellContr
             developerSettingsMissing = DeveloperSettings.developerOptionsPageMissing(app.packageManager),
             usbDebugging = DeveloperSettings.usbDebugging(app.contentResolver),
             restrictedSettings = restrictedSettings(),
-            helperRestart = shell.restart,
             rootStart = shell.rootStart,
             shellTransport = shell.transport,
             shizuku = shizukuState,
@@ -125,15 +120,24 @@ class SystemStatusMonitor(context: Context, private val shell: BuiltinShellContr
         return mode != AppOpsManager.MODE_ALLOWED
     }
 
-    private fun accessibilityState(): AccessibilityState {
-        if (ScreenAccessibility.instance.value != null) return AccessibilityState.On
-        val enabled = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            .orEmpty().split(':').mapNotNull { ComponentName.unflattenFromString(it.trim()) }
-        val me = ComponentName(app, MikaAccessibilityService::class.java)
-        return if (me in enabled) AccessibilityState.EnabledNotRunning else AccessibilityState.Off
-    }
-
     /** 开机后还没解锁过一次:这时无障碍服务绑不上是系统行为,不是故障。 */
     private fun userLocked(): Boolean =
         runCatching { app.getSystemService(UserManager::class.java)?.isUserUnlocked }.getOrNull() == false
+}
+
+/** The device and permission probes use these fields without starting monitoring or preparing notification channels. */
+internal fun readSelfCheckSystemStatus(app: Context, shell: BuiltinShellControl): SystemStatus = SystemStatus(
+    sdkInt = Build.VERSION.SDK_INT,
+    builtinShell = shell.status.value,
+    accessibility = accessibilityState(app),
+    notificationsAllowed = app.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
+    helperRestart = shell.restart,
+)
+
+private fun accessibilityState(app: Context): AccessibilityState {
+    if (ScreenAccessibility.instance.value != null) return AccessibilityState.On
+    val enabled = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        .orEmpty().split(':').mapNotNull { ComponentName.unflattenFromString(it.trim()) }
+    val me = ComponentName(app, MikaAccessibilityService::class.java)
+    return if (me in enabled) AccessibilityState.EnabledNotRunning else AccessibilityState.Off
 }

@@ -105,10 +105,24 @@ class BrowserDownloads(context: Context, dir: File) {
     }
 
     /** 取消下载或删掉记录(系统会把已下载的文件一起删掉)。 */
-    fun remove(id: Long) {
-        if (id < 0) return authenticated.remove(id)
-        runCatching { manager?.remove(id) }
-        ids.remove(id)
+    fun remove(id: Long, expectedRunning: Boolean? = null): Boolean {
+        if (id < 0) return authenticated.remove(id, expectedRunning)
+        if (id !in ids.all()) return false
+        val service = manager ?: return false
+        val removed = runCatching {
+            if (expectedRunning != null) {
+                val running = service.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED
+                    } else null
+                }
+                if (running != expectedRunning) return false
+            }
+            service.remove(id) == 1
+        }.getOrDefault(false)
+        if (removed) ids.remove(id)
+        return removed
     }
 
     /** 已下载文件的 content:// 地址;没有完成时为 null。 */

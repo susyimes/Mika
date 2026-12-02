@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">Predefinida</string>
     <string name="device_dirs_source_user">Editada por ti</string>
     <string name="device_dirs_source_mika">Editada por Mika</string>
+    <string name="device_dirs_agent_change_access">Cambiar el acceso del asistente a la carpeta</string>
+    <string name="device_dirs_agent_folder_only">Permitir la lectura de esta carpeta únicamente</string>
+    <string name="device_dirs_agent_with_subfolders">Permitir la lectura de esta carpeta y sus subcarpetas</string>
 </resources>

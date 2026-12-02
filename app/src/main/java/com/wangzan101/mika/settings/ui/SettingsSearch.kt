@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import java.text.Normalizer
 
 /** 搜索跳往的模型子页。 */
-enum class SettingsModelRoute { Usage, Speech, Voice, CallMode, VoiceServices, Image, Video }
+enum class SettingsModelRoute { Usage, Speech, Voice, CallMode, VoiceServices, VoiceCatalog, VoicePacks, Image, Video }
 
 /** 搜索结果点开后去哪:设置里的一个子页(可选定位到页内某一项),或交给设置外面打开的页面与弹窗。 */
 internal sealed interface SettingsDestination {
@@ -23,6 +23,7 @@ internal sealed interface SettingsDestination {
     data object AutoArchive : SettingsDestination
     data object Proxy : SettingsDestination
     data object WebSearch : SettingsDestination
+    data object ProactiveLearn : SettingsDestination
     data object Quit : SettingsDestination
     data object About : SettingsDestination
 }

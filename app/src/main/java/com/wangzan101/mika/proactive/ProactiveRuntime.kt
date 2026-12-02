@@ -396,6 +396,18 @@ class ProactiveRuntime(
         scope.launch { learn.block() }
     }
 
+    /** The agent uses the same serialized learning service and source scope as the notice tools. */
+    internal suspend fun <T> withAgentLearning(
+        requireDigest: Boolean,
+        block: LearnRunner.(LearnLevel, (String) -> Boolean) -> T,
+    ): T? = scope.async {
+        val level = _learnLevel.value
+        if (!wanted() || !_enabled.value || !access().known || !authorized() || level.intoTasks.isEmpty() ||
+            (requireDigest && !_learnDigest.value) || _consent.value?.covers(triageTarget()) != true
+        ) return@async null
+        learn.block(level) { pkg -> learn.eligible(pkg) && learnTier(pkg) in level.intoTasks }
+    }.await()
+
     /** 页面用:一句分段归纳是照着哪些通知写的。等太久(串行协程正忙着读写文件)算读不出来。 */
     internal suspend fun learnRaw(note: com.wangzan101.mika.core.proactive.DigestNote): RawNotices =
         kotlinx.coroutines.withTimeoutOrNull(NOTICES_WAIT_MS) { scope.async { learn.rawFor(note) }.await() } ?: RawNotices.Unavailable
@@ -659,9 +671,7 @@ class ProactiveRuntime(
         if (!wanted()) return null
         val now = System.currentTimeMillis()
         return try {
-            talks.open(hintBoard, now, hint, readable = {
-                wanted() && BlockedApps.readable(it.packageName, allowed.current(), access())
-            }) { fresh ->
+            talks.open(hintBoard, now, hint, readable = ::hintReadable) { fresh ->
                 NoticeTalk.compose(fresh.map { talkItem(it, now) }, talkCopy())?.let {
                     NoticeTalks.Draft(
                         it.text, tr(R.string.notice_talk_title, DateUtils.formatDateTime(app, now, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR)),
@@ -676,6 +686,11 @@ class ProactiveRuntime(
             null
         }
     }
+
+    internal suspend fun acknowledgeHint(hint: NoticeHint): Boolean = talks.acknowledge(hintBoard, hint, ::hintReadable)
+
+    private fun hintReadable(hint: NoticeHint): Boolean =
+        wanted() && BlockedApps.readable(hint.packageName, allowed.current(), access())
 
     /** App 名按包名从系统读(不用通知里的字);时间是当天的只写几点几分。 */
     private fun talkItem(h: NoticeHint, now: Long) = NoticeTalk.Item(

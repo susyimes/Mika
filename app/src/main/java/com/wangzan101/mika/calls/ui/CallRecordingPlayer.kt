@@ -22,8 +22,14 @@ import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.MikaButton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
 import java.io.File
 
 /** 通话记录里的录音操作(#820);由设置页从 [com.wangzan101.mika.calls.CallRecordings] 接上。 */
@@ -34,54 +40,140 @@ internal class CallRecordingAccess(
     val delete: suspend (String) -> Unit,
 )
 
+/** The UI and Agent both use the controller belonging to the expanded history row. */
+internal object CallRecordingPlaybackHost {
+    private val rows = MutableStateFlow<Map<String, CallRecordingPlayback>>(emptyMap())
+
+    fun attach(id: String, playback: CallRecordingPlayback) {
+        rows.value = rows.value + (id to playback)
+    }
+
+    fun detach(id: String, playback: CallRecordingPlayback) {
+        if (rows.value[id] === playback) rows.value = rows.value - id
+    }
+
+    fun current(id: String): CallRecordingPlayback? = rows.value[id]
+
+    suspend fun await(id: String): CallRecordingPlayback = checkNotNull(rows.first { id in it }[id])
+}
+
+internal class CallRecordingPlayback(context: Context, private val id: String, private val access: CallRecordingAccess) {
+    private val cache = context.cacheDir
+    private var player: MediaPlayer? = null
+    private var audio: File? = null
+    private var generation = 0L
+    private var closed = false
+    var present by mutableStateOf(access.exists(id))
+        private set
+    var playing by mutableStateOf(false)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+
+    suspend fun play(mayPlay: () -> Boolean = { true }): Boolean {
+        if (closed || !present || !mayPlay()) return false
+        if (playing) return true
+        if (loading) return false
+        val caller = currentCoroutineContext()
+        val request = ++generation
+        loading = true
+        return withContext(NonCancellable) {
+            var target: File? = null
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val wav = File.createTempFile("call-recording-", ".wav", cache)
+                        target = wav
+                        access.open(id, wav)
+                    }.getOrNull()
+                }
+                caller.ensureActive()
+                if (file == null) {
+                    present = access.exists(id)
+                    return@withContext false
+                }
+                if (closed || request != generation || !mayPlay() || !access.exists(id)) return@withContext false
+                val live = MediaPlayer()
+                val started = runCatching {
+                    live.setDataSource(file.path)
+                    live.setOnCompletionListener { if (player === it) stop() }
+                    live.setOnErrorListener { source, _, _ ->
+                        if (player === source) stop()
+                        true
+                    }
+                    live.prepare()
+                    live.start()
+                }.isSuccess
+                if (started) {
+                    audio = file
+                    player = live
+                    playing = true
+                } else {
+                    live.release()
+                }
+                started
+            } finally {
+                loading = false
+                target?.takeUnless { it == audio }?.delete()
+            }
+        }
+    }
+
+    fun stop(): Boolean {
+        val changed = playing || loading
+        generation++
+        player?.let {
+            runCatching { it.stop() }
+            it.release()
+        }
+        player = null
+        audio?.delete()
+        audio = null
+        playing = false
+        return changed
+    }
+
+    suspend fun delete() {
+        stop()
+        access.delete(id)
+        present = access.exists(id)
+    }
+
+    fun close() {
+        closed = true
+        stop()
+    }
+}
+
 /** 播放 / 停止、删除录音。播放时先解密到缓存目录,停下或离开页面就删掉临时文件。 */
 @Composable
 internal fun CallRecordingPlayer(id: String, access: CallRecordingAccess) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var present by remember(id) { mutableStateOf(access.exists(id)) }
-    var player by remember(id) { mutableStateOf<MediaPlayer?>(null) }
-    var loading by remember(id) { mutableStateOf(false) }
-    val temp = remember(id) { File(context.cacheDir, "call-recording-play.wav") }
-    fun stop() {
-        player?.runCatching { stop(); release() }
-        player = null
-        temp.delete()
+    val playback = remember(id) { CallRecordingPlayback(context, id, access) }
+    DisposableEffect(playback) {
+        CallRecordingPlaybackHost.attach(id, playback)
+        onDispose {
+            CallRecordingPlaybackHost.detach(id, playback)
+            playback.close()
+        }
     }
-    DisposableEffect(id) { onDispose { stop() } }
-    if (!present) return
+    if (!playback.present) return
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         MikaButton(
-            text = stringResource(if (player != null) R.string.calls_recording_stop else R.string.calls_recording_play),
+            text = stringResource(if (playback.playing) R.string.calls_recording_stop else R.string.calls_recording_play),
             onClick = {
-                if (player != null) stop()
-                else if (!loading) scope.launch {
-                    loading = true
-                    val file = withContext(Dispatchers.IO) { runCatching { access.open(id, temp) }.getOrNull() }
-                    loading = false
-                    if (file == null) { present = access.exists(id); return@launch }
-                    player = runCatching {
-                        MediaPlayer().apply {
-                            setDataSource(file.path)
-                            setOnCompletionListener { stop() }
-                            prepare()
-                            start()
-                        }
-                    }.getOrNull()
-                    if (player == null) temp.delete()
-                }
+                if (playback.playing) playback.stop()
+                else scope.launch { playback.play() }
             },
-            enabled = !loading,
+            enabled = !playback.loading,
             kind = ButtonKind.Tonal,
             size = ButtonSize.Small,
             modifier = Modifier.weight(1f).testTag("call-record-recording-play"),
         )
         MikaButton(
             text = stringResource(R.string.calls_recording_delete),
-            onClick = {
-                stop()
-                scope.launch { access.delete(id); present = false }
-            },
+            onClick = { scope.launch { playback.delete() } },
             kind = ButtonKind.Text,
             size = ButtonSize.Small,
             modifier = Modifier.weight(1f).testTag("call-record-recording-delete"),

@@ -156,6 +156,7 @@ class VoiceSettings(private val prefs: SharedPreferences) {
         )
     }
 
+    @Synchronized
     private fun update(block: VoiceSettingsState.() -> VoiceSettingsState) {
         val next = _state.value.block()
         prefs.edit().putString(KEY, encode(next).toString()).apply()

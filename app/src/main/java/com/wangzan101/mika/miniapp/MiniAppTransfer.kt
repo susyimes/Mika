@@ -58,18 +58,29 @@ object MiniAppTransfer {
      * 超出上限抛 [TooLarge]。读写盘，后台调。
      */
     fun export(context: Context, appId: String, withData: Boolean): Uri {
+        val packed = packExport(context, appId, withData)
+        return MiniAppFilesProvider.write(context, packed.name) { it.writeBytes(packed.bytes) }
+    }
+
+    internal data class PackedExport(val name: String, val version: Int, val bytes: ByteArray)
+
+    /** The validated package used by both the share sheet and conversation file exports. */
+    internal fun packExport(context: Context, appId: String, withData: Boolean): PackedExport {
         val store = MiniApps.get(context).store
         val entry = store.entry(appId) ?: throw IOException("no mini app $appId")
-        val m = MiniAppPackage.stripBindings(store.manifest(appId))
-        val files = store.files(appId).keys.associateWith { p -> store.read(appId, p) ?: throw IOException("file $p vanished") }
+        val m = MiniAppPackage.stripBindings(store.manifest(appId, entry.version))
+        val files = store.files(appId, entry.version).keys.associateWith { path ->
+            store.read(appId, path, entry.version) ?: throw IOException("file $path vanished")
+        }
         val note = store.versions(appId).lastOrNull { it.version == entry.version }?.note.orEmpty()
         val data = if (withData) exportData(context, appId) else null
+        if (withData && store.entry(appId)?.version != entry.version) throw IOException("mini app version changed during export")
         val content = PackageContent(m, files, PackageMeta(mikaVersion = BuildConfig.VERSION_NAME, lib = m.lib, note = note, withData = withData), data)
         val packed = MiniAppPackage.export(content)
         if (!fits(content, packed)) throw TooLarge(packed.size.toLong(), entries(content))
         // 最后把关：别人拿到后用同一个读包器读，这里读不过的就不交出去
         MiniAppPackage.read(packed).getOrElse { throw IOException("exported package does not read back: ${it.message}", it) }
-        return MiniAppFilesProvider.write(context, fileName(m.name)) { it.writeBytes(packed) }
+        return PackedExport(fileName(m.name), entry.version, packed)
     }
 
     /** 数据库导出成一份副本（[MiniAppPackage.exportData]）后读进内存，副本随即删掉。 */

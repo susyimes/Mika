@@ -90,6 +90,17 @@ class MiniAppFeedsTest {
         assertEquals(FeedState(enabled = true, apps = listOf("com.example.courier")), store.entry(app)!!.feeds["notice"])
     }
 
+    @Test fun enablingFromAgentCannotBindNotificationSources() {
+        val app = parcel()
+        assertTrue(switch.enable(app, "notice", emptyList(), allowNotification = false).isFailure)
+        assertNull(store.entry(app)!!.feeds["notice"])
+        assertTrue(scheduled.isEmpty())
+
+        val watch = priceWatch()
+        assertTrue(switch.enable(watch, "daily", emptyList(), allowNotification = false).isSuccess)
+        assertEquals("daily", scheduled.single().miniappFeed)
+    }
+
     /** 回退到别的版本后：开着的数据来源按那一版重新排计划，那一版没有的关掉（绑定的应用留着）。 */
     @Test fun resyncReplansEnabledFeedsAndTurnsOffMissingOnes() {
         val app = priceWatch()

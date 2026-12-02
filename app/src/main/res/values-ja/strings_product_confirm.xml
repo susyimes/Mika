@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">この端末に保存されたこの通話の録音だけを Mika が削除することを許可しますか？削除すると元に戻せません。</string>
+    <string name="calls_transcript_share_with_mika">この通話の文字起こしの指定された部分を、この会話で使用しているモデルに Mika が送信することを許可しますか？</string>
+    <string name="export_agent_destination">「%1$s」を %2$s 形式でエクスポートし、Download/Mika に保存しますか？</string>
+    <string name="export_agent_turn">第 %1$d ターンのみをエクスポート</string>
+    <string name="export_agent_includes_pii">電話番号、メールアドレス、端末内のファイルパスが含まれる場合があります。</string>
+    <string name="voicecall_agent_start_confirm">Mika がこの会話で音声通話を開始し、マイクを使用することを許可しますか？</string>
+    <string name="voicecall_agent_unmute_confirm">Mika がこの通話のマイクを再びオンにすることを許可しますか？</string>
+    <string name="voicecall_agent_speaker_confirm">Mika がこの通話の音声をスピーカーから流すことを許可しますか？近くにいる人にも通話の音声が聞こえる可能性があります。</string>
+    <string name="voicecall_agent_retry_confirm">Mika がこの通話に再接続し、マイクを使用することを許可しますか？</string>
+</resources>

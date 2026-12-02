@@ -24,6 +24,7 @@ import com.wangzan101.mika.capsule.launchIcon
 import com.wangzan101.mika.chat.ui.ChatCopy
 import com.wangzan101.mika.miniapp.MiniApps
 import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.settings.FeatureFlags.CapsuleSlotsChange
 import com.wangzan101.mika.settings.RecommendedTask
 import com.wangzan101.mika.settings.ui.SettingsFocusKey
 import com.wangzan101.mika.ui.components.ActionSheet
@@ -79,8 +80,10 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
         onStart = {},
         onSave = { order ->
             // 拖完的顺序换回四格;不是这四格的一种排法时 reorder 原样返回,不会存成重复或缺格
-            flags.setCapsuleSlots(CapsuleLauncher.reorder(slots, order))
-            true
+            val result = flags.updateCapsuleSlots { current ->
+                CapsuleLauncher.reorder(current, order).takeIf { current == slots }
+            }
+            result == CapsuleSlotsChange.Updated || result == CapsuleSlotsChange.Unchanged
         },
     )
     val c = MikaTheme.colors
@@ -138,7 +141,9 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
         val actions = CapsuleLauncher.candidates(slots, saved).map { candidate ->
             SheetAction(slotLabel(candidate, savedTask(candidate, saved)), launchIcon(candidate.entry)) {
                 // 候选里没有已在四格里的,换上去总是四个不重复的(replace 另外再守一道)
-                flags.setCapsuleSlots(CapsuleLauncher.replace(slots, index, candidate))
+                flags.updateCapsuleSlots { latest ->
+                    CapsuleLauncher.replace(latest, index, candidate).takeIf { latest == slots }
+                }
             }
         }
         ActionSheet(title, actions, onDismiss = { swapping = null })

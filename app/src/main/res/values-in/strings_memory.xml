@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">Saat Anda memintanya mengingat, kesimpulannya sendiri juga disimpan, ditandai bukan kata-kata Anda</string>
     <string name="memory_learn">Belajar dari tugas sebelumnya (keterampilan dan catatan aplikasi)</string>
     <string name="memory_learn_sub">Hal yang dipelajari Mika baru dipakai setelah Anda menerimanya</string>
+    <string name="memory_periodic_learning">Tinjauan keterampilan berkala</string>
+    <string name="memory_periodic_learning_sub">Saat tidak aktif, Mika meninjau tugas yang baru selesai sekitar setiap 30 menit dan dapat menyiapkan draf keterampilan untuk Anda setujui. Fitur ini memerlukan pembelajaran dari tugas sebelumnya.</string>
     <string name="memory_tasks">Ingat tugas sebelumnya</string>
     <string name="memory_tasks_sub">Simpan ringkasan singkat setiap tugas selesai untuk diingat lain kali</string>
     <string name="memory_tasks_title">Tugas sebelumnya</string>

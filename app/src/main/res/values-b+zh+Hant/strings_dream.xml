@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">回顧近期任務並提出新發現與可重用的經驗</string>
+    <string name="dream_daily">每日回顧</string>
+    <string name="dream_run_now">安排一次回顧</string>
+    <string name="dream_queued">回顧已排入佇列</string>
+    <string name="dream_next">下次回顧約在 %1$s</string>
+    <string name="dream_reports">回顧報告</string>
+    <string name="dream_empty">目前沒有報告</string>
+    <string name="dream_hypothesis">假設</string>
+    <string name="dream_experience">建議採納的經驗</string>
+    <string name="dream_evidence">來源任務</string>
+    <string name="dream_accept">採納經驗</string>
+    <string name="dream_accepted">已採納經驗</string>
+    <string name="dream_ignored">已忽略建議</string>
+    <string name="core_files_title">核心檔案</string>
+    <string name="core_files_subtitle">查看 Mika 的指引和工作筆記</string>
+    <string name="core_files_editable">可編輯</string>
+    <string name="core_files_unavailable">無法載入檔案</string>
+    <string name="core_files_stale">這個檔案已有變更。儲存前請重新載入最新版本。</string>
+    <string name="core_files_discard">要捨棄變更嗎？</string>
+    <string name="dream_daily_subtitle">使用目前的主要模型，檢視近期已完成任務的活動指標。</string>
+    <string name="dream_waiting">正在等候新任務的佐證資料</string>
+    <string name="dream_no_result">未發現有佐證的改進項目</string>
+    <string name="dream_failed">無法完成回顧。請稍後再試。</string>
+    <string name="dream_model_changed">主要模型已變更。請關閉 Dream 後重新開啟，以允許使用新模型。</string>
+    <string name="core_files_sensitive">請先移除敏感資訊再儲存。</string>
+    <string name="core_files_too_large">檔案大小不可超過 12 KB。</string>
+</resources>

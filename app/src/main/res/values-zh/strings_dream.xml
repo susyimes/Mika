@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">回顾近期任务，提出新发现和可复用的经验</string>
+    <string name="dream_daily">每日复盘</string>
+    <string name="dream_daily_subtitle">使用当前主模型分析近期已完成任务的运行指标。</string>
+    <string name="dream_run_now">排队复盘</string>
+    <string name="dream_queued">复盘已排队</string>
+    <string name="dream_next">预计下次复盘时间为 %1$s</string>
+    <string name="dream_reports">复盘报告</string>
+    <string name="dream_empty">还没有复盘报告</string>
+    <string name="dream_hypothesis">待验证的假设</string>
+    <string name="dream_experience">经验建议</string>
+    <string name="dream_evidence">来源任务</string>
+    <string name="dream_accept">接受经验</string>
+    <string name="dream_accepted">已接受经验</string>
+    <string name="dream_ignored">已忽略建议</string>
+    <string name="dream_waiting">等待新的任务证据</string>
+    <string name="dream_no_result">这次没有找到有证据支持的改进</string>
+    <string name="dream_failed">复盘未完成，请稍后重试。</string>
+    <string name="dream_model_changed">主模型已更换。关闭后重新打开 Dream，即可授权使用新模型。</string>
+    <string name="core_files_title">核心文件</string>
+    <string name="core_files_subtitle">查看 Mika 的指令和工作笔记</string>
+    <string name="core_files_editable">可编辑</string>
+    <string name="core_files_unavailable">无法读取文件</string>
+    <string name="core_files_stale">文件已更新。重新加载最新版本后再保存。</string>
+    <string name="core_files_discard">放弃本次修改？</string>
+    <string name="core_files_sensitive">移除敏感信息后再保存。</string>
+    <string name="core_files_too_large">文件大小不能超过 12 KB。</string>
+</resources>

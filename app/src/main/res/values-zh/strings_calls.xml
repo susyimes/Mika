@@ -82,6 +82,8 @@
     <string name="calls_history_clear_failed">无法清空通话记录，请重试。</string>
     <string name="calls_history_delete">删除记录</string>
     <string name="calls_history_delete_confirm">要从本机删除这条通话记录及其文字原文吗？删除后无法恢复。</string>
+    <string name="calls_recording_delete_by_mika">允许 Mika 删除这通电话保存在本机的录音吗？删除后无法恢复。</string>
+    <string name="calls_transcript_share_with_mika">允许 Mika 将请求的这段通话原文发送给当前会话使用的模型吗？</string>
     <string name="calls_history_deleted">记录已删除</string>
     <string name="calls_history_done">已处理</string>
     <string name="calls_history_mark_done">标为已处理</string>

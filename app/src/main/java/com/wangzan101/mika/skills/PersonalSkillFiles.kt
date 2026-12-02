@@ -33,6 +33,12 @@ class PersonalSkillFiles(dir: File) : PersonalSkills {
     private val pendingDir = File(dir, "skills/pending")
     private val archiveDir = File(dir, "skills/archive")
     private val journal = File(dir, "skills/changes.jsonl")
+    private val restoringDir = File(dir, "skills/restoring")
+
+    init {
+        restoringDir.listFiles { f -> f.isDirectory && PersonalSkills.NAME.matches(f.name) }
+            .orEmpty().forEach { recoverRestore(it.name) }
+    }
 
     @Synchronized override fun list(): List<PersonalSkill> = readAll(personalDir)
 
@@ -135,11 +141,33 @@ class PersonalSkillFiles(dir: File) : PersonalSkills {
         val name = (row["name"] as? JsonPrimitive)?.contentOrNull?.takeIf(PersonalSkills.NAME::matches) ?: return false
         val before = File(archiveDir, revision)
         if (!before.isDirectory || read(before, name) == null) return false
-        archive(name, "restore")
-        before.copyRecursively(File(personalDir, name), overwrite = true)
-        log(UUID.randomUUID().toString(), "restored", name, true)
-        changed()
-        return true
+        if (!recoverRestore(name) || (!personalDir.isDirectory && !personalDir.mkdirs())) return false
+        // Prepare the complete revision before moving the current version aside. Overwriting its files would leave
+        // attachments that do not exist in the revision, including scripts the revision never shipped.
+        val restoring = File(restoringDir, name)
+        val prepared = File(restoring, "next")
+        val previous = File(restoring, "previous")
+        val target = File(personalDir, name)
+        return try {
+            if (!before.copyRecursively(prepared)) return false
+            archive(name, "restore")
+            if (target.exists() && !target.renameTo(previous)) return false
+            if (!prepared.renameTo(target)) return false
+            changed()
+            log(UUID.randomUUID().toString(), "restored", name, true)
+            true
+        } finally {
+            recoverRestore(name)
+        }
+    }
+
+    /** An interruption between the two renames leaves the prior skill in [restoringDir]. */
+    private fun recoverRestore(name: String): Boolean {
+        val restoring = File(restoringDir, name)
+        val previous = File(restoring, "previous")
+        val target = File(personalDir, name)
+        if (previous.isDirectory && !target.exists() && !previous.renameTo(target)) return false
+        return restoring.deleteRecursively()
     }
 
     @Synchronized override fun files(name: String): List<String> =

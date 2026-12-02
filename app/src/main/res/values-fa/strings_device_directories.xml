@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">پیش‌فرض</string>
     <string name="device_dirs_source_user">ویرایش‌شده توسط شما</string>
     <string name="device_dirs_source_mika">ویرایش‌شده توسط میکا</string>
+    <string name="device_dirs_agent_change_access">تغییر دسترسی دستیار به پوشه</string>
+    <string name="device_dirs_agent_folder_only">اجازهٔ خواندن فقط همین پوشه</string>
+    <string name="device_dirs_agent_with_subfolders">اجازهٔ خواندن این پوشه و زیرپوشه‌های آن</string>
 </resources>

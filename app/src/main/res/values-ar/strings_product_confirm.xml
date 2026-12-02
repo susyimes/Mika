@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">هل تسمح لـ Mika بحذف التسجيل الصوتي المحفوظ لهذه المكالمة فقط من هذا الهاتف؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="calls_transcript_share_with_mika">هل تسمح لـ Mika بإرسال الجزء المطلوب من النص المفرّغ لهذه المكالمة إلى النموذج المستخدم في المحادثة؟</string>
+    <string name="export_agent_destination">هل تريد حفظ نسخة من «%1$s» بتنسيق %2$s في Downloads/Mika؟</string>
+    <string name="export_agent_turn">الدور رقم %1$d فقط</string>
+    <string name="export_agent_includes_pii">قد يتضمن التصدير أرقام هواتف وعناوين بريد إلكتروني ومسارات ملفات محلية.</string>
+    <string name="voicecall_agent_start_confirm">هل تسمح لـ Mika ببدء مكالمة صوتية واستخدام الميكروفون في هذه المحادثة؟</string>
+    <string name="voicecall_agent_unmute_confirm">هل تسمح لـ Mika بإعادة تشغيل الميكروفون لهذه المكالمة؟</string>
+    <string name="voicecall_agent_speaker_confirm">هل تسمح لـ Mika بتشغيل هذه المكالمة عبر مكبّر الصوت؟ قد يسمعها الأشخاص القريبون.</string>
+    <string name="voicecall_agent_retry_confirm">هل تسمح لـ Mika بإعادة توصيل هذه المكالمة واستخدام الميكروفون؟</string>
+</resources>

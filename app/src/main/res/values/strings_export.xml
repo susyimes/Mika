@@ -1,6 +1,9 @@
 <resources>
     <string name="export_conversation">Export conversation</string>
     <string name="export_title">Export conversation</string>
+    <string name="export_agent_destination">Save a %2$s export of “%1$s” in Downloads/Mika?</string>
+    <string name="export_agent_turn">Only turn %1$d</string>
+    <string name="export_agent_includes_pii">Phone numbers, email addresses and local paths may be included.</string>
     <string name="export_messages">Messages</string>
     <string name="export_select_all">Select all</string>
     <string name="export_selected_count">%1$d of %2$d selected</string>

@@ -33,6 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wangzan101.mika.R
 import com.wangzan101.mika.miniapp.MiniApp
+import com.wangzan101.mika.miniapp.MiniAppLiveSession
 import com.wangzan101.mika.miniapp.MiniAppStore
 import com.wangzan101.mika.miniapp.revision
 import com.wangzan101.mika.ui.components.EmptyNote
@@ -47,6 +48,7 @@ import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
@@ -166,7 +168,7 @@ private data class LoadedApp(val app: MiniApp?)
 @Composable
 private fun MiniAppPage(store: MiniAppStore, id: String, onBack: () -> Unit) {
     val loaded by produceState<LoadedApp?>(null, store, id) {
-        value = withContext(Dispatchers.IO) { LoadedApp(store.get(id)) }
+        store.observeApp(id).collect { value = LoadedApp(it) }
     }
     val app = loaded?.app
     PageBackground {
@@ -175,16 +177,32 @@ private fun MiniAppPage(store: MiniAppStore, id: String, onBack: () -> Unit) {
             when {
                 loaded == null -> EmptyNote(stringResource(R.string.loading))
                 app == null -> EmptyNote(stringResource(R.string.miniapp_not_found))
-                else -> AndroidView(
-                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("miniapp-preview"),
-                    factory = { createMiniAppWebView(WebView(it), app) },
-                    onRelease = { view ->
-                        view.stopLoading()
-                        view.destroy()
-                    },
-                )
+                else -> LiveMiniAppView(app, Modifier.fillMaxWidth().weight(1f).testTag("miniapp-preview"))
             }
         }
+    }
+}
+
+@Composable
+internal fun LiveMiniAppView(app: MiniApp, modifier: Modifier) {
+    var generation by remember(app) { mutableStateOf(0) }
+    key(app, generation) {
+        AndroidView(
+            modifier = modifier,
+            factory = { context ->
+                val view = WebView(context)
+                createMiniAppWebView(view, app) {
+                    MiniAppLiveSession.unmount(view)
+                    generation++
+                }
+                MiniAppLiveSession.mount(app, view)
+                view
+            },
+            onRelease = { view ->
+                MiniAppLiveSession.unmount(view)
+                view.destroy()
+            },
+        )
     }
 }
 

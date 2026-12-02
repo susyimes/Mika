@@ -1,6 +1,9 @@
 <resources>
     <string name="export_conversation">导出对话</string>
     <string name="export_title">导出对话</string>
+    <string name="export_agent_destination">将「%1$s」以 %2$s 格式导出到 Download/Mika？</string>
+    <string name="export_agent_turn">仅导出第 %1$d 轮</string>
+    <string name="export_agent_includes_pii">导出文件可能包含电话号码、电子邮箱和本地路径。</string>
     <string name="export_messages">消息</string>
     <string name="export_select_all">全选</string>
     <string name="export_selected_count">已选 %1$d / 共 %2$d</string>

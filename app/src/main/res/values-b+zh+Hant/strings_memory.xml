@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">你讓它記時,它自己歸納的也存,並標明不是你說的</string>
     <string name="memory_learn">從做過的事裡學(技能和 App 知識)</string>
     <string name="memory_learn_sub">學到的技能和 App 知識要你收下才會用</string>
+    <string name="memory_periodic_learning">定期回顧</string>
+    <string name="memory_periodic_learning_sub">閒置時約每 30 分鐘回顧新完成的任務，可產生待你確認的技能草稿。需要開啟「從做過的事裡學」。</string>
     <string name="memory_tasks">記住辦過的任務</string>
     <string name="memory_tasks_sub">每次任務結束記一條摘要，下次同類任務能查到</string>
     <string name="memory_tasks_title">辦過的任務</string>

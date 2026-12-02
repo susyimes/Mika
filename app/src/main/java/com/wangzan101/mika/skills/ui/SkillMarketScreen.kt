@@ -1,6 +1,5 @@
 package com.wangzan101.mika.skills.ui
 
-import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -10,12 +9,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.wangzan101.mika.R
-import com.wangzan101.mika.core.learn.skills.SkillFetch
 import com.wangzan101.mika.core.learn.skills.SkillOrigin
 import com.wangzan101.mika.memory.ui.MemoryViewModel
+import com.wangzan101.mika.skills.SkillMarketSource
 import com.wangzan101.mika.ui.components.*
 import com.wangzan101.mika.ui.components.MikaTextField
-import com.wangzan101.mika.settings.ui.models.edit
 
 /**
  * 技能市场:一个用户自己填的来源(GitHub 仓库 `owner/repo[@tag]`、仓库里的目录链接,或任意 zip 链接),
@@ -24,8 +22,8 @@ import com.wangzan101.mika.settings.ui.models.edit
 @Composable
 internal fun SkillMarketScreen(vm: MemoryViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("skill_market", Context.MODE_PRIVATE) }
-    var repo by remember { mutableStateOf(prefs.getString("repo", null).orEmpty()) }
+    val source = remember(context) { SkillMarketSource(context) }
+    var repo by remember(source) { mutableStateOf(source.current().orEmpty()) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
 
@@ -46,13 +44,12 @@ internal fun SkillMarketScreen(vm: MemoryViewModel, onBack: () -> Unit) {
             text = { MikaTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("GitHub") }, placeholder = { Text("owner/repository") }) },
             confirmButton = { TextButton({
-                repo = value.trim()
-                prefs.edit().putString("repo", repo).apply()
-                editing = false
-                refresh++
-            }, enabled = validSource(value.trim())) { Text(stringResource(R.string.save)) } },
+                source.save(value)?.let { saved ->
+                    repo = saved
+                    editing = false
+                    refresh++
+                }
+            }, enabled = source.accepts(value)) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton({ editing = false }) { Text(stringResource(R.string.cancel)) } })
     }
 }
-
-private fun validSource(v: String) = SkillFetch.github(v) != null || v.startsWith("https://")

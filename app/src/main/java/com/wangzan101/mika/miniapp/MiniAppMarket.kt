@@ -1,7 +1,11 @@
 package com.wangzan101.mika.miniapp
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.wangzan101.mika.core.miniapp.MiniAppPackage
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
@@ -15,6 +19,8 @@ import java.util.concurrent.TimeUnit
 /** 目录里的一个小应用：[bytes] 和 [sha256] 是包的大小和摘要，下载下来对不上就不收。 */
 @Serializable
 data class MarketApp(val name: String, val title: String, val description: String, val bytes: Long, val sha256: String)
+
+internal data class MiniAppRepositoryUpdate(val repository: String, val changed: Boolean)
 
 @Serializable
 private data class MarketIndex(val version: Int, val apps: List<MarketApp>)
@@ -48,12 +54,31 @@ class MiniAppMarket(private val http: OkHttpClient = client, private val base: H
         private const val KEY_REPO = "repo"
 
         /** 设置里填的目录仓库，默认空（没有官方目录）。 */
-        fun repo(context: Context): String =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_REPO, "").orEmpty()
+        fun repo(context: Context): String = preferences(context).repository()
 
-        fun setRepo(context: Context, repo: String) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_REPO, repo.trim()).apply()
+        internal fun observeRepo(context: Context) = callbackFlow {
+            val prefs = preferences(context)
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == KEY_REPO || key == null) trySend(prefs.repository())
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            trySend(prefs.repository())
+            awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }.distinctUntilChanged()
+
+        /** The settings row and Agent share validation and the persisted value receipt. Call on IO. */
+        @Synchronized internal fun setRepo(context: Context, repo: String): MiniAppRepositoryUpdate? {
+            val value = repo.trim()
+            require(value.isEmpty() || validRepo(value)) { "bad repository" }
+            val prefs = preferences(context)
+            if (prefs.repository() == value) return MiniAppRepositoryUpdate(value, false)
+            if (!prefs.edit().putString(KEY_REPO, value).commit()) return null
+            return MiniAppRepositoryUpdate(prefs.repository(), true)
         }
+
+        private fun preferences(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        private fun SharedPreferences.repository(): String = getString(KEY_REPO, "").orEmpty()
     }
 
     /** 读目录索引；格式、条数、名字、大小、摘要哪一处不对都抛 [IllegalArgumentException]。 */

@@ -155,10 +155,13 @@ class McpServerStore(
         fieldSecrets.clear(id)
     }
 
-    @Synchronized fun setEnabled(id: String, enabled: Boolean) {
+    @Synchronized fun setEnabled(id: String, enabled: Boolean): Boolean {
+        val current = _servers.value.firstOrNull { it.id == id } ?: return false
+        if (current.enabled == enabled) return true
         val next = _servers.value.map { if (it.id == id) it.copy(enabled = enabled) else it }
         saveConfigs(next)
         _servers.value = next
+        return true
     }
 
     @Synchronized fun token(id: String): String? = loadSecrets()[id]

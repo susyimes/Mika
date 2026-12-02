@@ -12,6 +12,8 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.calls.CallStandbyRecoveryJob
 import com.wangzan101.mika.cap.sandbox.RuntimePreparer
 import com.wangzan101.mika.mcp.McpService
+import com.wangzan101.mika.memory.PeriodicLearningJob
+import com.wangzan101.mika.memory.DreamJob
 import com.wangzan101.mika.miniapp.NoticeFeedListener
 import com.wangzan101.mika.sandbox.SandboxService
 import com.wangzan101.mika.settings.ChatGptSignInService
@@ -92,6 +94,8 @@ object MikaQuit {
         runCatching { app.capsule.stopNow() }
         // 来电待命的周期检查一并撤掉;重新打开 Mika 时按原授权再排上
         CallStandbyRecoveryJob.reconcile(app, authorized = false)
+        runCatching { PeriodicLearningJob.reconcile(app, needed = false) }
+        runCatching { DreamJob.cancel(app) }
         runCatching { RuntimePreparer.stop(app) }
         runCatching { app.wechat.stop() }
         // 主动能力开着时不再读通知:请系统解绑监听,免得系统为了它把进程又拉起来

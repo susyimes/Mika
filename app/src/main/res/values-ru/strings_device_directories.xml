@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">Предустановлено</string>
     <string name="device_dirs_source_user">Изменено вами</string>
     <string name="device_dirs_source_mika">Изменено Mika</string>
+    <string name="device_dirs_agent_change_access">Изменить доступ помощника к папке</string>
+    <string name="device_dirs_agent_folder_only">Разрешить чтение только этой папки</string>
+    <string name="device_dirs_agent_with_subfolders">Разрешить чтение этой папки и вложенных папок</string>
 </resources>

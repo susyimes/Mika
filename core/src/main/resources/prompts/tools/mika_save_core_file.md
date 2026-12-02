@@ -1,0 +1,1 @@
+Save an editable Mika core file when the user explicitly requests the change. Read the file first. Send the complete replacement Markdown and the returned revision. If the revision conflicts, read the current file and reconcile the edits before retrying.

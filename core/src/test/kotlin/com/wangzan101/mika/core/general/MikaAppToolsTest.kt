@@ -83,6 +83,96 @@ class MikaAppToolsTest {
         assertEquals(JsonPrimitive("mika_tool_unavailable"), automatic?.content?.get("error"))
     }
 
+    @Test fun learningReviewIsDiscoverableAndOnlyAnAuthorizedContextCanChangeIt() = runTest {
+        val readName = "mika_learning_review"
+        val writeName = "mika_set_learning_review"
+        val calls = mutableListOf<Pair<String, JsonObject>>()
+        val port = MikaAppToolPort { name, args ->
+            calls += name to args
+            buildJsonObject { put("ok", true); put("enabled", args["enabled"] ?: JsonPrimitive(true)) }
+        }
+        val write = buildJsonObject { put("enabled", false) }
+
+        val readonlySpecs = MikaAppTools.specs(port, writes = false).map { it.name }
+        assertTrue(readName in readonlySpecs)
+        assertFalse(writeName in readonlySpecs)
+        val catalog = MikaAppTools.fromDesk("mika_capabilities", JsonObject(emptyMap()), port, writes = true, sideChats = false)
+        assertTrue(JsonPrimitive(readName) in catalog?.content?.get("current_tools") as JsonArray)
+        assertTrue(JsonPrimitive(writeName) in catalog?.content?.get("current_tools") as JsonArray)
+
+        val lookup = MikaAppTools.fromDesk(readName, JsonObject(emptyMap()), port, writes = false, sideChats = false)
+        assertEquals(JsonPrimitive(true), lookup?.content?.get("enabled"))
+        val denied = MikaAppTools.fromDesk(writeName, write, port, writes = false, sideChats = false)
+        assertEquals(JsonPrimitive("mika_tool_unavailable"), denied?.content?.get("error"))
+        for (malformed in listOf(JsonObject(emptyMap()), buildJsonObject { put("enabled", "false") })) {
+            val rejected = MikaAppTools.fromDesk(writeName, malformed, port, writes = true, sideChats = false)
+            assertEquals(JsonPrimitive("invalid_arguments"), rejected?.content?.get("error"))
+        }
+
+        val tools = toolDispatcher(FakeScreen(), runSpec = run, mikaAppTools = port, mikaAppWrites = true)
+        assertTrue(tools.definitions().any { it.name == writeName })
+        val updated = tools.execute(Part.ToolCall("review", writeName, write.toString()), ActionPass())
+        assertEquals(JsonPrimitive(false), updated.content["enabled"])
+        assertEquals(listOf(readName to JsonObject(emptyMap()), writeName to write), calls)
+    }
+
+    @Test fun coreFileToolsRequireCurrentRevisionAndKeepExactMarkdown() = runTest {
+        val readNames = listOf("mika_list_core_files", "mika_read_core_file")
+        val saveName = "mika_save_core_file"
+        val markdown = "\n# Style\n\nKeep this wording.\n"
+        val args = buildJsonObject { put("name", "SOUL.md"); put("revision", "a".repeat(64)); put("text", markdown) }
+        val calls = mutableListOf<Pair<String, JsonObject>>()
+        val port = MikaAppToolPort { name, fields ->
+            calls += name to fields
+            buildJsonObject { put("ok", true); put("status", "saved") }
+        }
+        val readonlyNames = MikaAppTools.specs(port, writes = false).map { it.name }
+        assertTrue(readonlyNames.containsAll(readNames))
+        assertFalse(saveName in readonlyNames)
+        assertEquals(JsonPrimitive("mika_tool_unavailable"), MikaAppTools.fromDesk(saveName, args, port, false, false)?.content?.get("error"))
+        assertEquals(JsonPrimitive("invalid_arguments"), MikaAppTools.fromDesk(saveName, JsonObject(args - "revision"), port, true, false)?.content?.get("error"))
+        val saved = MikaAppTools.fromDesk(saveName, args, port, true, false)
+        assertEquals(JsonPrimitive("saved"), saved?.content?.get("status"))
+        assertTrue(saved?.committed == true)
+        assertEquals(listOf(saveName to args), calls)
+    }
+
+    @Test fun dreamStatusIsReadableAndRunAndReviewUseAuthorizedReceipts() = runTest {
+        val readName = "mika_dream_status"
+        val settingsName = "mika_set_dream"
+        val runName = "mika_run_dream"
+        val reviewName = "mika_review_dream"
+        val reportId = "0d260bc9-3dfb-4bf4-963c-a7b14d6edca4"
+        val empty = JsonObject(emptyMap())
+        val options = buildJsonObject { put("report_id", reportId); put("approve", false) }
+        val calls = mutableListOf<Pair<String, JsonObject>>()
+        val port = MikaAppToolPort { name, fields ->
+            calls += name to fields
+            buildJsonObject { put("ok", true); put("status", if (name == runName) "queued" else "dismissed") }
+        }
+        val readonlyNames = MikaAppTools.specs(port, writes = false).map { it.name }
+        assertTrue(readName in readonlyNames)
+        assertTrue(readonlyNames.none { it in listOf(settingsName, runName, reviewName) })
+        val allowedNames = MikaAppTools.specs(port, writes = true).map { it.name }
+        assertTrue(allowedNames.containsAll(listOf(readName, settingsName, runName, reviewName)))
+        assertEquals(JsonPrimitive("mika_tool_unavailable"), MikaAppTools.fromDesk(runName, empty, port, false, false)?.content?.get("error"))
+        val malformed = JsonObject(options + ("approve" to JsonPrimitive("true")))
+        assertEquals(JsonPrimitive("invalid_arguments"), MikaAppTools.fromDesk(reviewName, malformed, port, true, false)?.content?.get("error"))
+
+        val oversizedPage = buildJsonObject { put("limit", 11) }
+        assertEquals(JsonPrimitive("invalid_arguments"), MikaAppTools.fromDesk(readName, oversizedPage, port, false, false)?.content?.get("error"))
+        val page = buildJsonObject { put("limit", 10); put("offset", 30) }
+        assertEquals(JsonPrimitive(true), MikaAppTools.fromDesk(readName, page, port, false, false)?.content?.get("ok"))
+
+        val queued = MikaAppTools.fromDesk(runName, empty, port, true, false)
+        assertEquals(JsonPrimitive("queued"), queued?.content?.get("status"))
+        assertFalse(queued?.committed == true)
+        val reviewed = MikaAppTools.fromDesk(reviewName, options, port, true, false)
+        assertEquals(JsonPrimitive("dismissed"), reviewed?.content?.get("status"))
+        assertTrue(reviewed?.committed == true)
+        assertEquals(listOf(readName to page, runName to empty, reviewName to options), calls)
+    }
+
     @Test fun projectToolsKeepTheMemberScopeAndValidateOpeningMessages() = runTest {
         val calls = mutableListOf<Pair<String, JsonObject>>()
         val port = MikaAppToolPort { name, args ->

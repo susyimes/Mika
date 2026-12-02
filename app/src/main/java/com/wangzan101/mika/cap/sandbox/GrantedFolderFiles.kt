@@ -97,6 +97,13 @@ class GrantedFolderFiles(private val context: Context) : FolderFiles {
         resolver.releasePersistableUriPermission(uri, flags)
     }
 
+    internal fun revokeIfUnchanged(expected: Grant): Boolean = synchronized(lock) {
+        val current = permissions().firstOrNull { it.uri == expected.uri } ?: return@synchronized false
+        if (current.isWritePermission != expected.writable) return@synchronized false
+        revoke(current.uri)
+        permissions().none { it.uri == expected.uri }
+    }
+
     override fun list(path: String?): FolderPage = guarded {
         if (path == null || path == "/folders") return@guarded FolderPage(grants().map {
             FolderEntry(it.path, it.name, true, it.canCreate, displayLocation = it.displayLocation)

@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">Hatırlamasını istediğinizde, kendi sonuçları da sizin sözleriniz değil olarak işaretlenip kaydedilir</string>
     <string name="memory_learn">Geçmiş görevlerden öğren (beceriler ve uygulama notları)</string>
     <string name="memory_learn_sub">Mika\'nın öğrendikleri yalnızca siz kabul ettikten sonra kullanılır</string>
+    <string name="memory_periodic_learning">Düzenli beceri incelemesi</string>
+    <string name="memory_periodic_learning_sub">Mika boşta olduğunda yaklaşık her 30 dakikada bir yeni tamamlanan görevleri inceler ve onayınız için beceri taslakları hazırlayabilir. Geçmiş görevlerden öğrenme özelliği açık olmalıdır.</string>
     <string name="memory_tasks">Geçmiş görevleri hatırla</string>
     <string name="memory_tasks_sub">Bir dahaki sefere hatırlamak için her biten görevin kısa bir özetini tut</string>
     <string name="memory_tasks_title">Geçmiş görevler</string>

@@ -14,6 +14,16 @@ import kotlin.coroutines.CoroutineContext
  */
 data class ProjectDeleteImpact(val conversations: Int, val runningTasks: Int, val schedules: Int, val keptChildren: Int = 0)
 
+internal data class ProjectRemovalSnapshot(
+    val project: Project,
+    val memberIds: Set<String>,
+    val activeIds: Set<String>,
+    val scheduleIds: Map<String, Set<String>>,
+    val keptChildIds: Set<String>,
+)
+
+internal enum class ProjectRemovalResult { Deleted, StaleScope, TasksStillRunning, CleanupFailed, DeleteFailed }
+
 /**
  * 删掉一个项目:停掉项目内所有对话在跑或排队的任务并等它们收尾,删除项目内对话历史和项目定义,
  * 然后删除项目共享工作区(`p-<projectId>`)并清理对应导入记录。定时计划保留。
@@ -40,25 +50,76 @@ class ProjectDeleter(
     }
 
     suspend fun delete(projectId: String) {
-        val memberIds = withContext(io) { memberConversationIds(projectId) }
-        val memberSet = memberIds.toSet()
-        val activeMembers = active.value.filter { it in memberSet }
+        performDeletion(projectId, expected = null, beforeDelete = {})
+    }
+
+    internal fun removalSnapshot(projectId: String): ProjectRemovalSnapshot? = removalSnapshot(projectId, emptySet())
+
+    private fun removalSnapshot(projectId: String, alreadyKnown: Set<String>): ProjectRemovalSnapshot? {
+        val project = projects.get(projectId) ?: return null
+        val members = (memberConversationIds(projectId) + alreadyKnown.filter { conversations.projectId(it) == projectId }).toSet()
+        return ProjectRemovalSnapshot(
+            project = project,
+            memberIds = members,
+            activeIds = active.value.filter { it in members }.toSet(),
+            scheduleIds = members.associateWith { schedulesOf(it).toSet() },
+            keptChildIds = members.flatMap { conversations.deskChildren(it) }.toSet() - members,
+        )
+    }
+
+    internal suspend fun deleteApproved(expected: ProjectRemovalSnapshot, beforeDelete: (Set<String>) -> Unit): ProjectRemovalResult =
+        performDeletion(expected.project.id, expected, beforeDelete)
+
+    private suspend fun performDeletion(
+        projectId: String,
+        expected: ProjectRemovalSnapshot?,
+        beforeDelete: (Set<String>) -> Unit,
+    ): ProjectRemovalResult {
+        val memberIds = withContext(io) {
+            if (expected == null) memberConversationIds(projectId).toSet()
+            else removalSnapshot(projectId)?.takeIf { it == expected }?.memberIds
+        } ?: return ProjectRemovalResult.StaleScope
+        val activeMembers = active.value.filter { it in memberIds }
+        if (expected != null && activeMembers.toSet() != expected.activeIds) return ProjectRemovalResult.StaleScope
         if (activeMembers.isNotEmpty()) {
             activeMembers.forEach(cancelTasks)
-            withTimeoutOrNull(stopWaitMs) { active.first { current -> current.none { it in memberSet } } }
+            withTimeoutOrNull(stopWaitMs) { active.first { current -> current.none { it in memberIds } } }
         }
-        val deletedIds = withContext(io) {
+        val (deletedIds, result) = withContext(io) {
             // 停完任务后重新收集一次成员(期间可能有新落盘的旁文件)，然后删记录与项目定义
-            val allMembers = (memberIds + memberConversationIds(projectId)).distinct()
+            val allMembers = memberIds + memberConversationIds(projectId)
+            if (expected != null) {
+                val current = removalSnapshot(projectId, memberIds)
+                if (current == null || current.copy(activeIds = expected.activeIds) != expected || allMembers != memberIds) {
+                    return@withContext emptyList<String>() to ProjectRemovalResult.StaleScope
+                }
+                if (current.activeIds.isNotEmpty()) return@withContext emptyList<String>() to ProjectRemovalResult.TasksStillRunning
+            }
+            beforeDelete(allMembers)
             for (id in allMembers) {
                 forgetRemoteTasks(id)
                 conversations.delete(id)
             }
             projects.delete(projectId)
-            allMembers
+            allMembers.toList() to if (projects.get(projectId) == null) ProjectRemovalResult.Deleted else ProjectRemovalResult.DeleteFailed
         }
-        try { deleteProjectWorkspace(projectId) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-        try { onDeleted(projectId, deletedIds) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        if (result != ProjectRemovalResult.Deleted) return result
+        var cleanupComplete = true
+        try {
+            deleteProjectWorkspace(projectId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            cleanupComplete = false
+        }
+        try {
+            onDeleted(projectId, deletedIds)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            cleanupComplete = false
+        }
+        return if (cleanupComplete) ProjectRemovalResult.Deleted else ProjectRemovalResult.CleanupFailed
     }
 
     /**

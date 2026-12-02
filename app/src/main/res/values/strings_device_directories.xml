@@ -17,6 +17,9 @@
     <string name="device_dirs_description">Description</string>
     <string name="device_dirs_invalid">Enter a name and a unique shared-storage path.</string>
     <string name="device_dirs_delete">Delete hint</string>
+    <string name="device_dirs_agent_change_access">Change helper folder access</string>
+    <string name="device_dirs_agent_folder_only">Allow reading this folder only</string>
+    <string name="device_dirs_agent_with_subfolders">Allow reading this folder and its subfolders</string>
     <string name="device_dirs_save">Save</string>
     <string name="device_dirs_cancel">Cancel</string>
     <string name="device_dirs_available">Read / import only</string>

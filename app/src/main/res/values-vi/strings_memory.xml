@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">Khi bạn yêu cầu ghi nhớ, các kết luận của chính Mika cũng được lưu, được đánh dấu là không phải lời của bạn</string>
     <string name="memory_learn">Học từ các tác vụ trước (kỹ năng và ghi chú ứng dụng)</string>
     <string name="memory_learn_sub">Những gì Mika học được chỉ được dùng sau khi bạn chấp nhận</string>
+    <string name="memory_periodic_learning">Định kỳ xem lại kỹ năng</string>
+    <string name="memory_periodic_learning_sub">Khi rảnh, khoảng 30 phút một lần, Mika xem lại các tác vụ vừa hoàn thành và có thể tạo bản nháp kỹ năng để bạn phê duyệt. Bạn cần bật tính năng học từ các tác vụ trước.</string>
     <string name="memory_tasks">Ghi nhớ các tác vụ trước</string>
     <string name="memory_tasks_sub">Giữ một bản tóm tắt ngắn của mỗi tác vụ đã hoàn thành để nhớ lại lần sau</string>
     <string name="memory_tasks_title">Các tác vụ trước</string>

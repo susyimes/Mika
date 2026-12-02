@@ -110,6 +110,21 @@ class MemoryStoreTest {
         assertTrue(s.items.value.single().pinned)
     }
 
+    @Test fun reviewChecksTheExactPendingRevisionAndRejectionPreservesTheActiveProcedure() {
+        val s = store()
+        val original = s.add(MemoryKind.procedure, "Check coupons before ordering", emptyList(), said).getOrThrow().item
+        assertEquals(MemoryReview.Approved, s.reviewPending(original.id, approve = true, expected = original))
+        val extracted = MemorySource(type = "auto", quote = "Check the ordering steps", atMs = 2L)
+        val stale = s.update(original.id, "Check delivery fees first", null, extracted).getOrThrow().item
+        val latest = s.update(original.id, "Check delivery fees and coupons", null, extracted).getOrThrow().item
+
+        assertEquals(MemoryReview.Changed, s.reviewPending(original.id, approve = true, expected = stale))
+        assertEquals(latest, s.items.value.single())
+        assertEquals(MemoryReview.Reverted, s.reviewPending(original.id, approve = false, expected = latest))
+        assertEquals(original.content, s.items.value.single().content)
+        assertEquals(MemoryStatus.active, s.items.value.single().status)
+    }
+
     /** 拒绝模型对已有做法的修改:恢复原来那份并保持生效,而不是把整条删掉。 */
     @Test fun revertPendingRestoresTheApprovedProcedure() {
         val s = store()

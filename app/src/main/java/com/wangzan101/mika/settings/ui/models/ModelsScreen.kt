@@ -54,8 +54,15 @@ fun ModelsScreen(
     onOpenUsage: (() -> Unit)? = null,
     onOpenVoiceCatalog: (() -> Unit)? = null,
     onOpenCallMode: (() -> Unit)? = null,
+    requestedProvider: String? = null,
+    onProviderOpened: () -> Unit = {},
 ) {
-    ModelSetupScreen(store, onboarding = false, onBack = onBack, onDone = onBack, onOpenSpeech = onOpenSpeech, onOpenVoice = onOpenVoice, onOpenImage = onOpenImage, onOpenVideo = onOpenVideo, onOpenUsage = onOpenUsage, onOpenVoiceCatalog = onOpenVoiceCatalog, onOpenCallMode = onOpenCallMode)
+    ModelSetupScreen(
+        store, onboarding = false, onBack = onBack, onDone = onBack, onOpenSpeech = onOpenSpeech,
+        onOpenVoice = onOpenVoice, onOpenImage = onOpenImage, onOpenVideo = onOpenVideo,
+        onOpenUsage = onOpenUsage, onOpenVoiceCatalog = onOpenVoiceCatalog, onOpenCallMode = onOpenCallMode,
+        requestedProvider = requestedProvider, onProviderOpened = onProviderOpened,
+    )
 }
 
 /** 子页面共用的骨架:顶栏 + 可滚动内容。 */

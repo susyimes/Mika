@@ -35,6 +35,16 @@ class FollowUpQueueTest {
         assertTrue(q.contains("a"))
     }
 
+    @Test fun confirmedQueueStartOnlyClaimsTheMatchingHead() {
+        val q = FollowUpQueue()
+        q.add(item("a1"))
+        q.add(item("a2"))
+        assertTrue(q.claimNext({ true }, "c", expectedMessageId = "a2").isEmpty())
+        assertEquals("a1", q.cancel("a1")?.id)
+        assertTrue(q.claimNext({ true }, "c", expectedMessageId = "a1").isEmpty())
+        assertEquals(listOf("a2"), q.claimNext({ true }, "c", expectedMessageId = "a2").map { it.id })
+    }
+
     @Test fun claimedCannotBeCancelledButUnclaimedCan() {
         val q = FollowUpQueue()
         q.add(item("a1"))

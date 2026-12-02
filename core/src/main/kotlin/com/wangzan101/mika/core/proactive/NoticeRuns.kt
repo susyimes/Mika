@@ -1,9 +1,13 @@
 package com.wangzan101.mika.core.proactive
 
+import com.wangzan101.mika.core.general.MikaProductOperations
 import com.wangzan101.mika.core.general.NOTICES_READ
 import com.wangzan101.mika.core.learn.memory.TaskMemory
 import com.wangzan101.mika.core.learn.memory.TaskMemoryRecorder
 import com.wangzan101.mika.core.run.record.RunEvent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * 一次运行有没有读过通知,以及读过的话跨会话摘要里留什么。纯函数。
@@ -13,9 +17,19 @@ import com.wangzan101.mika.core.run.record.RunEvent
  * 归纳([ObservedContext])不算——那样的话非保守档下几乎每个任务都算,摘要就等于关了。
  */
 object NoticeRuns {
+    internal const val PROACTIVE_KNOWLEDGE_READ = "proactive_knowledge_read"
+
     /** [noticeTurnInContext]:这段对话里有通知提醒那一轮。 */
     fun readNotices(events: List<RunEvent>, noticeTurnInContext: Boolean): Boolean =
-        noticeTurnInContext || events.any { it is RunEvent.Activity && it.label == NOTICES_READ }
+        noticeTurnInContext || events.any {
+            when (it) {
+                is RunEvent.Activity -> it.label == NOTICES_READ
+                is RunEvent.ToolResult -> it.tool == MikaProductOperations.READ && runCatching {
+                    (Json.parseToJsonElement(it.resultJson) as? JsonObject)?.get(PROACTIVE_KNOWLEDGE_READ) == JsonPrimitive(true)
+                }.getOrDefault(false)
+                else -> false
+            }
+        }
 
     /**
      * 这次运行的跨会话摘要([TaskMemoryRecorder.record] 记出来的那条)该存成什么样:读过通知的,结论只留结局那个词,

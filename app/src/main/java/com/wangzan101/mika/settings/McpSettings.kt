@@ -43,8 +43,8 @@ class McpSettings(private val dir: File, private val cipher: KeyCipher, private 
     @Synchronized fun setPort(port: Int) {
         require(port in PORT_RANGE) { "port must be in $PORT_RANGE" }
         if (port == portValue) return
+        save(port = port)
         portValue = port
-        save()
     }
 
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
@@ -52,13 +52,15 @@ class McpSettings(private val dir: File, private val cipher: KeyCipher, private 
 
     /** Applies to authenticated USB and private-network clients; older settings grant no history access. */
     @Synchronized fun setHistoryEnabled(on: Boolean) {
+        if (_historyEnabled.value == on) return
+        save(historyEnabled = on)
         _historyEnabled.value = on
-        save()
     }
 
     @Synchronized fun setEnabled(on: Boolean) {
+        if (_enabled.value == on) return
+        save(enabled = on)
         _enabled.value = on
-        save()
     }
 
     /** 当前的访问令牌;还没有(或读不出来)就生成一个存下。 */
@@ -78,10 +80,12 @@ class McpSettings(private val dir: File, private val cipher: KeyCipher, private 
         return token
     }
 
-    @Synchronized private fun save() {
+    private fun save(enabled: Boolean = _enabled.value, port: Int = portValue, historyEnabled: Boolean = _historyEnabled.value) {
         dir.mkdirs()
         AtomicFiles.write(file, buildJsonObject {
-            put("enabled", _enabled.value); put("port", port); put("historyEnabled", _historyEnabled.value)
+            put("enabled", enabled)
+            put("port", port)
+            put("historyEnabled", historyEnabled)
         }.toString(), durable = false)
     }
 

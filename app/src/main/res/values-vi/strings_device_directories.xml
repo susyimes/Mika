@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">Đặt sẵn</string>
     <string name="device_dirs_source_user">Do bạn sửa</string>
     <string name="device_dirs_source_mika">Do Mika sửa</string>
+    <string name="device_dirs_agent_change_access">Đổi quyền truy cập thư mục của trợ lý</string>
+    <string name="device_dirs_agent_folder_only">Chỉ cho phép đọc thư mục này</string>
+    <string name="device_dirs_agent_with_subfolders">Cho phép đọc thư mục này và các thư mục con</string>
 </resources>

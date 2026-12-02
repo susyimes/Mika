@@ -54,6 +54,14 @@ class FileRouteStore(
 
     override fun clear() = synchronized(lock) { dir.deleteRecursively(); Unit }
 
+    /** Recheck the contents shown when the owner was asked to clear their saved routes. */
+    internal fun clearIfUnchanged(expected: List<Route>): Boolean? = synchronized(lock) {
+        val current = load().map { it.second }
+        if (current.size != expected.size || current.toSet() != expected.toSet()) return@synchronized null
+        clear()
+        !dir.exists()
+    }
+
     override fun count(): Int = synchronized(lock) { load().size }
 
     private fun putLocked(r: Route, existing: List<Pair<File, Route>>) {

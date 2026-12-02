@@ -891,7 +891,7 @@ private fun ContactRow(
     }
 }
 
-private fun relationLabel(r: ContactRelation): Int = when (r) {
+internal fun relationLabel(r: ContactRelation): Int = when (r) {
     ContactRelation.Family -> R.string.proactive_learn_rel_family
     ContactRelation.Partner -> R.string.proactive_learn_rel_partner
     ContactRelation.Friend -> R.string.proactive_learn_rel_friend

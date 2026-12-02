@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">Son görevleri inceler, bulgular ve yeniden kullanılabilir deneyimler önerir</string>
+    <string name="dream_daily">Günlük inceleme</string>
+    <string name="dream_run_now">İncelemeyi sıraya al</string>
+    <string name="dream_queued">İnceleme sıraya alındı</string>
+    <string name="dream_next">Sonraki inceleme yaklaşık %1$s</string>
+    <string name="dream_reports">İnceleme raporları</string>
+    <string name="dream_empty">Henüz rapor yok</string>
+    <string name="dream_hypothesis">Hipotez</string>
+    <string name="dream_experience">Önerilen deneyim</string>
+    <string name="dream_evidence">Kaynak görevler</string>
+    <string name="dream_accept">Deneyimi kabul et</string>
+    <string name="dream_accepted">Deneyim kabul edildi</string>
+    <string name="dream_ignored">Öneri göz ardı edildi</string>
+    <string name="core_files_title">Temel dosyalar</string>
+    <string name="core_files_subtitle">Mika\'nın talimatlarını ve çalışma notlarını görüntüle</string>
+    <string name="core_files_editable">Düzenlenebilir</string>
+    <string name="core_files_unavailable">Dosya yüklenemedi</string>
+    <string name="core_files_stale">Bu dosya değişti. Kaydetmeden önce en son sürümü yeniden yükleyin.</string>
+    <string name="core_files_discard">Değişiklikleriniz silinsin mi?</string>
+    <string name="dream_daily_subtitle">Yakın zamanda tamamlanan görevlerin etkinlik ölçümlerini incelemek için geçerli ana modeli kullanır.</string>
+    <string name="dream_waiting">Yeni görevlerden kanıt bekleniyor</string>
+    <string name="dream_no_result">Kanıtla desteklenen bir iyileştirme bulunamadı</string>
+    <string name="dream_failed">İnceleme tamamlanamadı. Daha sonra tekrar deneyin.</string>
+    <string name="dream_model_changed">Ana model değişti. Yeni modele izin vermek için Dream\'i kapatıp yeniden açın.</string>
+    <string name="core_files_sensitive">Kaydetmeden önce hassas bilgileri kaldırın.</string>
+    <string name="core_files_too_large">Dosya en fazla 12 KB olabilir.</string>
+</resources>

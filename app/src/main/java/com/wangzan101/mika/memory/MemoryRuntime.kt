@@ -1,6 +1,7 @@
 package com.wangzan101.mika.memory
 
 import android.content.Context
+import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.core.learn.memory.MemoryItem
 import com.wangzan101.mika.core.learn.memory.MemoryNote
@@ -67,7 +68,12 @@ class MemoryRuntime(context: Context) {
     private val _open = MutableStateFlow<MemoryOpen?>(null)
     val openRequest: StateFlow<MemoryOpen?> = _open.asStateFlow()
 
+    private val _managedLearningChanges = MutableStateFlow(0L)
+    internal val managedLearningChanges: StateFlow<Long> = _managedLearningChanges.asStateFlow()
+
     fun requestOpen(o: MemoryOpen?) { _open.value = o }
+
+    internal fun notifyManagedLearningChanged() { _managedLearningChanges.update { it + 1 } }
 
     fun publish(n: RunNotes) = _notes.update { it + (n.runId to n) }
 
@@ -114,6 +120,11 @@ class MemoryRuntime(context: Context) {
 
     /** 「全部清除」:记忆、另存的坏文件、个人技能与草稿都删掉,并重建记忆密钥;对话里的记忆提示也去掉。 */
     @Synchronized fun wipeAll() {
+        (app as? MikaApp)?.let {
+            it.periodicLearning.clearPending()
+            it.dream.clear()
+            check(it.coreFiles.clearMemory()) { "Could not clear core memory notes" }
+        }
         store().clearAll()
         file().wipe()
         taskMemory().clearAll()

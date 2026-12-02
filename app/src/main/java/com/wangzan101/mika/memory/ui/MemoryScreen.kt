@@ -18,6 +18,7 @@ import com.wangzan101.mika.ui.components.MikaTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,9 +30,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.learn.knowledge.GuideCatalog
 import com.wangzan101.mika.core.learn.memory.MemoryKind
 import com.wangzan101.mika.core.learn.memory.TaskMemory
@@ -57,6 +60,7 @@ import com.wangzan101.mika.ui.components.TileTone
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,7 +82,7 @@ private val SEGMENT_TAGS = Segment.entries.map { "segment-${it.name}" }
 private val KIND_GROUPS get() = listOf(MemoryKind.fact to tr(R.string.memory_about_you), MemoryKind.preference to tr(R.string.memory_preferences), MemoryKind.procedure to tr(R.string.memory_procedures))
 private val KIND_NAMES get() = listOf(tr(R.string.memory_fact), tr(R.string.memory_preferences), tr(R.string.memory_procedures))
 
-private enum class MemoryDataPage { Home, WebSites, Routes }
+private enum class MemoryDataPage { Home, WebSites, Routes, Dream, CoreFiles }
 
 /** 记忆和个人技能的首次加载会读盘解密。 */
 @Composable
@@ -111,6 +115,7 @@ fun MemoryDataScreen(
     importRequest: SkillImportRequest? = null,
 ) {
     var page by rememberSaveable { mutableStateOf(MemoryDataPage.Home) }
+    val app = LocalContext.current.applicationContext as? MikaApp
     val toHome = { page = MemoryDataPage.Home }
     if (page != MemoryDataPage.Home) BackHandler(onBack = toHome)
     when (page) {
@@ -119,9 +124,13 @@ fun MemoryDataScreen(
             webSitesCount = webSites.sites.size, onOpenWebSites = { page = MemoryDataPage.WebSites },
             routes = routes, onOpenRoutes = { page = MemoryDataPage.Routes },
             importRequest = importRequest,
+            onOpenDream = app?.let { { page = MemoryDataPage.Dream } },
+            onOpenCoreFiles = app?.let { { page = MemoryDataPage.CoreFiles } },
         )
         MemoryDataPage.WebSites -> WebSitesScreen(webSites, onBack = toHome)
         MemoryDataPage.Routes -> RoutesScreen(routes, onClear = onClearRoutes, onBack = toHome)
+        MemoryDataPage.Dream -> app?.let { DreamScreen(it, onBack = toHome) }
+        MemoryDataPage.CoreFiles -> app?.let { CoreFilesScreen(it.coreFiles, onBack = toHome) }
     }
 }
 
@@ -136,8 +145,12 @@ fun MemoryScreen(
     onOpenRoutes: () -> Unit = {},
     /** 系统分享来的技能文件:进来就打开导入页预览它。 */
     importRequest: SkillImportRequest? = null,
+    onOpenDream: (() -> Unit)? = null,
+    onOpenCoreFiles: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
+    val runtime = (LocalContext.current.applicationContext as? MikaApp)?.memory
+    LaunchedEffect(runtime, vm) { runtime?.managedLearningChanges?.collect { vm.refreshSkills() } }
     var market by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable(importRequest) { mutableStateOf(importRequest != null) }
     if (market) {
@@ -203,7 +216,22 @@ fun MemoryScreen(
             SwitchRow(stringResource(R.string.memory_auto), stringResource(R.string.memory_auto_sub), ui.switches.autoRemember) { on -> vm.setSwitches { it.copy(autoRemember = on) } }
             SwitchRow(stringResource(R.string.memory_infer), stringResource(R.string.memory_infer_sub), ui.switches.inferMemories) { on -> vm.setSwitches { it.copy(inferMemories = on) } }
             SwitchRow(stringResource(R.string.memory_learn), stringResource(R.string.memory_learn_sub), ui.switches.learnSkills) { on -> vm.setSwitches { it.copy(learnSkills = on) } }
+            PeriodicLearningSwitch(ui.switches.learnSkills, vm)
             SwitchRow(stringResource(R.string.memory_tasks), stringResource(R.string.memory_tasks_sub), ui.switches.rememberTasks) { on -> vm.setSwitches { it.copy(rememberTasks = on) } }
+        }
+        if (onOpenDream != null || onOpenCoreFiles != null) {
+            GroupCard {
+                onOpenDream?.let {
+                    ListRow(MikaIcons.Moon, stringResource(R.string.dream_title),
+                        stringResource(R.string.dream_subtitle), first = true, onClick = it,
+                        modifier = Modifier.testTag("memory-dream")) { RowChevron() }
+                }
+                onOpenCoreFiles?.let {
+                    ListRow(MikaIcons.Book, stringResource(R.string.core_files_title),
+                        stringResource(R.string.core_files_subtitle), first = onOpenDream == null, onClick = it,
+                        modifier = Modifier.testTag("memory-core-files")) { RowChevron() }
+                }
+            }
         }
         TaskMemoriesSection(vm)
         if (webSitesCount != null || routes != null) {
@@ -324,6 +352,39 @@ internal fun MemoryMessage(vm: MemoryViewModel, message: String?) {
 @Composable
 private fun SwitchRow(title: String, subtitle: String, on: Boolean, first: Boolean = false, onChange: (Boolean) -> Unit) {
     ListRow(null, title, subtitle, first = first) { MikaSwitch(on, onChange) }
+}
+
+@Composable
+private fun PeriodicLearningSwitch(learnSkills: Boolean, vm: MemoryViewModel) {
+    val app = LocalContext.current.applicationContext as? MikaApp ?: return
+    val runtime = remember(app) { app.periodicLearning }
+    val enabled by runtime.enabled.collectAsState()
+    LaunchedEffect(runtime, vm) { runtime.draftVersion.collect { vm.refreshSkills() } }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    ListRow(null, stringResource(R.string.memory_periodic_learning), stringResource(R.string.memory_periodic_learning_sub)) {
+        MikaSwitch(
+            checked = learnSkills && enabled,
+            onCheckedChange = { next ->
+                saving = true
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { runtime.setEnabled(next) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        failed = true
+                    } finally {
+                        saving = false
+                    }
+                }
+            },
+            modifier = Modifier.testTag("memory-periodic-learning"),
+            enabled = learnSkills && !saving,
+        )
+    }
+    if (failed) MikaNoticeDialog(stringResource(R.string.memory_not_changed), onDismiss = { failed = false })
 }
 
 @Composable

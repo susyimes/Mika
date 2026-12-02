@@ -91,6 +91,7 @@ class ImageModelSettings(private val prefs: SharedPreferences) {
         return if (_state.value.supportsEdit) base else base.copy(supportsEdit = false, maxReferences = 0)
     }
 
+    @Synchronized
     private fun update(block: ImageSettingsState.() -> ImageSettingsState) {
         val next = _state.value.block()
         prefs.edit().putString(KEY, encode(next).toString()).apply()
@@ -137,9 +138,11 @@ class ImageModelSettings(private val prefs: SharedPreferences) {
 
     companion object {
         private const val KEY = "image_settings"
+        private var shared: ImageModelSettings? = null
 
-        fun get(context: Context) = ImageModelSettings(
+        @Synchronized
+        fun get(context: Context) = shared ?: ImageModelSettings(
             context.applicationContext.getSharedPreferences(FeatureFlags.PREFS, Context.MODE_PRIVATE),
-        )
+        ).also { shared = it }
     }
 }

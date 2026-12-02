@@ -26,7 +26,7 @@ suspend fun CallRuntime.clearHistory(): CallActionResult = onMain {
 internal fun CallRuntime.historyResult(result: CallHistory.Result, message: String): CallActionResult = when (result) {
     CallHistory.Result.SAVED -> ok(message)
     CallHistory.Result.NOT_FOUND -> fail("这条通话记录已不存在")
-    CallHistory.Result.WRITE_FAILED -> fail("无法保存通话记录变更，请重试")
+    CallHistory.Result.WRITE_FAILED, CallHistory.Result.CHANGED -> fail("无法保存通话记录变更，请重试")
 }
 
 suspend fun CallRuntime.retrySummary(id: String): CallActionResult {

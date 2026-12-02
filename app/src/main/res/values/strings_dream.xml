@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">Review recent tasks and suggest insights and reusable experience</string>
+    <string name="dream_daily">Daily review</string>
+    <string name="dream_daily_subtitle">Uses the current primary model to review activity metrics from recently completed tasks.</string>
+    <string name="dream_run_now">Queue a review</string>
+    <string name="dream_queued">Review queued</string>
+    <string name="dream_next">Next review around %1$s</string>
+    <string name="dream_reports">Review reports</string>
+    <string name="dream_empty">No reports yet</string>
+    <string name="dream_hypothesis">Hypothesis</string>
+    <string name="dream_experience">Suggested experience</string>
+    <string name="dream_evidence">Source tasks</string>
+    <string name="dream_accept">Accept experience</string>
+    <string name="dream_accepted">Experience accepted</string>
+    <string name="dream_ignored">Suggestion dismissed</string>
+    <string name="dream_waiting">Waiting for new task evidence</string>
+    <string name="dream_no_result">No supported improvement found</string>
+    <string name="dream_failed">Couldn’t complete the review. Try again later.</string>
+    <string name="dream_model_changed">The primary model changed. Turn Dream off and back on to allow the new model.</string>
+    <string name="core_files_title">Core files</string>
+    <string name="core_files_subtitle">View Mika’s instructions and working notes</string>
+    <string name="core_files_editable">Editable</string>
+    <string name="core_files_unavailable">Could not load the file</string>
+    <string name="core_files_stale">This file has changed. Reload the latest version before saving.</string>
+    <string name="core_files_discard">Discard your changes?</string>
+    <string name="core_files_sensitive">Remove sensitive information before saving.</string>
+    <string name="core_files_too_large">The file must fit within 12 KB.</string>
+</resources>

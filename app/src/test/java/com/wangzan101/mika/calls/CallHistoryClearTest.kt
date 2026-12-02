@@ -8,6 +8,19 @@ class CallHistoryClearTest {
     private val first = record("first")
     private val second = record("second")
 
+    @Test fun confirmedClearDoesNotRemoveCallsAddedSinceInspection() = runBlocking {
+        val storage = FakeStorage(listOf(first))
+        val history = CallHistory(storage)
+        history.load()
+        val approved = history.state.value
+        history.append(second)
+
+        assertEquals(CallHistory.Result.CHANGED, history.clear(approved))
+        assertEquals(listOf(second, first), storage.records)
+        assertEquals(CallHistory.Result.SAVED, history.clear(history.state.value))
+        assertTrue(storage.records.isEmpty())
+    }
+
     @Test fun clearPersistsEmptyHistoryAndAllowsNewCalls() = runBlocking {
         val storage = FakeStorage(listOf(first, second))
         val history = CallHistory(storage)

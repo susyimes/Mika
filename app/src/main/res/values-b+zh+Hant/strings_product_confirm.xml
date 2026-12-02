@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">允許 Mika 刪除這部手機上這通通話的錄音嗎？只會刪除這一筆錄音，且無法復原。</string>
+    <string name="calls_transcript_share_with_mika">允許 Mika 將這份通話逐字稿中指定的部分傳送給此對話使用的模型嗎？</string>
+    <string name="export_agent_destination">要將「%1$s」以 %2$s 格式匯出到 Download/Mika 嗎？</string>
+    <string name="export_agent_turn">僅匯出第 %1$d 輪</string>
+    <string name="export_agent_includes_pii">匯出檔案可能包含電話號碼、電子郵件地址和本機路徑。</string>
+    <string name="voicecall_agent_start_confirm">允許 Mika 在這個對話中開始語音通話並使用麥克風嗎？</string>
+    <string name="voicecall_agent_unmute_confirm">允許 Mika 在這通通話中重新啟用麥克風嗎？</string>
+    <string name="voicecall_agent_speaker_confirm">允許 Mika 將這通通話切換到擴音播放嗎？附近的人可能聽見通話內容。</string>
+    <string name="voicecall_agent_retry_confirm">允許 Mika 重新接通這通通話並使用麥克風嗎？</string>
+</resources>

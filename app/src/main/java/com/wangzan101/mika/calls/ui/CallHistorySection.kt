@@ -70,6 +70,7 @@ internal fun CallHistorySection(
     onReuseTask: ((String, CallTaskBrief) -> Unit)? = null,
     onSaveDraft: (suspend (String, String) -> CallActionResult)? = null,
     recordings: CallRecordingAccess? = null,
+    focusRequest: Int = 0,
 ) {
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -80,7 +81,7 @@ internal fun CallHistorySection(
     var busy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<CallActionResult?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(focusRecordId, history) {
+    LaunchedEffect(focusRecordId, history, focusRequest) {
         if (focusRecordId != null && history.any { it.id == focusRecordId }) {
             filter = HistoryFilter.ALL
             query = ""

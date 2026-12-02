@@ -316,6 +316,64 @@ class LearnRunnerTest {
     private fun newTopic(vararg ids: String, label: String = "Hiking") =
         """{"signals":[{"ids":[${ids.joinToString(",") { "\"$it\"" }}],"new":{"kind":"interest","label":"$label"}}]}"""
 
+    @Test fun digestDeletionRejectsReplacedTargetAndVerifiesStorage() = runTest {
+        val e = Env(this)
+        val day = e.runner.dayOf(e.now())
+        val old = DayDigest(day, e.now(), listOf(DigestLine("Old", apps = listOf("com.shop"))))
+        val replacement = old.copy(lines = listOf(DigestLine("New", apps = listOf("com.shop"))))
+        e.digestStore.data = DigestData(days = listOf(old))
+        val target = e.runner.digestTargets(LearnDigestKind.Day)!!.single()
+        e.digestStore.data = DigestData(days = listOf(replacement))
+        e.runner.restoreDigest(e.digestStore.data)
+
+        assertEquals("target_changed", e.runner.applyDigestTarget(target, generate = false))
+        assertEquals(replacement, e.digestStore.data.days.single())
+
+        val latest = e.runner.digestTargets(LearnDigestKind.Day)!!.single()
+        e.digestStore.failSave = true
+        assertEquals("storage_pending", e.runner.applyDigestTarget(latest, generate = false))
+        assertFalse(e.digestStore.data.days.single().removed)
+        assertTrue(e.purges.digestPurges.isNotEmpty())
+    }
+
+    @Test fun digestTargetsExcludeMixedOrUnknownSourcesAndRecheckBeforeDeletion() = runTest {
+        val e = Env(this)
+        val today = e.runner.dayOf(e.now())
+        val visible = DigestLine("Allowed", apps = listOf("com.shop"))
+        val denied = DigestLine("Withheld", apps = listOf("com.other"))
+        e.digestStore.data = DigestData(days = listOf(
+            DayDigest(today, e.now(), listOf(visible, denied)),
+            DayDigest(today - 1, e.now(), listOf(DigestLine("Unknown"))),
+            DayDigest(today - 2, e.now(), listOf(visible)),
+        ))
+        val accessible: (String) -> Boolean = { it == "com.shop" }
+        val target = e.runner.digestTargets(LearnDigestKind.Day, accessible)!!.single()
+        assertEquals(today - 2, target.day)
+        assertEquals(null, e.runner.digestGenerationTarget(LearnDigestKind.Day, accessible))
+        assertEquals("target_changed", e.runner.applyDigestTarget(target, generate = false) { false })
+        assertEquals("deleted", e.runner.applyDigestTarget(target, generate = false, accessible))
+        assertTrue(e.digestStore.data.days.single { it.day == target.day }.removed)
+    }
+
+    @Test fun digestApprovalAndQueuedDayDoNotMoveAtMidnight() = runTest {
+        val e = Env(this)
+        val today = e.runner.dayOf(e.now())
+        e.digestStore.data = DigestData(notes = listOf(DigestNote("note", "com.shop", today, e.now(), e.now(), 1, text = "Summary")))
+        e.digest = true
+        e.busy.value = true
+        runCurrent()
+        val day = e.runner.digestGenerationTarget(LearnDigestKind.Day)!!
+        val week = e.runner.digestGenerationTarget(LearnDigestKind.Week)!!
+        assertEquals("queued", e.runner.applyDigestTarget(day, generate = true))
+        assertEquals(today, e.runner.todayWanted)
+
+        wait(LearnTuning.DAY_MS)
+        assertEquals("target_changed", e.runner.applyDigestTarget(week, generate = true))
+        assertEquals(today to false, e.runner.dayToDigest(e.now()))
+        assertEquals(null, e.runner.todayWanted)
+        assertTrue(e.model.calls.isEmpty())
+    }
+
     @Test fun notDueSendsNothingAndThereIsNoTimer() = runTest {
         val e = Env(this)
         e.post(count = LearnTuning.DUE_COUNT - 1)
@@ -3258,8 +3316,8 @@ class LearnRunnerTest {
         val contact = e.runner.contactsView.value.contacts.first()
         e.store.failSave = true
         e.contacts.failSave = true
-        e.runner.deleteTopic(topic.id)
-        e.runner.deleteContact(contact.id)
+        assertEquals("storage_pending", e.runner.deleteTopic(topic.id))
+        assertEquals("storage_pending", e.runner.deleteContact(contact.id))
         assertEquals(setOf(":topic:${topic.id}"), e.purges.topicPurges)
         assertEquals(setOf(":contact:${contact.id}"), e.purges.contactPurges)
         assertTrue(e.store.data.topics.any { it.id == topic.id })
@@ -3279,6 +3337,23 @@ class LearnRunnerTest {
         assertEquals(emptySet<String>(), e.purges.contactPurges)
         // 别的话题、联系人都还在
         assertEquals(seededTopics().topics.size - 1, e.store.data.topics.size)
+    }
+
+    @Test fun knowledgeManagementRespectsEverySourceAndSensitiveScope() = runTest {
+        val e = Env(this)
+        val (topic, sensitiveTopic) = seededTopics().topics
+        e.store.data = TopicPoolData(topics = listOf(topic, sensitiveTopic))
+        val (contact, other) = seededContacts().contacts
+        e.contacts.data = ContactPoolData(contacts = listOf(contact.copy(days = listOf(19_998, 19_999, 20_000)), other))
+        assertTrue(e.runner.manageableTopics(LearnLevel.Aggressive) { it == "com.chat" }.orEmpty().isEmpty())
+        assertTrue(e.runner.manageableContacts { true }.orEmpty().isEmpty())
+        assertEquals(listOf(topic.id), e.runner.manageableTopics(LearnLevel.Aggressive) { true }?.map { it.id })
+        e.sensitive = true
+        assertEquals(listOf(sensitiveTopic.id), e.runner.manageableTopics(LearnLevel.Aggressive) { it == "com.chat" }?.map { it.id })
+        assertEquals(listOf(contact.id), e.runner.manageableContacts { it == "com.chat" }?.map { it.id })
+        e.contacts.failSave = true
+        assertEquals("not_saved", e.runner.setContactRelation(contact.id, ContactRelation.Family))
+        assertEquals(null, e.runner.manageableContacts { true }?.single()?.userRelation)
     }
 
     // ---- 分段归纳的句子没存上:原文不能先标成「做过了」 ----

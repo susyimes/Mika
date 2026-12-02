@@ -106,6 +106,19 @@ class NoticeTalksTest {
     }
     private fun draft(fresh: List<NoticeHint>) = if (fresh.isEmpty()) null else NoticeTalks.Draft(fresh.joinToString(",") { it.key }, "title", fresh.size)
 
+    @Test fun markingOneReminderReadChecksItsCurrentVersionAndAuthorizationWithoutWritingAChat() = runTest {
+        val t = talks()
+        val h = board(rec("one", t0), rec("two", t0 + 1))
+        val current = h.state.value.list.single { it.key == "one" }
+        assertFalse(t.acknowledge(h, current.copy(postedAtMs = t0 - 1)) { true })
+        assertFalse(t.acknowledge(h, current.copy(packageName = "other.app")) { true })
+        assertFalse(t.acknowledge(h, current) { false })
+        assertTrue(t.acknowledge(h, current) { true })
+        assertFalse(t.acknowledge(h, current) { true })
+        assertEquals(listOf("two"), h.state.value.list.filterNot { it.seen }.map { it.key })
+        assertNull(t.today(t0))
+    }
+
     @Test fun openWritesTheUnseenOnesAndMarksThemSeen() = runTest {
         val t = talks()
         val h = board(rec("a", 1), rec("b", 2))

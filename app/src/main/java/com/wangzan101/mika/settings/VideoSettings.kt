@@ -52,6 +52,7 @@ class VideoSettings(private val prefs: SharedPreferences) {
     fun setAspect(a: String) = update { copy(aspect = a) }
     fun setResolution(r: String) = update { copy(resolution = r) }
 
+    @Synchronized
     private fun update(block: VideoSettingsState.() -> VideoSettingsState) {
         val next = _state.value.block()
         prefs.edit().putString(KEY, encode(next).toString()).apply()
@@ -97,9 +98,11 @@ class VideoSettings(private val prefs: SharedPreferences) {
 
     companion object {
         private const val KEY = "video_settings"
+        private var shared: VideoSettings? = null
 
-        fun get(context: Context) = VideoSettings(
+        @Synchronized
+        fun get(context: Context) = shared ?: VideoSettings(
             context.applicationContext.getSharedPreferences(FeatureFlags.PREFS, Context.MODE_PRIVATE),
-        )
+        ).also { shared = it }
     }
 }

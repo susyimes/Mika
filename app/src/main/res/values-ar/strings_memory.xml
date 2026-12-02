@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">عندما تطلب منه التذكّر، تُحفظ استنتاجاته أيضًا مع الإشارة إلى أنها ليست كلامك</string>
     <string name="memory_learn">التعلّم من المهام السابقة (المهارات وملاحظات التطبيقات)</string>
     <string name="memory_learn_sub">لا يستخدم Mika ما يتعلّمه إلا بعد موافقتك</string>
+    <string name="memory_periodic_learning">مراجعة المهارات دوريًا</string>
+    <string name="memory_periodic_learning_sub">عند الخمول، يراجع Mika المهام المكتملة حديثًا كل 30 دقيقة تقريبًا، وقد يُعد مسودات مهارات لتوافق عليها. تتطلب هذه الميزة تفعيل التعلّم من المهام السابقة.</string>
     <string name="memory_tasks">تذكّر المهام السابقة</string>
     <string name="memory_tasks_sub">احتفظ بملخص قصير لكل مهمة منتهية لاسترجاعها لاحقًا</string>
     <string name="memory_tasks_title">المهام السابقة</string>

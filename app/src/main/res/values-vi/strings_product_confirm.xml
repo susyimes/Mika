@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">Cho phép Mika chỉ xóa bản ghi âm của cuộc gọi này trên điện thoại này? Sau khi xóa, bạn không thể khôi phục bản ghi.</string>
+    <string name="calls_transcript_share_with_mika">Cho phép Mika gửi phần được yêu cầu trong bản chép lời cuộc gọi này đến mô hình đang dùng trong cuộc trò chuyện?</string>
+    <string name="export_agent_destination">Lưu bản xuất của “%1$s” ở định dạng %2$s vào thư mục Download/Mika?</string>
+    <string name="export_agent_turn">Chỉ xuất lượt thứ %1$d</string>
+    <string name="export_agent_includes_pii">Tệp xuất có thể chứa số điện thoại, địa chỉ email và đường dẫn tệp trên thiết bị.</string>
+    <string name="voicecall_agent_start_confirm">Cho phép Mika bắt đầu cuộc gọi thoại và sử dụng micrô trong cuộc trò chuyện này?</string>
+    <string name="voicecall_agent_unmute_confirm">Cho phép Mika bật lại micrô cho cuộc gọi này?</string>
+    <string name="voicecall_agent_speaker_confirm">Cho phép Mika phát âm thanh cuộc gọi này qua loa ngoài? Những người ở gần có thể nghe thấy cuộc gọi.</string>
+    <string name="voicecall_agent_retry_confirm">Cho phép Mika kết nối lại cuộc gọi này và sử dụng micrô?</string>
+</resources>

@@ -104,7 +104,7 @@ internal class CallHistory(private val storage: Storage, internal val recordings
         fun write(records: List<CallRecord>): Boolean
     }
 
-    enum class Result { SAVED, NOT_FOUND, WRITE_FAILED }
+    enum class Result { SAVED, NOT_FOUND, WRITE_FAILED, CHANGED }
 
     private val lock = Mutex()
     private val mutable = MutableStateFlow<List<CallRecord>>(emptyList())
@@ -183,9 +183,16 @@ internal class CallHistory(private val storage: Storage, internal val recordings
     /** 只删这通电话的录音,通话记录留着。 */
     suspend fun deleteRecording(id: String) = withContext(Dispatchers.IO) { recordings?.delete(id) }
 
-    // Explicit clearing can also remove an unreadable encrypted history.
-    suspend fun clear(): Result = withContext(Dispatchers.IO) {
-        lock.withLock { persist(emptyList()).also { if (it == Result.SAVED) recordings?.clear() } }
+    // The direct user action can recover an unreadable history. A delegated confirmation covers the inspected snapshot.
+    suspend fun clear(expected: List<CallRecord>? = null): Result = withContext(Dispatchers.IO) {
+        lock.withLock {
+            if (expected != null && (!readOnce() || failed.value || mutable.value != expected)) return@withLock Result.CHANGED
+            persist(emptyList()).also {
+                if (it == Result.SAVED) {
+                    if (expected == null) recordings?.clear() else expected.forEach { record -> recordings?.delete(record.id) }
+                }
+            }
+        }
     }
 
     private suspend fun edit(id: String, onSaved: () -> Unit = {}, change: (List<CallRecord>) -> List<CallRecord>): Result =

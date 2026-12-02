@@ -1,0 +1,1 @@
+Read Mika's periodic skill review status. It reviews eligible completed tasks for skill drafts. `enabled` is the saved switch. `active` means skill learning also permits review. Android may defer a run beyond the target interval.

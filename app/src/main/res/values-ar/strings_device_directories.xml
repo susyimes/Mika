@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">إعداد مسبق</string>
     <string name="device_dirs_source_user">عدّلته أنت</string>
     <string name="device_dirs_source_mika">عدّلته Mika</string>
+    <string name="device_dirs_agent_change_access">تغيير صلاحيات المساعد للوصول إلى المجلد</string>
+    <string name="device_dirs_agent_folder_only">السماح بقراءة هذا المجلد فقط</string>
+    <string name="device_dirs_agent_with_subfolders">السماح بقراءة هذا المجلد ومجلداته الفرعية</string>
 </resources>

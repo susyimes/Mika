@@ -50,9 +50,10 @@ class TaskMemoryStore(
         true
     }
 
-    fun forget(id: String): Boolean = synchronized(lock) {
+    fun forget(id: String, expected: TaskMemory? = null): Boolean = synchronized(lock) {
         if (!reloadIfNeeded()) return false
-        if (_items.value.none { it.id == id }) return false
+        val current = _items.value.firstOrNull { it.id == id } ?: return false
+        if (expected != null && current != expected) return false
         commit(_items.value.filter { it.id != id })
         true
     }

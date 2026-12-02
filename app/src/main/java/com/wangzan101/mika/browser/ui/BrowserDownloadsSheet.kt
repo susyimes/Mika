@@ -104,8 +104,7 @@ fun DownloadsSheet(downloads: BrowserDownloads, onDismiss: () -> Unit) {
                         onOpen = { openDownload(context, downloads, item).let { if (it != null) toast(it) } },
                         onShare = { shareDownload(context, downloads, item).let { if (it != null) toast(it) } },
                         onCancel = {
-                            downloads.remove(item.id)
-                            items = items.filterNot { it.id == item.id }
+                            if (downloads.remove(item.id)) items = items.filterNot { it.id == item.id }
                         },
                         onDelete = { deleting = item },
                     )
@@ -122,8 +121,7 @@ fun DownloadsSheet(downloads: BrowserDownloads, onDismiss: () -> Unit) {
             text = { Text(item.title) },
             confirmButton = {
                 TextButton(onClick = {
-                    downloads.remove(item.id)
-                    items = items.filterNot { it.id == item.id }
+                    if (downloads.remove(item.id)) items = items.filterNot { it.id == item.id }
                     deleting = null
                 }) { Text(tr(R.string.browser_download_delete)) }
             },
@@ -194,11 +192,12 @@ private fun statusText(context: Context, item: BrowserDownload): String = when {
     else -> tr(R.string.browser_download_running)
 }
 
-private fun openDownload(context: Context, downloads: BrowserDownloads, item: BrowserDownload): String? {
+internal fun openDownload(context: Context, downloads: BrowserDownloads, item: BrowserDownload, newTask: Boolean = false): String? {
     val uri = downloads.contentUri(item.id) ?: return tr(R.string.browser_download_open_failed)
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, item.mime?.takeIf { it.isNotBlank() } ?: "*/*")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    if (newTask) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return try {
         context.startActivity(intent)
         null
@@ -207,14 +206,16 @@ private fun openDownload(context: Context, downloads: BrowserDownloads, item: Br
     }
 }
 
-private fun shareDownload(context: Context, downloads: BrowserDownloads, item: BrowserDownload): String? {
+internal fun shareDownload(context: Context, downloads: BrowserDownloads, item: BrowserDownload, newTask: Boolean = false): String? {
     val uri = downloads.contentUri(item.id) ?: return tr(R.string.browser_download_open_failed)
     val send = Intent(Intent.ACTION_SEND)
         .setType(item.mime?.takeIf { it.isNotBlank() } ?: "*/*")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return try {
-        context.startActivity(Intent.createChooser(send, null))
+        val chooser = Intent.createChooser(send, null)
+        if (newTask) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
         null
     } catch (e: ActivityNotFoundException) {
         tr(R.string.browser_no_share_app)

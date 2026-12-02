@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import com.wangzan101.mika.core.general.MikaProductOperations
 import com.wangzan101.mika.core.tool.Verb
 
 /**
@@ -31,7 +32,7 @@ object Redactor {
         // 读通知时筛的那段字多半是通知里的人名、会话名:和读到的原文一样不记
         if (verb == Verb.NoticesRead) return maskFields(argsJson, setOf("query"))
         if (verb == Verb.StartSideChat) return maskFields(argsJson, setOf("title", "message"))
-        if (verb == Verb.MikaAppRead) return maskFields(argsJson, setOf("query", "actions"))
+        if (verb == Verb.MikaAppRead) return maskFields(argsJson, setOf("query", "actions", "arguments"))
         if (verb == Verb.MikaAppWrite) return maskFields(argsJson, MIKA_APP_WRITE_FIELDS)
         if (verb == Verb.PhoneRun) return phoneRun(argsJson)
         if (verb != Verb.TypeText || !secretField) return text(argsJson)
@@ -76,12 +77,13 @@ object Redactor {
     private val NOTICE_TEXT_FIELDS = setOf("chat", "sender", "text")
 
     /** 工具结果进运行记录前:记忆的内容、用户交回时写的备注不记(编号、种类照记)。 */
-    fun result(verb: Verb?, content: JsonObject): JsonObject = when (verb) {
+    fun result(verb: Verb?, content: JsonObject, tool: String? = null): JsonObject = when (verb) {
         // 跨会话摘要、工作台发现、文件名及小程序源码和调试输出只用于调用，运行记录只留调用状态。
         Verb.MikaAppRead -> JsonObject(content.filterKeys { it in setOf("ok", "error", "recoverable") })
         Verb.MikaAppWrite -> {
             val project = content["project"] as? JsonObject
             when {
+                tool == MikaProductOperations.CHANGE -> JsonObject(content.filterKeys { it in PRODUCT_RECEIPT_FIELDS })
                 "app_id" in content -> JsonObject(content.mapValues { (field, value) ->
                     if (field in MIKA_APP_WRITE_FIELDS) JsonPrimitive(MASK) else value
                 })
@@ -129,7 +131,8 @@ object Redactor {
     /** 模板字符串里的 ${…}:表达式不是字面量,位置留着,前后的字打码。 */
     private val TEMPLATE_HOLE = Regex("""\$\{[^}]*\}""")
     private val MEMORY_ARGS = setOf("content", "quote", "keywords")
-    private val MIKA_APP_WRITE_FIELDS = setOf("name", "title", "message", "description", "html")
+    private val MIKA_APP_WRITE_FIELDS = setOf("name", "title", "message", "description", "html", "text", "arguments")
+    private val PRODUCT_RECEIPT_FIELDS = setOf("ok", "error", "recoverable", "status", "changed", "approval_id")
 
     /** 一次性码一类的词。 */
     private val CODE_WORD = Regex("""验证|校验码|动态码|动态密码|确认码|安全码|短信|口令|(?i:\b(?:code|otp|passcode|pin|2fa)\b)""")

@@ -89,9 +89,9 @@ internal fun TaskService.queueFollowUp(threadId: String, text: String, messageId
 }
 
 /** 取这个对话的下一件;只取一件,由 startNew 登记或放回。 */
-internal fun TaskService.drainReady(conversationId: String?) {
+internal fun TaskService.drainReady(conversationId: String?, expectedMessageId: String? = null) {
     if (pausedBlocks() || teachingBlocks()) return
-    center.takeReady(conversationId).forEach(::startFollowUp)
+    center.takeReady(conversationId, expectedMessageId).forEach(::startFollowUp)
 }
 
 /** 起动一件排队项;先确认已经写盘,起不来就放回队列,别停在 claim 状态。 */

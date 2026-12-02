@@ -1,6 +1,7 @@
 package com.wangzan101.mika.voicecall.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -75,6 +76,24 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
+import java.lang.ref.WeakReference
+
+/** The owner-facing voice page and App tools address the same foreground controller. */
+internal object VoiceCallControlHost {
+    private var host = WeakReference<VoiceCallController>(null)
+
+    fun attach(controller: VoiceCallController) {
+        host = WeakReference(controller)
+    }
+
+    fun detach(controller: VoiceCallController) {
+        if (host.get() === controller) host.clear()
+    }
+
+    fun current(context: Context): VoiceCallController? = host.get()?.takeIf {
+        it.deps.context.applicationContext === context.applicationContext && it.deps.foregroundResumed.value
+    }
+}
 
 /**
  * 一通通话的页面侧持有物:会话、前台有没有任务在办([busy])、免提、转写、上屏的对话流,以及页面此刻显不显;
@@ -128,6 +147,10 @@ class VoiceCallController(
     /** 有一通没结束的通话(在通、在连、出错等重试都算):其他页面顶上据此显示「通话中 · 回到通话」。 */
     val live: VoiceCallHolder?
         get() = (stage as? VoiceCallStage.InCall)?.call?.takeIf { it.session.state.value !is VoiceCallState.Ended }
+
+    internal fun shownConversationId(): String? = deps.conversationId()?.let { deps.deskParent(it) ?: it }
+
+    internal fun microphoneAllowed(): Boolean = micGranted()
 
     @Volatile private var currentRealtime: CallRealtimeSession? = null
     private var callScope: CoroutineScope? = null
@@ -497,7 +520,13 @@ fun VoiceCallHost(
     }
     LaunchedEffect(openSignal) { if (openSignal > 0) controller.start() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.onResume() }
-    DisposableEffect(controller) { onDispose { controller.teardown() } }
+    DisposableEffect(controller) {
+        VoiceCallControlHost.attach(controller)
+        onDispose {
+            VoiceCallControlHost.detach(controller)
+            controller.teardown()
+        }
+    }
 
     // 通话的状态推进:接通接管免提路由并记下这一通,终态恢复路由并写回转写和通话记录(NonCancellable 在 close 内)
     val call = (controller.stage as? VoiceCallStage.InCall)?.call

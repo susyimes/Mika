@@ -26,6 +26,7 @@ import java.util.Date
 import java.util.UUID
 import com.wangzan101.mika.chat.ui.copyMessage
 import com.wangzan101.mika.chat.ui.draft
+import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.memory.ui.Row
 
 private data class ChecklistEdit(val id: String, val version: Int, val title: String, val body: String, val source: ChecklistSource?)
@@ -169,7 +170,6 @@ private fun ChecklistEditor(store: SavedChecklistStore, initial: ChecklistEdit, 
 @Composable
 private fun ChecklistActionDialog(current: ChecklistRevision, update: Boolean, onDismiss: () -> Unit, onUse: ((String) -> Unit)?) {
     var text by rememberSaveable(current.version, update) { mutableStateOf("") }
-    val context = LocalContext.current
     MikaDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (update) R.string.checklist_update else R.string.checklist_reuse)) },
@@ -178,14 +178,17 @@ private fun ChecklistActionDialog(current: ChecklistRevision, update: Boolean, o
         confirmButton = {
             if (onUse != null) {
                 TextButton({
-                    onUse(if (update) context.getString(R.string.checklist_update_prompt, current.body, text.trim())
-                        else context.getString(R.string.checklist_reuse_prompt, text.trim(), current.title, current.body))
+                    onUse(checklistDraftPrompt(current, text, update))
                 }, enabled = text.isNotBlank(), modifier = Modifier.testTag("checklist-action-apply")) { Text(stringResource(R.string.checklist_fill_input)) }
             }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+internal fun checklistDraftPrompt(current: ChecklistRevision, text: String, update: Boolean): String =
+    if (update) tr(R.string.checklist_update_prompt, current.body, text.trim())
+    else tr(R.string.checklist_reuse_prompt, text.trim(), current.title, current.body)
 
 @Composable
 private fun ChecklistRevisionDialog(current: ChecklistRevision, before: ChecklistRevision?, onDismiss: () -> Unit) {

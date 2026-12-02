@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dream_title">Dream</string>
+    <string name="dream_subtitle">최근 작업을 검토하고 새로운 발견과 다시 쓸 수 있는 경험을 제안해요</string>
+    <string name="dream_daily">매일 검토</string>
+    <string name="dream_run_now">검토 대기열에 추가</string>
+    <string name="dream_queued">검토가 대기열에 추가됐어요</string>
+    <string name="dream_next">다음 검토는 %1$s쯤이에요</string>
+    <string name="dream_reports">검토 보고서</string>
+    <string name="dream_empty">아직 보고서가 없어요</string>
+    <string name="dream_hypothesis">가설</string>
+    <string name="dream_experience">제안된 경험</string>
+    <string name="dream_evidence">근거가 된 작업</string>
+    <string name="dream_accept">경험 채택</string>
+    <string name="dream_accepted">경험을 채택했어요</string>
+    <string name="dream_ignored">제안을 무시했어요</string>
+    <string name="core_files_title">핵심 파일</string>
+    <string name="core_files_subtitle">Mika의 지침과 작업 메모를 확인해요</string>
+    <string name="core_files_editable">편집 가능</string>
+    <string name="core_files_unavailable">파일을 불러올 수 없어요</string>
+    <string name="core_files_stale">파일이 변경됐어요. 저장하기 전에 최신 버전을 다시 불러오세요.</string>
+    <string name="core_files_discard">변경사항을 버릴까요?</string>
+    <string name="dream_daily_subtitle">현재 기본 모델을 사용해 최근 완료한 작업의 활동 지표를 검토해요.</string>
+    <string name="dream_waiting">새로운 작업의 근거를 기다리는 중이에요</string>
+    <string name="dream_no_result">근거가 뒷받침하는 개선점을 찾지 못했어요</string>
+    <string name="dream_failed">검토를 완료하지 못했어요. 나중에 다시 시도하세요.</string>
+    <string name="dream_model_changed">기본 모델이 변경됐어요. 새 모델을 허용하려면 Dream을 껐다가 다시 켜세요.</string>
+    <string name="core_files_sensitive">민감한 정보를 지운 뒤에 저장하세요.</string>
+    <string name="core_files_too_large">파일 크기는 12 KB 이하여야 해요.</string>
+</resources>

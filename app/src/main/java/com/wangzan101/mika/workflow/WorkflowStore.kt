@@ -144,9 +144,10 @@ class WorkflowStore(private val file: File, private val cipher: KeyCipher, priva
         update(run.copy(phase = if (run.current == null) WorkflowPhase.Paused else WorkflowPhase.Pausing))
     }
 
-    @Synchronized fun resume(id: String) {
+    @Synchronized fun resume(id: String, expected: WorkflowRun? = null) {
         load(); requireIdle()
         val run = get(id)
+        requireProblem(expected == null || run == expected, WorkflowProblem.Changed)
         requireProblem(run.phase == WorkflowPhase.Paused, WorkflowProblem.Changed)
         update(run.copy(phase = WorkflowPhase.Active))
     }

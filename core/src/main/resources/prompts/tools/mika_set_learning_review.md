@@ -1,0 +1,1 @@
+Turn Mika's periodic skill review on or off when the user explicitly requests the change. Report the returned state. Review requires skill learning to be enabled. The user approves skill drafts before use.

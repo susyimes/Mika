@@ -65,6 +65,13 @@ fun CallSettingsScreen(runtime: CallRuntime, onInstructions: (() -> Unit)? = nul
     var handledFocusRequest by rememberSaveable { mutableIntStateOf(0) }
     val workspaceState = rememberSaveableStateHolder()
     val taskDraft = rememberSaveable(saver = CallTaskDraft.Saver) { CallTaskDraft() }
+    val handoff by CallSettingsHandoff.requests.collectAsState()
+    LaunchedEffect(handoff) {
+        if (!standalone && handoff != null) {
+            instructionsOpen = false
+            voiceProfilesOpen = false
+        }
+    }
     LaunchedEffect(focusRequest) {
         if (focusRequest > 0 && focusRequest != handledFocusRequest) {
             instructionsOpen = false
@@ -103,7 +110,7 @@ fun CallSettingsScreen(runtime: CallRuntime, onInstructions: (() -> Unit)? = nul
                 else -> workspaceState.SaveableStateProvider("call-workspace") {
                     CallSettingsWorkspace(runtime, taskDraft, onBack, onInstructions ?: { instructionsOpen = true },
                         { voiceProfilesOpen = true }, standalone, onHelperSetup, onAbout, updateAvailable, focusRequest, initialHistoryCallId,
-                        openStandbyChecklist, onStandbyChecklistOpened)
+                        openStandbyChecklist, onStandbyChecklistOpened, handoff.takeUnless { standalone })
                 }
             }
         }
@@ -119,6 +126,7 @@ private fun CallSettingsWorkspace(
     initialHistoryCallId: String?,
     openStandbyChecklist: Boolean,
     onStandbyChecklistOpened: () -> Unit,
+    handoff: CallSettingsHandoff.Request?,
 ) {
     val config by runtime.settings.state.collectAsState()
     val state by runtime.state.collectAsState()
@@ -131,9 +139,6 @@ private fun CallSettingsWorkspace(
     var lastActionWasLockedDial by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<CallActionResult?>(null) }
     var tab by rememberSaveable { mutableStateOf(if (initialHistoryCallId != null) CallWorkspaceTab.History else CallWorkspaceTab.Receive) }
-    LaunchedEffect(initialHistoryCallId) {
-        if (initialHistoryCallId != null) tab = CallWorkspaceTab.History
-    }
     val tabStates = rememberSaveableStateHolder()
     var liveNavigation by remember { mutableIntStateOf(0) }
     var handledLiveNavigation by remember { mutableIntStateOf(0) }
@@ -145,6 +150,9 @@ private fun CallSettingsWorkspace(
     var audioOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var checklistOpen by rememberSaveable { mutableStateOf(false) }
+    val settingsFocus = remember { FocusTargetHost() }
+    var historyTarget by remember { mutableStateOf<String?>(null) }
+    var historyFocusRequest by remember { mutableIntStateOf(0) }
     val idle = state.phase == CallPhase.IDLE
     val pendingLockedDial = state.lockedDialRequestId
     val failureText = stringResource(R.string.calls_action_failed)
@@ -154,12 +162,38 @@ private fun CallSettingsWorkspace(
     val canStartStandby = state.autoAnswerReady && config.autoAnswer && idle && pendingLockedDial == null &&
         device.readiness.standbyNotificationsAllowed && !busy && !controlBusy && !settingsBusy
 
+    LaunchedEffect(initialHistoryCallId) {
+        if (initialHistoryCallId != null) {
+            tab = CallWorkspaceTab.History
+            historyTarget = initialHistoryCallId
+            historyFocusRequest++
+        }
+    }
+
     LaunchedEffect(focusRequest) {
         if (focusRequest > 0 && focusRequest != handledFocusRequest) {
             tab = CallWorkspaceTab.Receive
             liveNavigation++
             handledFocusRequest = focusRequest
         }
+    }
+    LaunchedEffect(handoff) {
+        val request = handoff ?: return@LaunchedEffect
+        audioOpen = false
+        checklistOpen = false
+        dialog = null
+        settingsOpen = request.target == CallSettingsTarget.RECORDING || request.target == CallSettingsTarget.SUMMARY
+        when (request.target) {
+            CallSettingsTarget.AUTO_ANSWER -> { tab = CallWorkspaceTab.Receive; liveNavigation++ }
+            CallSettingsTarget.HISTORY -> {
+                tab = CallWorkspaceTab.History
+                historyTarget = request.recordId
+                historyFocusRequest++
+            }
+            CallSettingsTarget.RECORDING -> settingsFocus.request("call-recording-enabled")
+            CallSettingsTarget.SUMMARY -> settingsFocus.request("call-summary-enabled")
+        }
+        request.opened.complete(Unit)
     }
     // 待命受阻的通知只展开已有的待命检查页(原因与去设置都在那里);通话或锁屏拨号进行中不打断
     // 待命受阻的通知只展开已有的待命检查页(原因与去设置都在那里);通话或锁屏拨号进行中不打断。
@@ -254,19 +288,22 @@ private fun CallSettingsWorkspace(
         return
     }
     if (settingsOpen) {
-        BackHandler { settingsOpen = false }
-        Page(stringResource(R.string.calls_settings_title), onBack = { settingsOpen = false }) {
+        val closeSettings = { settingsOpen = false; settingsFocus.clear() }
+        BackHandler(onBack = closeSettings)
+        Page(stringResource(R.string.calls_settings_title), onBack = closeSettings) {
             feedback?.takeIf { idle }?.let { CallFeedback(it) }
-            CallPreferencesPage(
-                config, state, missing, voiceNeedsChange = CallSetupStep.Voice in missing,
-                canConfigure = canConfigure, voiceSummary = voiceSummary,
-                stopBusy = controlBusy || settingsBusy,
-                onStop = { perform(priority = true) { runtime.stop() } },
-                onVoiceProfiles = onVoiceProfiles, onChecklist = { checklistOpen = true }, onAudio = { audioOpen = true },
-                onDefaultSim = { id -> scope.launch { save { it.copy(defaultOutgoingSimId = id) } } },
-                onSummaryEnabled = { enabled -> scope.launch { save { it.copy(summaryEnabled = enabled) } } },
-                onRecordAudio = { enabled -> scope.launch { save { it.copy(recordAudio = enabled) } } },
-            )
+            CompositionLocalProvider(LocalFocusTarget provides settingsFocus) {
+                CallPreferencesPage(
+                    config, state, missing, voiceNeedsChange = CallSetupStep.Voice in missing,
+                    canConfigure = canConfigure, voiceSummary = voiceSummary,
+                    stopBusy = controlBusy || settingsBusy,
+                    onStop = { perform(priority = true) { runtime.stop() } },
+                    onVoiceProfiles = onVoiceProfiles, onChecklist = { checklistOpen = true }, onAudio = { audioOpen = true },
+                    onDefaultSim = { id -> scope.launch { save { it.copy(defaultOutgoingSimId = id) } } },
+                    onSummaryEnabled = { enabled -> scope.launch { save { it.copy(summaryEnabled = enabled) } } },
+                    onRecordAudio = { enabled -> scope.launch { save { it.copy(recordAudio = enabled) } } },
+                )
+            }
         }
         return
     }
@@ -391,7 +428,8 @@ private fun CallSettingsWorkspace(
                                 history, state.historyWriteFailed, onMark = runtime::setHistoryHandled, onDelete = runtime::deleteHistory,
                                 onRetrySummary = runtime::retrySummary,
                                 onSaveDraft = runtime::saveFollowUpDraft,
-                                focusRecordId = initialHistoryCallId,
+                                focusRecordId = historyTarget,
+                                focusRequest = historyFocusRequest,
                                 onClear = runtime::clearHistory,
                                 recordings = remember(runtime) {
                                     CallRecordingAccess(runtime.recordings::exists, runtime.recordings::decryptTo, runtime.records::deleteRecording)
@@ -764,14 +802,14 @@ private fun CallPreferencesPage(
     GroupLabel(stringResource(R.string.calls_settings_records))
     GroupCard(note = stringResource(R.string.calls_summary_cloud_consent)) {
         ListRow(MikaIcons.Spark, stringResource(R.string.calls_summary_enable), first = true,
-            modifier = Modifier.toggleable(config.summaryEnabled, enabled = canConfigure, role = Role.Switch,
+            modifier = Modifier.focusHighlightTarget("call-summary-enabled").toggleable(config.summaryEnabled, enabled = canConfigure, role = Role.Switch,
                 onValueChange = onSummaryEnabled)) {
             MikaSwitch(config.summaryEnabled, null, modifier = Modifier.testTag("call-summary-enabled"), enabled = canConfigure)
         }
     }
     GroupCard(note = stringResource(R.string.calls_recording_note)) {
         ListRow(MikaIcons.Sound, stringResource(R.string.calls_recording_enable), first = true,
-            modifier = Modifier.toggleable(config.recordAudio, enabled = canConfigure, role = Role.Switch,
+            modifier = Modifier.focusHighlightTarget("call-recording-enabled").toggleable(config.recordAudio, enabled = canConfigure, role = Role.Switch,
                 onValueChange = onRecordAudio)) {
             MikaSwitch(config.recordAudio, null, modifier = Modifier.testTag("call-recording-enabled"), enabled = canConfigure)
         }

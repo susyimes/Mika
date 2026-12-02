@@ -18,6 +18,9 @@
     <string name="device_dirs_invalid">请填写名称和不重复的手机共享存储路径。</string>
     <string name="device_dirs_delete">删除线索</string>
     <string name="device_dirs_save">保存</string>
+    <string name="device_dirs_agent_change_access">更改助手的目录访问权限</string>
+    <string name="device_dirs_agent_folder_only">仅允许读取这个目录</string>
+    <string name="device_dirs_agent_with_subfolders">允许读取这个目录及其子目录</string>
     <string name="device_dirs_cancel">取消</string>
     <string name="device_dirs_available">仅可读取、导入</string>
     <string name="device_dirs_missing">目录不存在</string>

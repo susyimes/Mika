@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,9 +93,16 @@ fun ModelSetupScreen(
     onOpenVoiceCatalog: (() -> Unit)? = null,
     /** 设置里打开「语音通话」选择页;上手流程不传。 */
     onOpenCallMode: (() -> Unit)? = null,
+    requestedProvider: String? = null,
+    onProviderOpened: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val access = (context.applicationContext as? MikaApp)?.appAccess
+    DisposableEffect(access) {
+        val guard = access?.protectUi()
+        onDispose { guard?.close() }
+    }
     val vm = remember {
         val signIns = (context.applicationContext as? MikaApp)?.chatGptSignIn ?: ChatGptSignIns(scope)
         val voiceModels = com.wangzan101.mika.voice.model.VoiceModelEnvironment.get(context.applicationContext)
@@ -131,6 +139,24 @@ fun ModelSetupScreen(
     var showProviders by rememberSaveable { mutableStateOf(false) }
     // 账号登录的面板:在添加表单和服务商详情里都能打开,登录中关掉也不打断登录
     var signInSheet by rememberSaveable { mutableStateOf<SignInKind?>(null) }
+
+    LaunchedEffect(requestedProvider) {
+        val id = requestedProvider ?: return@LaunchedEffect
+        if (id.isEmpty() || store.providers.value.any { it.id == id }) {
+            picking = null
+            pickingFallbackRole = null
+            pickingFallbackSlot = null
+            groupsOpen = false
+            groupEditing = null
+            allModels = false
+            openDecision = false
+            showProviders = false
+            signInSheet = null
+            vm.closeForm()
+            openProvider = id.ifEmpty { null }
+        }
+        onProviderOpened()
+    }
 
     // 用账号登录成功:收起面板,打开这一家的详情(看账号和模型、设主模型)
     LaunchedEffect(ui.signedInProvider) {

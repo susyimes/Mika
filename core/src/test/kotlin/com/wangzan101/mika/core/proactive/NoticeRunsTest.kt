@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.proactive
 
 import com.wangzan101.mika.core.general.NOTICES_READ
+import com.wangzan101.mika.core.general.MikaProductOperations
 import com.wangzan101.mika.core.learn.memory.TaskMemory
 import com.wangzan101.mika.core.learn.memory.TaskMemoryRecorder
 import com.wangzan101.mika.core.run.record.RunEvent
@@ -34,6 +35,19 @@ class NoticeRunsTest {
         assertEquals(before.goal, m.goal)
         assertEquals(before.steps, m.steps)
         assertEquals(before.id, m.id)
+    }
+
+    @Test fun anAuthorizedProactiveKnowledgeReadKeepsItsConclusionOutOfCrossChatMemory() {
+        val events = listOf(
+            RunEvent.ToolResult(100L, 1, MikaProductOperations.READ, "{\"ok\":true,\"proactive_knowledge_read\":true}", null, null),
+            act(1, "observe", MikaProductOperations.READ),
+            act(2, "observe", "list_elements"),
+            RunEvent.TaskEnded(500L, "succeeded", private),
+        )
+        assertTrue(NoticeRuns.readNotices(events, noticeTurnInContext = false))
+        val before = recorded(events)
+        assertTrue(before.conclusion.contains(private))
+        assertEquals("完成", NoticeRuns.summary(before, events, false).conclusion)
     }
 
     @Test fun theJudgedReasonGoesTooNotJustTheAnswer() {

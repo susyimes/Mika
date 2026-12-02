@@ -5,6 +5,7 @@ import com.wangzan101.mika.chat.ui.TodayWorkbenchRow
 import com.wangzan101.mika.chat.ui.TodayWorkbenchTarget
 import com.wangzan101.mika.chat.ui.readTodayWorkbench
 import com.wangzan101.mika.core.general.MikaAppToolPort
+import com.wangzan101.mika.core.general.MikaProductOperations
 import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.miniapp.revision
 import com.wangzan101.mika.miniapp.testMiniApp
@@ -14,6 +15,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
@@ -26,8 +28,20 @@ internal fun MikaApp.appToolPort(conversationId: String, allowWrites: Boolean): 
         when (name) {
             "mika_attention" -> attention()
             "mika_find_runs" -> findRuns(arguments)
+            MikaProductOperations.RECEIPT -> {
+                val id = (arguments["approval_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                if (id.isNullOrBlank()) failure("invalid_arguments") else productApprovals.receipt(id)
+            }
             "mika_list_plans", "mika_find_files" -> plansAndFiles.call(name, arguments)
             "mika_pause_plan", "mika_resume_plan" -> if (allowWrites) plansAndFiles.call(name, arguments) else failure("permission_denied")
+            "mika_learning_review" -> learningReview()
+            "mika_set_learning_review" -> if (allowWrites) {
+                val enabled = (arguments["enabled"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+                if (enabled == null) failure("invalid_arguments") else learningReview(enabled)
+            } else failure("permission_denied")
+            "mika_list_core_files", "mika_read_core_file", "mika_dream_status" -> houseTool(name, arguments)
+            "mika_save_core_file", "mika_set_dream", "mika_run_dream", "mika_review_dream" ->
+                if (allowWrites) houseTool(name, arguments) else failure("permission_denied")
             "mika_list_projects" -> projects.call(name, arguments)
             "mika_create_project", "mika_rename_project", "mika_start_project_chat" ->
                 if (allowWrites) projects.call(name, arguments) else failure("permission_denied")
@@ -35,8 +49,47 @@ internal fun MikaApp.appToolPort(conversationId: String, allowWrites: Boolean): 
             "mika_test_app" -> testSavedMiniApp(arguments)
             "mika_create_app", "mika_update_app", "mika_delete_app" ->
                 if (allowWrites) miniApps.call(name, arguments) else failure("permission_denied")
-            else -> failure("unknown_tool")
+            else -> productOperation(conversationId, name, arguments, allowWrites)
         }
+    }
+}
+
+private suspend fun MikaApp.productOperation(
+    conversationId: String, name: String, arguments: JsonObject, allowWrites: Boolean,
+): JsonObject {
+    if (MikaProductOperations.requiresWrite(name) && !allowWrites) return failure("permission_denied")
+    return when (MikaProductOperations.domainFor(name)) {
+        "conversations" -> conversationOperation(conversationId, name, arguments)
+        "tasks_and_plans" -> taskOperation(conversationId, name, arguments)
+        "memory_and_skills" -> learningOperation(conversationId, name, arguments)
+        "personas" -> personaOperation(conversationId, name, arguments)
+        "workflows_and_templates" -> workflowOperation(conversationId, name, arguments)
+        "teaching" -> teachingOperation(name, arguments)
+        "browser" -> browserOperation(conversationId, name, arguments)
+        "file_library" -> libraryOperation(conversationId, name, arguments)
+        "installed_apps" -> installedAppOperation(conversationId, name, arguments)
+        "attention" -> attentionOperation(conversationId, name, arguments)
+        "preferences" -> preferenceOperation(conversationId, name, arguments)
+        "voice_and_media" -> voiceOperation(conversationId, name, arguments)
+        "connections" -> if (name == "mika_self_check_status") {
+            diagnosticsOperation(name)
+        } else {
+            connectionOperation(conversationId, name, arguments)
+        }
+        "models_and_usage" -> modelOperation(conversationId, name, arguments)
+        else -> failure("unknown_tool")
+    }
+}
+
+private suspend fun MikaApp.learningReview(enabled: Boolean? = null): JsonObject = withContext(Dispatchers.IO) {
+    val status = if (enabled == null) periodicLearning.status() else periodicLearning.setEnabled(enabled)
+    buildJsonObject {
+        put("ok", true)
+        put("enabled", status.enabled)
+        put("active", status.active)
+        put("interval_minutes", status.intervalMinutes)
+        put("last_run_at_ms", status.lastRunAtMs)
+        put("last_result", status.lastResult)
     }
 }
 
@@ -56,12 +109,7 @@ private suspend fun MikaApp.attention(): JsonObject {
         put("needs_you", JsonArray(snapshot.pending.map(::attentionRecord)))
         put("important_results", JsonArray(snapshot.recent.map(::attentionRecord)))
         put("relevant_plans", JsonArray(snapshot.plans.map(::attentionRecord)))
-        put("discoveries", JsonArray(snapshot.discoveries.map { discovery -> buildJsonObject {
-            put("title", Untrusted.wrapWithin(discovery.title, 300))
-            put("source", Untrusted.wrapWithin(discovery.source, 160))
-            put("time", discovery.time)
-            put("reason", Untrusted.wrapWithin(discovery.reason, 400))
-        } }))
+        put("discoveries", JsonArray(snapshot.discoveries.map { it.discoveryRecord() }))
     }
 }
 

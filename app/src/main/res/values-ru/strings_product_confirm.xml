@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">Разрешить Mika удалить с телефона только сохранённую аудиозапись этого звонка? Это действие нельзя отменить.</string>
+    <string name="calls_transcript_share_with_mika">Разрешить Mika отправить запрошенный фрагмент расшифровки этого звонка модели, которая используется в беседе?</string>
+    <string name="export_agent_destination">Сохранить экспорт «%1$s» в формате %2$s в папке Downloads/Mika?</string>
+    <string name="export_agent_turn">Только ход %1$d</string>
+    <string name="export_agent_includes_pii">В экспорт могут попасть номера телефонов, адреса электронной почты и локальные пути к файлам.</string>
+    <string name="voicecall_agent_start_confirm">Разрешить Mika начать голосовой звонок и использовать микрофон в этой беседе?</string>
+    <string name="voicecall_agent_unmute_confirm">Разрешить Mika снова включить микрофон в этом звонке?</string>
+    <string name="voicecall_agent_speaker_confirm">Разрешить Mika включить громкую связь в этом звонке? Люди поблизости могут услышать разговор.</string>
+    <string name="voicecall_agent_retry_confirm">Разрешить Mika восстановить соединение и использовать микрофон?</string>
+</resources>

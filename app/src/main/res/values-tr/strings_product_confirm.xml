@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">Mika’nın bu telefonda kayıtlı olan yalnızca bu aramaya ait ses kaydını silmesine izin verilsin mi? Bu işlem geri alınamaz.</string>
+    <string name="calls_transcript_share_with_mika">Mika’nın bu aramanın yazılı dökümünden istenen bölümü konuşmada kullanılan modele göndermesine izin verilsin mi?</string>
+    <string name="export_agent_destination">“%1$s” konuşması %2$s biçiminde dışa aktarılıp Download/Mika klasörüne kaydedilsin mi?</string>
+    <string name="export_agent_turn">Yalnızca %1$d. konuşma turunu dışa aktar</string>
+    <string name="export_agent_includes_pii">Dışa aktarılan dosya telefon numaraları, e-posta adresleri ve cihazdaki dosya yollarını içerebilir.</string>
+    <string name="voicecall_agent_start_confirm">Mika’nın bu konuşmada sesli arama başlatmasına ve mikrofonu kullanmasına izin verilsin mi?</string>
+    <string name="voicecall_agent_unmute_confirm">Mika’nın bu arama için mikrofonu yeniden açmasına izin verilsin mi?</string>
+    <string name="voicecall_agent_speaker_confirm">Mika’nın bu aramanın sesini hoparlöre vermesine izin verilsin mi? Yakındaki kişiler konuşmayı duyabilir.</string>
+    <string name="voicecall_agent_retry_confirm">Mika’nın bu aramaya yeniden bağlanmasına ve mikrofonu kullanmasına izin verilsin mi?</string>
+</resources>

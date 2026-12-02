@@ -26,7 +26,11 @@ class WorkflowRuntime(
         advanceOrReport(run.id)
         return run.id
     }
-    @Synchronized fun resume(id: String) { refuseWhilePaused(); store.resume(id); advanceOrReport(id) }
+    @Synchronized fun resume(id: String, expected: WorkflowRun? = null) {
+        refuseWhilePaused()
+        store.resume(id, expected)
+        advanceOrReport(id)
+    }
     @Synchronized fun resolve(id: String, attemptId: String, result: String?) {
         refuseWhilePaused()
         store.resolve(id, attemptId, result)

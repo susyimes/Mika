@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">覚えるよう頼んだとき、Mika 自身のまとめも保存し、あなたの発言ではないと表示します</string>
     <string name="memory_learn">過去のタスクから学ぶ(スキルとアプリのメモ)</string>
     <string name="memory_learn_sub">Mika が学んだ内容は、あなたが承認してから使われます</string>
+    <string name="memory_periodic_learning">スキルの定期レビュー</string>
+    <string name="memory_periodic_learning_sub">Mika は空き時間に約30分ごとに完了したばかりのタスクを振り返り、承認用のスキルの下書きを作成できます。「過去のタスクから学ぶ」を有効にする必要があります。</string>
     <string name="memory_tasks">過去のタスクを覚える</string>
     <string name="memory_tasks_sub">終わったタスクごとに短いまとめを残し、次回思い出せるようにする</string>
     <string name="memory_tasks_title">過去のタスク</string>

@@ -19,6 +19,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 import com.wangzan101.mika.chat.ui.AttachFiles
 import com.wangzan101.mika.chat.ui.ChatViewModel
@@ -86,30 +87,47 @@ object LibraryFileActions {
     /** 即时检查，只代表检查时可读；后续操作仍会重新打开来源。 */
     suspend fun isAvailable(context: Context, source: LibraryFileHandle): Boolean = withContext(Dispatchers.IO) {
         try {
-            when (source) {
-                is LibraryFileHandle.Workspace -> {
-                    require(source.conversationId.isNotBlank())
-                    val rel = requireNotNull(AttachFiles.relative(source.path))
-                    val dirs = SandboxDirs(context)
-                    dirs.gate.openRead(dirs.workspace(WorkspaceResolver.resolveFor(context, source.conversationId)), rel).use { it.input().read() }
-                }
-                is LibraryFileHandle.Exported -> {
-                    val uri = Uri.parse(source.file.uri)
-                    require(uri.scheme == "content" && uri.authority == "media")
-                    requireNotNull(context.contentResolver.openInputStream(uri)).use { it.read() }
-                }
-            }
+            readSource(context, source) { input, _ -> input.read() }
             true
         } catch (_: Exception) {
             false
         }
     }
 
-    suspend fun preview(context: Context, source: LibraryFileHandle): Boolean =
-        show(context, source) { uri, name -> FileViewer.open(context, uri, name) }
+    suspend fun preview(
+        context: Context,
+        source: LibraryFileHandle,
+        mayPresent: () -> Boolean = { true },
+    ): Boolean = show(context, source, mayPresent) { uri, name -> FileViewer.open(context, uri, name) }
 
     suspend fun share(context: Context, source: LibraryFileHandle): Boolean =
-        show(context, source) { uri, name -> FileViewer.share(context, uri, name) }
+        show(context, source, { true }) { uri, name -> FileViewer.share(context, uri, name) }
+
+    /** The viewer, draft copy and Agent reader use the same open handles and path checks. */
+    internal inline fun <T> readSource(
+        context: Context,
+        source: LibraryFileHandle,
+        withMime: Boolean = false,
+        read: (InputStream, String?) -> T,
+    ): T =
+        when (source) {
+            is LibraryFileHandle.Workspace -> {
+                require(source.conversationId.isNotBlank())
+                val path = requireNotNull(AttachFiles.relative(source.path))
+                val dirs = SandboxDirs(context)
+                val workspace = dirs.workspace(WorkspaceResolver.resolveFor(context, source.conversationId))
+                dirs.gate.openRead(workspace, path).use { read(it.input(), null) }
+            }
+            is LibraryFileHandle.Exported -> {
+                val uri = Uri.parse(source.file.uri)
+                require(uri.scheme == "content" && uri.authority == "media")
+                val resolver = context.contentResolver
+                requireNotNull(resolver.openInputStream(uri)).use { input ->
+                    val mime = if (withMime) runCatching { resolver.getType(uri) }.getOrNull() else null
+                    read(input, mime)
+                }
+            }
+        }
 
     /**
      * 多选分享：工作区文件先复制到缓存并换成 FileProvider URI，导出文件直接用原 URI。
@@ -119,6 +137,7 @@ object LibraryFileActions {
         context: Context,
         sources: List<LibraryFileHandle>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        mayPresent: () -> Boolean = { true },
     ): LibraryShareOutcome {
         val caller = currentCoroutineContext()
         val staged = mutableListOf<File>()
@@ -137,7 +156,7 @@ object LibraryFileActions {
                 if (uris.isEmpty()) return@withContext LibraryShareOutcome(0, failed)
                 val started = withContext(Dispatchers.Main.immediate) {
                     caller.ensureActive()
-                    startShare(context, uris)
+                    mayPresent() && startShare(context, uris)
                 }
                 if (!started) {
                     staged.forEach { runCatching { it.parentFile?.deleteRecursively() } }
@@ -221,6 +240,7 @@ object LibraryFileActions {
         targetConversationId: String,
         sources: List<LibraryFileHandle>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        mayMerge: () -> Boolean = { true },
     ): LibraryBatchOutcome {
         val caller = currentCoroutineContext()
         return withContext(NonCancellable) {
@@ -243,7 +263,11 @@ object LibraryFileActions {
                 }
                 val merged = withContext(Dispatchers.Main.immediate) {
                     caller.ensureActive()
-                    viewModel.addLibraryAttachments(targetConversationId, staged, plan.overLimit).also { committed = true }
+                    if (!mayMerge()) {
+                        staged.forEach { runCatching { it.release() } }
+                        committed = true
+                        LibraryMergeResult(0, 0, 0, unavailable = true)
+                    } else viewModel.addLibraryAttachments(targetConversationId, staged, plan.overLimit).also { committed = true }
                 }
                 LibraryBatchOutcome(
                     added = merged.added,
@@ -267,14 +291,20 @@ object LibraryFileActions {
         is LibraryFileHandle.Exported -> source.file.name
     }
 
-    private suspend fun show(context: Context, source: LibraryFileHandle, open: (Uri, String) -> Unit): Boolean {
+    private suspend fun show(
+        context: Context,
+        source: LibraryFileHandle,
+        mayPresent: () -> Boolean,
+        open: (Uri, String) -> Unit,
+    ): Boolean {
         if (source is LibraryFileHandle.Exported) {
             if (!isAvailable(context, source)) return false
             return try {
                 withContext(Dispatchers.Main.immediate) {
+                    if (!mayPresent()) return@withContext false
                     open(Uri.parse(source.file.uri), source.file.name)
+                    true
                 }
-                true
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -286,12 +316,13 @@ object LibraryFileActions {
             val copy = stage(context, source, forDraft = false) ?: return@withContext false
             var opened = false
             try {
-                withContext(Dispatchers.Main.immediate) {
+                opened = withContext(Dispatchers.Main.immediate) {
                     caller.ensureActive()
+                    if (!mayPresent()) return@withContext false
                     open(Uri.parse(copy.attachment.uri), copy.attachment.name)
+                    true
                 }
-                opened = true
-                true
+                opened
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -329,22 +360,8 @@ object LibraryFileActions {
                 check(dir.mkdirs())
                 val file = File(dir, name)
                 val tmp = File(dir, "$name.tmp")
-                when (source) {
-                    is LibraryFileHandle.Workspace -> {
-                        require(source.conversationId.isNotBlank())
-                        val rel = requireNotNull(AttachFiles.relative(source.path))
-                        val dirs = SandboxDirs(context)
-                        dirs.gate.openRead(dirs.workspace(WorkspaceResolver.resolveFor(context, source.conversationId)), rel).use { gated ->
-                            SharedDraftCopy.copy(gated.input(), tmp, file) { dir.usableSpace }
-                        }
-                    }
-                    is LibraryFileHandle.Exported -> {
-                        val uri = Uri.parse(source.file.uri)
-                        require(uri.scheme == "content" && uri.authority == "media")
-                        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-                            SharedDraftCopy.copy(input, tmp, file) { dir.usableSpace }
-                        }
-                    }
+                readSource(context, source) { input, _ ->
+                    SharedDraftCopy.copy(input, tmp, file) { dir.usableSpace }
                 }
                 dir.setLastModified(System.currentTimeMillis())
                 val uri = FileProvider.getUriForFile(context, AttachFilesProvider.authority(context.packageName), file)

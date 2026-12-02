@@ -29,6 +29,8 @@
     <string name="memory_infer_sub">你让它记时,它自己归纳的也存,并标明不是你说的</string>
     <string name="memory_learn">从做过的事里学(技能和 App 知识)</string>
     <string name="memory_learn_sub">学到的技能和 App 知识要你收下才会用</string>
+    <string name="memory_periodic_learning">定期复盘</string>
+    <string name="memory_periodic_learning_sub">空闲时约每 30 分钟复盘新完成的任务，可生成待你确认的技能草稿。需要开启「从做过的事里学」。</string>
     <string name="memory_tasks">记住办过的任务</string>
     <string name="memory_tasks_sub">每次任务结束记一条摘要，下次同类任务能查到</string>
     <string name="memory_tasks_title">办过的任务</string>

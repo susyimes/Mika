@@ -27,4 +27,7 @@
     <string name="device_dirs_source_preset">Bawaan</string>
     <string name="device_dirs_source_user">Diedit oleh Anda</string>
     <string name="device_dirs_source_mika">Diedit oleh Mika</string>
+    <string name="device_dirs_agent_change_access">Ubah akses asisten ke folder</string>
+    <string name="device_dirs_agent_folder_only">Izinkan pembacaan folder ini saja</string>
+    <string name="device_dirs_agent_with_subfolders">Izinkan pembacaan folder ini dan subfoldernya</string>
 </resources>

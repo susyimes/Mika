@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,25 +38,25 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppPaceScreen(global: OperatingPace, flags: FeatureFlags, onBack: () -> Unit) {
     val context = LocalContext.current
-    var overrides by remember { mutableStateOf<Map<String, OperatingPace>?>(null) }
+    val overrides by remember(flags) {
+        flags.watchPreferences { runCatching { flags.appPaceOverrides() }.getOrDefault(emptyMap()) }
+    }.collectAsState(emptyMap())
     var apps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
-    // 打开页面就读一次(没初始化过会把内置 careful App 预置进去);本机应用清单另读,不用发给任何模型
+    // 本机应用清单另读,不用发给任何模型
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            runCatching { flags.appPaceOverrides() }.getOrElse { emptyMap() }.let { overrides = it }
             apps = runCatching { launchableApps(context.packageManager, context.packageName) }.getOrElse { emptyList() }
         }
     }
-    fun apply(next: Map<String, OperatingPace>) {
-        overrides = next
-        flags.setAppPaceOverrides(next)
+    fun apply(packageName: String, pace: OperatingPace?) {
+        flags.updateAppPaceOverride(packageName, pace)
     }
 
     PageScaffold(stringResource(R.string.settings_pace_per_app), onBack) {
         PageIntro(stringResource(R.string.settings_pace_per_app_intro, paceName(global)))
-        val list = overrides.orEmpty()
+        val list = overrides
         if (list.isEmpty()) {
             FooterNote(stringResource(R.string.settings_pace_per_app_empty))
         } else {
@@ -74,7 +75,7 @@ fun AppPaceScreen(global: OperatingPace, flags: FeatureFlags, onBack: () -> Unit
     }
     if (adding) AppPacePickerDialog(
         installed = apps,
-        already = overrides.orEmpty().keys,
+        already = overrides.keys,
         onDismiss = { adding = false },
         onPick = { pkg ->
             adding = false
@@ -82,7 +83,7 @@ fun AppPaceScreen(global: OperatingPace, flags: FeatureFlags, onBack: () -> Unit
         },
     )
     editing?.let { pkg ->
-        val current = overrides.orEmpty()[pkg]
+        val current = overrides[pkg]
         MikaDialog(
             onDismissRequest = { editing = null },
             title = { Text(apps.firstOrNull { it.first == pkg }?.second ?: pkg) },
@@ -90,12 +91,12 @@ fun AppPaceScreen(global: OperatingPace, flags: FeatureFlags, onBack: () -> Unit
                 Column {
                     OperatingPace.entries.forEach { p ->
                         RadioRow(paceName(p), selected = p == current, onClick = {
-                            apply(overrides.orEmpty() + (pkg to p))
+                            apply(pkg, p)
                             editing = null
                         })
                     }
                     RadioRow(stringResource(R.string.settings_pace_per_app_remove), selected = false, onClick = {
-                        apply(overrides.orEmpty() - pkg)
+                        apply(pkg, null)
                         editing = null
                     })
                 }

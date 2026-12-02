@@ -56,8 +56,7 @@ class DeviceDirectoryStore(private val prefs: SharedPreferences, private val use
 
     /** Only the user can add or change paths. A changed path needs a fresh authorization. */
     fun save(directory: DeviceDirectory, originalPath: String? = null) = synchronized(lock) {
-        val path = directory.path.trim().trimEnd('/')
-        require(validPath(path))
+        val path = requireNotNull(normalizedPath(directory.path))
         require(directory.name.isNotBlank() && directory.name.length <= 100 && directory.description.length <= 1000)
         val (current, revision) = read()
         require(originalPath != null || current.size < 32)
@@ -70,12 +69,21 @@ class DeviceDirectoryStore(private val prefs: SharedPreferences, private val use
         writeIfChanged(current, next, revision)
     }
 
-    fun setAuthorization(path: String, allowed: Boolean, includeSubdirectories: Boolean) = synchronized(lock) {
+    fun setAuthorization(path: String, allowed: Boolean, includeSubdirectories: Boolean) {
+        setAuthorization(path, allowed, includeSubdirectories, null)
+    }
+
+    internal fun setAuthorizationIfUnchanged(expected: DeviceDirectory, allowed: Boolean, includeSubdirectories: Boolean): Boolean =
+        setAuthorization(expected.path, allowed, includeSubdirectories, expected)
+
+    private fun setAuthorization(path: String, allowed: Boolean, includeSubdirectories: Boolean, expected: DeviceDirectory?): Boolean = synchronized(lock) {
         val (current, revision) = read()
+        if (expected != null && expected !in current) return@synchronized false
         require(current.any { it.path == path }) { "Directory not found" }
         require(!allowed || validPath(path)) { "Invalid directory path" }
         val next = current.map { if (it.path == path) it.copy(allowed = allowed, includeSubdirectories = allowed && includeSubdirectories) else it }
         writeIfChanged(current, next, revision)
+        true
     }
 
     /** A model can only annotate an existing path, never add or change one. */
@@ -88,10 +96,20 @@ class DeviceDirectoryStore(private val prefs: SharedPreferences, private val use
         updated
     }
 
-    fun remove(path: String) = synchronized(lock) {
-        val (current, revision) = read()
-        writeIfChanged(current, current.filterNot { it.path == path }, revision)
+    fun remove(path: String) {
+        remove(path, null)
     }
+
+    internal fun removeIfUnchanged(expected: DeviceDirectory): Boolean = remove(expected.path, expected)
+
+    private fun remove(path: String, expected: DeviceDirectory?): Boolean = synchronized(lock) {
+        val (current, revision) = read()
+        if (expected != null && expected !in current) return@synchronized false
+        writeIfChanged(current, current.filterNot { it.path == path }, revision)
+        true
+    }
+
+    internal fun normalizedPath(path: String): String? = path.trim().trimEnd('/').takeIf(::validPath)
 
     private fun validPath(path: String): Boolean {
         val shared = "/storage/emulated/$userId"

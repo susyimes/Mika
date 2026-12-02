@@ -200,10 +200,10 @@ class TaskCenter<R : Any>(
     }
 
     /** 这个对话的下一件;只取一件,所在对话没有任务时才取。 */
-    @Synchronized fun takeReady(conversationId: String? = null): List<QueuedFollowUp> {
+    @Synchronized fun takeReady(conversationId: String? = null, expectedMessageId: String? = null): List<QueuedFollowUp> {
         val started = store.all().mapNotNull { it.followUpId }.toSet()
         started.forEach(followUps::remove)
-        return followUps.claimNext({ byConversation(it) == null }, conversationId) { it.id in started }
+        return followUps.claimNext({ byConversation(it) == null }, conversationId, expectedMessageId) { it.id in started }
     }
 
     @Synchronized fun cancelFollowUp(id: String): Boolean = followUps.cancel(id) != null

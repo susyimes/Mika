@@ -14,8 +14,11 @@ import com.wangzan101.mika.core.proactive.DigestViewLine
 import com.wangzan101.mika.core.proactive.DigestsView
 import com.wangzan101.mika.core.proactive.NoticeSpan
 import com.wangzan101.mika.core.proactive.SpanKind
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_ALL
 import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_NOTE
 import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_DAY
@@ -24,6 +27,140 @@ import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_MONTH
 import com.wangzan101.mika.proactive.LearnRunner.Companion.AUTO_SPANS_MAX
 
 // 学习:日/周/月摘要的读写、删除与触发
+internal enum class LearnDigestKind { Day, Week, Month, Note }
+
+/** A versioned digest location. The token exposes neither notification text nor digest text. */
+internal data class LearnDigestTarget(val kind: LearnDigestKind, val day: Long, val noteId: String? = null, val revision: String)
+
+private inline fun <reified T> digestRevision(value: T): String = MessageDigest.getInstance("SHA-256")
+    .digest(Json.encodeToString(value).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+private fun digestSourcesAllowed(
+    lines: List<DigestLine>, brief: String, briefApps: List<String>, allowed: (String) -> Boolean,
+): Boolean = lines.all { it.apps.isNotEmpty() && it.apps.all(allowed) } &&
+    (brief.isEmpty() || briefApps.isNotEmpty() && briefApps.all(allowed))
+
+internal fun LearnRunner.digestTargets(
+    kind: LearnDigestKind,
+    allowedSource: (String) -> Boolean = { true },
+): List<LearnDigestTarget>? {
+    val pool = freshDigest() ?: return null
+    fun sourceAllowed(pkg: String): Boolean = eligible(pkg) && allowedSource(pkg)
+    fun readable(lines: List<DigestLine>, brief: String, briefApps: List<String>): Boolean =
+        (lines.isNotEmpty() || brief.isNotEmpty()) && digestSourcesAllowed(lines, brief, briefApps, ::sourceAllowed)
+    return when (kind) {
+        LearnDigestKind.Day -> pool.days().filter { readable(it.lines, it.brief, it.briefApps) }.map {
+            LearnDigestTarget(kind, it.day, revision = digestRevision(it))
+        }
+        LearnDigestKind.Week, LearnDigestKind.Month -> {
+            val span = if (kind == LearnDigestKind.Week) SpanKind.Week else SpanKind.Month
+            pool.spans(span).filter { readable(it.lines, it.brief, it.briefApps) }.map {
+                LearnDigestTarget(kind, it.start, revision = digestRevision(it))
+            }
+        }
+        LearnDigestKind.Note -> pool.all().filter { sourceAllowed(it.packageName) }.sortedByDescending { it.toMs }.map {
+            LearnDigestTarget(kind, it.day, it.id, digestRevision(it))
+        }
+    }
+}
+
+/** Generation uses the same current-period requests as the digest pages. Capture the local day as well as the period. */
+internal fun LearnRunner.digestGenerationTarget(
+    kind: LearnDigestKind,
+    allowedSource: (String) -> Boolean = { true },
+): LearnDigestTarget? {
+    val pool = freshDigest() ?: return null
+    return pool.generationTarget(kind, dayOf(clock())) { eligible(it) && allowedSource(it) }
+}
+
+private fun DigestPool.generationTarget(kind: LearnDigestKind, today: Long, allowedSource: (String) -> Boolean): LearnDigestTarget? {
+    val day: Long
+    val snapshotRevision: String?
+    val removed: Boolean
+    when (kind) {
+        LearnDigestKind.Day -> {
+            day = today
+            val current = this.day(day)
+            if (current != null && !digestSourcesAllowed(current.lines, current.brief, current.briefApps, allowedSource)) return null
+            snapshotRevision = current?.let { digestRevision(it) }
+            removed = dayRemoved(day)
+        }
+        LearnDigestKind.Week, LearnDigestKind.Month -> {
+            val spanKind = if (kind == LearnDigestKind.Week) SpanKind.Week else SpanKind.Month
+            day = if (kind == LearnDigestKind.Week) DigestPool.weekOf(today) else DigestPool.monthOf(today)
+            val current = span(spanKind, day)
+            if (current != null && !digestSourcesAllowed(current.lines, current.brief, current.briefApps, allowedSource)) return null
+            snapshotRevision = current?.let { digestRevision(it) }
+            removed = day in removedSpans(spanKind)
+        }
+        LearnDigestKind.Note -> return null
+    }
+    val snapshots = mutableListOf(today.toString(), removed.toString(), snapshotRevision.orEmpty())
+    if (kind != LearnDigestKind.Day && todayStale(today)) {
+        val current = this.day(today)
+        if (current != null && !digestSourcesAllowed(current.lines, current.brief, current.briefApps, allowedSource)) return null
+        snapshots += current?.let { digestRevision(it) }.orEmpty()
+    }
+    if (kind == LearnDigestKind.Month) {
+        val current = refreshWeekForMonth(today, day)?.let { span(SpanKind.Week, it) }
+        if (current != null && !digestSourcesAllowed(current.lines, current.brief, current.briefApps, allowedSource)) return null
+        snapshots += current?.let { digestRevision(it) }.orEmpty()
+    }
+    return LearnDigestTarget(kind, day, revision = digestRevision(snapshots))
+}
+
+private fun DigestPool?.refreshWeekForMonth(today: Long, month: Long): Long? = DigestPool.weekOf(today).takeIf { week ->
+    DigestPool.monthOfWeek(week) == month && this?.removedSpans(SpanKind.Week)?.contains(week) != true
+}
+
+/** Validate and apply on the learning serial dispatcher after the caller has obtained permission for this target. */
+internal fun LearnRunner.applyDigestTarget(
+    target: LearnDigestTarget,
+    generate: Boolean,
+    allowedSource: (String) -> Boolean = { true },
+): String {
+    if (!generate) {
+        val matching = digestTargets(target.kind, allowedSource) ?: return "storage_unavailable"
+        if (target !in matching) return "target_changed"
+        when (target.kind) {
+            LearnDigestKind.Day -> deleteDay(target.day)
+            LearnDigestKind.Week -> deleteSpan(SpanKind.Week, target.day)
+            LearnDigestKind.Month -> deleteSpan(SpanKind.Month, target.day)
+            LearnDigestKind.Note -> deleteNote(target.noteId ?: return "invalid_target")
+        }
+        return if (digestUnsaved) "storage_pending" else "deleted"
+    }
+
+    if (target.kind == LearnDigestKind.Note) return "invalid_target"
+    if (!on() || suspended() || !digest() || consent()?.covers(hooks.target()) != true) return "generation_blocked"
+    val now = clock()
+    if (!budgetLeft(now)) return "budget_exhausted"
+    val today = dayOf(now)
+    val pool = freshDigest() ?: return "storage_unavailable"
+    if (target != pool.generationTarget(target.kind, today) { eligible(it) && allowedSource(it) }) return "target_changed"
+    when (target.kind) {
+        LearnDigestKind.Day -> {
+            if (todayWanted == today || dayInFlight == today) return "already_queued"
+            if (pool.dayInput(today).none { eligible(it.packageName) }) return "nothing_to_generate"
+            digestToday(today)
+        }
+        LearnDigestKind.Week -> {
+            if (weekWanted == target.day || spanInFlight == (SpanKind.Week to target.day)) return "already_queued"
+            if (!pool.todayStale(today) && pool.spanInput(SpanKind.Week, target.day, withPartial = true).isEmpty()) return "nothing_to_generate"
+            digestWeek(today)
+        }
+        LearnDigestKind.Month -> {
+            if (monthWanted == target.day || spanInFlight == (SpanKind.Month to target.day)) return "already_queued"
+            val week = pool.refreshWeekForMonth(today, target.day)
+            val canRefreshWeek = week != null && (pool.todayStale(today) || pool.spanInput(SpanKind.Week, week, withPartial = true).isNotEmpty())
+            if (!canRefreshWeek && pool.spanInput(SpanKind.Month, target.day, withPartial = true).isEmpty()) return "nothing_to_generate"
+            digestMonth(today)
+        }
+        LearnDigestKind.Note -> return "invalid_target"
+    }
+    return "queued"
+}
+
 /**
  * 任务读存着的归纳用([NoticeSource.digests]):各天(各周、各月)的归纳,新的在前;每份只给依据的 App 档位都够格的句子,
  * 一句都给不出来的那份不列。条件和 [notices] 一样;存着的那份读不出来时为 null。在串行协程上调。
@@ -132,9 +269,9 @@ internal fun LearnRunner.dropDigest() {
     if (notesApp != null || dayInFlight != null || spanInFlight != null) stopRequest()
     digestPool = null
     digestUnsaved = false
-    todayWanted = false
-    weekWanted = false
-    monthWanted = false
+    todayWanted = null
+    weekWanted = null
+    monthWanted = null
     dayTries.clear()
     partialTries.clear()
     spanTries.clear()
@@ -172,9 +309,9 @@ internal fun LearnRunner.dayToDigest(now: Long): Pair<Long, Boolean>? {
     // 每次看有没有归纳要做,都先把到期的去掉:存着的归纳按期删,不靠有人打开页面或任务来读
     val pool = freshDigest() ?: return null
     val today = dayOf(now)
-    if (todayWanted) {
-        if (pool.dayInput(today).isNotEmpty()) return today to true
-        todayWanted = false
+    if (todayWanted != null) {
+        if (todayWanted == today && pool.dayInput(today).isNotEmpty()) return today to true
+        todayWanted = null
     }
     val j = journal
     pool.dueDay(today) { d ->
@@ -188,9 +325,9 @@ internal fun LearnRunner.dayToDigest(now: Long): Pair<Long, Boolean>? {
 internal fun LearnRunner.startOf(day: Long): Long = java.time.LocalDate.ofEpochDay(day).atStartOfDay(zone()).toInstant().toEpochMilli()
 
 /** 用户点了「归纳今天到现在的」:今天有分段归纳就做一份(标着是到现在为止的),过完这一天会重做完整的。 */
-internal fun LearnRunner.digestToday() {
+internal fun LearnRunner.digestToday(day: Long = dayOf(clock())) {
     if (!on() || suspended() || !digest()) return
-    todayWanted = true
+    todayWanted = day
     // 用户在看这一页:失败后停着的也不再停
     holdUntilMs = 0L
     if (host != null) evaluate()
@@ -200,7 +337,7 @@ internal fun LearnRunner.digestToday() {
 internal fun LearnRunner.deleteDay(day: Long) {
     loadedDigest() ?: return
     if (dayInFlight == day) stopRequest()
-    if (day == dayOf(clock())) todayWanted = false
+    if (todayWanted == day) todayWanted = null
     digestRemove(setOf(MARK_DAY + day))
 }
 
@@ -217,7 +354,7 @@ internal fun LearnRunner.sendDay(scope: CoroutineScope, day: Long, partial: Bool
         scope, "day digest", ProactiveCall.Day, pool,
         begin = {
             dayInFlight = day
-            if (partial) todayWanted = false
+            if (partial && todayWanted == day) todayWanted = null
         },
         request = { model, lang, z -> NoticeDay(model, lang).digest(input, z, appLabel) },
         apply = {
@@ -251,10 +388,10 @@ internal fun LearnRunner.spanToDigest(now: Long): Triple<SpanKind, Long, Boolean
         }
         return null
     }
-    if (weekWanted) {
+    if (weekWanted != null) {
         val week = DigestPool.weekOf(today)
-        if (pool.spanInput(SpanKind.Week, week, withPartial = true).isNotEmpty()) return Triple(SpanKind.Week, week, true)
-        weekWanted = false
+        if (weekWanted == week && pool.spanInput(SpanKind.Week, week, withPartial = true).isNotEmpty()) return Triple(SpanKind.Week, week, true)
+        weekWanted = null
     }
     auto(SpanKind.Week) {
         pool.dueWeek(
@@ -266,10 +403,10 @@ internal fun LearnRunner.spanToDigest(now: Long): Triple<SpanKind, Long, Boolean
             skip = { given(SpanKind.Week, it) },
         )
     }?.let { return Triple(SpanKind.Week, it, false) }
-    if (monthWanted) {
+    if (monthWanted != null) {
         val month = DigestPool.monthOf(today)
-        if (pool.spanInput(SpanKind.Month, month, withPartial = true).isNotEmpty()) return Triple(SpanKind.Month, month, true)
-        monthWanted = false
+        if (monthWanted == month && pool.spanInput(SpanKind.Month, month, withPartial = true).isNotEmpty()) return Triple(SpanKind.Month, month, true)
+        monthWanted = null
     }
     auto(SpanKind.Month) {
         pool.dueMonth(today, waitForWeek = { w, owed -> owed && !given(SpanKind.Week, w) }, skip = { given(SpanKind.Month, it) })
@@ -281,10 +418,10 @@ internal fun LearnRunner.spanToDigest(now: Long): Triple<SpanKind, Long, Boolean
  * 用户点了「归纳本周到现在的」:本周有当日归纳就做一份(标着是到现在为止的),过完这一周会重做完整的。
  * 今天又来了新句子的话,先把今天到现在的当日归纳重做一遍,再做这一周的。
  */
-internal fun LearnRunner.digestWeek() {
+internal fun LearnRunner.digestWeek(today: Long = dayOf(clock())) {
     if (!on() || suspended() || !digest()) return
-    if (loadedDigest()?.todayStale(dayOf(clock())) == true) todayWanted = true
-    weekWanted = true
+    if (loadedDigest()?.todayStale(today) == true) todayWanted = today
+    weekWanted = DigestPool.weekOf(today)
     holdUntilMs = 0L
     if (host != null) evaluate()
 }
@@ -293,14 +430,13 @@ internal fun LearnRunner.digestWeek() {
  * 用户点了「归纳本月到现在的」:先把今天、本周(它算在这个月里的话)到现在的做了,再做这个月的。
  * 本周的归纳被用户删掉了的话不顺带做回来(要的是这个月的,不是它);今天的同理(见 [DigestPool.todayStale])。
  */
-internal fun LearnRunner.digestMonth() {
+internal fun LearnRunner.digestMonth(today: Long = dayOf(clock())) {
     if (!on() || suspended() || !digest()) return
-    val today = dayOf(clock())
     val pool = loadedDigest()
-    if (pool?.todayStale(today) == true) todayWanted = true
-    val week = DigestPool.weekOf(today)
-    if (DigestPool.monthOfWeek(week) == DigestPool.monthOf(today) && pool?.removedSpans(SpanKind.Week)?.contains(week) != true) weekWanted = true
-    monthWanted = true
+    if (pool?.todayStale(today) == true) todayWanted = today
+    val month = DigestPool.monthOf(today)
+    pool.refreshWeekForMonth(today, month)?.let { weekWanted = it }
+    monthWanted = month
     holdUntilMs = 0L
     if (host != null) evaluate()
 }
@@ -310,9 +446,8 @@ internal fun LearnRunner.deleteSpan(kind: SpanKind, start: Long) {
     loadedDigest() ?: return
     if (spanInFlight == kind to start) stopRequest()
     // 刚点过「归纳到现在」还没做的:删了就不做了
-    val today = dayOf(clock())
-    if (kind == SpanKind.Week && start == DigestPool.weekOf(today)) weekWanted = false
-    if (kind == SpanKind.Month && start == DigestPool.monthOf(today)) monthWanted = false
+    if (kind == SpanKind.Week && weekWanted == start) weekWanted = null
+    if (kind == SpanKind.Month && monthWanted == start) monthWanted = null
     digestRemove(setOf((if (kind == SpanKind.Week) MARK_WEEK else MARK_MONTH) + start))
 }
 
@@ -330,7 +465,8 @@ internal fun LearnRunner.sendSpan(scope: CoroutineScope, kind: SpanKind, start: 
         scope, name, ProactiveCall.Span, pool,
         begin = {
             spanInFlight = kind to start
-            if (partial) { if (kind == SpanKind.Week) weekWanted = false else monthWanted = false }
+            if (partial && kind == SpanKind.Week && weekWanted == start) weekWanted = null
+            if (partial && kind == SpanKind.Month && monthWanted == start) monthWanted = null
         },
         request = { model, lang, _ -> NoticeSpan(model, lang).digest(kind, start, input, appLabel) },
         apply = {

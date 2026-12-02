@@ -54,8 +54,7 @@ class RecentPages(dir: File, private val limit: Int = LIMIT, private val clock: 
         val key = key(url)
         val rest = _entries.value.filter { key(it.url) != key }
         if (rest.size == _entries.value.size) return false
-        save(rest)
-        return true
+        return save(rest)
     }
 
     @Synchronized
@@ -78,12 +77,14 @@ class RecentPages(dir: File, private val limit: Int = LIMIT, private val clock: 
         }
     }
 
-    private fun save(list: List<RecentPage>) {
-        _entries.value = list
-        file.parentFile?.mkdirs()
-        val json = JsonArray(list.map { buildJsonObject { put("url", it.url); put("title", it.title); put("at", it.openedAtMs) } }).toString()
-        // 先写临时文件再改名,写到一半被杀不会留下半个文件
-        AtomicFiles.write(file, json, durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
+    private fun save(list: List<RecentPage>): Boolean {
+        return runCatching {
+            file.parentFile?.mkdirs()
+            val json = JsonArray(list.map { buildJsonObject { put("url", it.url); put("title", it.title); put("at", it.openedAtMs) } }).toString()
+            AtomicFiles.write(file, json, durable = false, move = AtomicFiles.Move.AtomicThenRename).also { saved ->
+                if (saved) _entries.value = list
+            }
+        }.getOrDefault(false)
     }
 
     companion object {

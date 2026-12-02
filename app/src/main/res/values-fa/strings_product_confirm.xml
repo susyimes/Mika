@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">به Mika اجازه می‌دهید فقط فایل صوتی ذخیره‌شدهٔ این تماس را از این گوشی حذف کند؟ این کار قابل بازگشت نیست.</string>
+    <string name="calls_transcript_share_with_mika">به Mika اجازه می‌دهید بخش درخواستی از متن پیاده‌شدهٔ این تماس را به مدل این گفت‌وگو بفرستد؟</string>
+    <string name="export_agent_destination">نسخه‌ای از «%1$s» با قالب %2$s در Downloads/Mika ذخیره شود؟</string>
+    <string name="export_agent_turn">فقط نوبت %1$d</string>
+    <string name="export_agent_includes_pii">ممکن است شماره‌های تلفن، نشانی‌های ایمیل و مسیرهای محلی در فایل خروجی گنجانده شوند.</string>
+    <string name="voicecall_agent_start_confirm">به Mika اجازه می‌دهید در این گفت‌وگو تماس صوتی برقرار کند و از میکروفون استفاده کند؟</string>
+    <string name="voicecall_agent_unmute_confirm">به Mika اجازه می‌دهید میکروفون این تماس را دوباره روشن کند؟</string>
+    <string name="voicecall_agent_speaker_confirm">به Mika اجازه می‌دهید صدای این تماس را از بلندگو پخش کند؟ ممکن است افراد نزدیک صدای تماس را بشنوند.</string>
+    <string name="voicecall_agent_retry_confirm">به Mika اجازه می‌دهید این تماس را دوباره برقرار کند و از میکروفون استفاده کند؟</string>
+</resources>

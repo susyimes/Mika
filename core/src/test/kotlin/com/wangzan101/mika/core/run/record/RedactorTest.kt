@@ -82,6 +82,22 @@ class RedactorTest {
         assertEquals("""{"ok":true}""", Redactor.result(miniAppTest, result).toString())
     }
 
+    @Test fun productOperationsKeepPrivateArgumentsAndReceiptsOutOfRunRecords() {
+        val read = verb("mika_product_read")
+        val change = verb("mika_product_change")
+        val arguments = """{"operation":"mika_teach_status","arguments":{"goal":"Private demonstration"}}"""
+        val result = Json.parseToJsonElement(
+            """{"ok":true,"status":"awaiting_user","approval_id":"pending","result":{"goal":"Private demonstration"}}""",
+        ).jsonObject
+        for (tool in listOf(read, change)) {
+            val redacted = Json.parseToJsonElement(Redactor.args(tool, arguments, secretField = false)).jsonObject
+            assertEquals("mika_teach_status", redacted["operation"]?.jsonPrimitive?.content)
+            assertEquals("***", redacted["arguments"]?.jsonPrimitive?.content)
+        }
+        assertEquals(setOf("ok"), Redactor.result(read, result, "mika_product_read").keys)
+        assertEquals(setOf("ok", "status", "approval_id"), Redactor.result(change, result, "mika_product_change").keys)
+    }
+
     private fun scriptCode(code: String): String {
         val args = """{"code":${kotlinx.serialization.json.JsonPrimitive(code)}}"""
         return Json.parseToJsonElement(Redactor.args(verb("web_script"), args, secretField = false)).jsonObject["code"]!!.jsonPrimitive.content

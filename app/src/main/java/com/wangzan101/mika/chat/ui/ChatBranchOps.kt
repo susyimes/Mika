@@ -10,8 +10,6 @@ import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.agent.QuoteMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import com.wangzan101.mika.core.agent.AttachedPage
 import com.wangzan101.mika.core.screen.user.UserScreenMessage
 
@@ -29,10 +27,9 @@ internal class ChatBranchOps(private val vm: ChatViewModel, private val session:
     private val io = vm.io
 
     /** 屏上这个对话此刻分不了支:还没存过、有任务在跑或排队、已删或正在删、输入框正忙。 */
-    private fun branchBlocked(): Boolean {
-        val id = _ui.value.conversationId ?: return true
-        return id in activeConversations.value || id in deleted.value || id in deleting || session.busy()
-    }
+    private fun branchBlocked(id: String? = _ui.value.conversationId): Boolean =
+        id == null || id in activeConversations.value || id in deleted.value || id in deleting ||
+            (id == _ui.value.conversationId && session.busy())
 
     /** 长按的消息 [key] 能「从这里分支」时返回轮次;菜单据此显示,[branchFrom] 用的是同一个判断。 */
     fun branchTurn(key: String): Int? = branchableTurn(_ui.value.exchanges, key, branchBlocked())
@@ -50,8 +47,18 @@ internal class ChatBranchOps(private val vm: ChatViewModel, private val session:
      * 返回新对话编号;[canBranchAt] 不成立(有任务在跑或排队、正在删、输入框正忙、轮次越界、这一轮还没结束)或复制失败时为 null。
      * 工作区复制的结果(超过上限等)放在 [branchCopy] 里,不当作失败。
      */
-    suspend fun branchFrom(throughTurn: Int): String? =
-        branchInto(throughTurn, afterTurn = true, allowed = ::canBranchAt)
+    suspend fun branchFrom(throughTurn: Int): String? {
+        val ui = _ui.value
+        return branchInto(ui.conversationId ?: return null, ui.exchanges, throughTurn, afterTurn = true, allowed = ::canBranchAt)
+    }
+
+    suspend fun branchSavedFrom(id: String, turn: Int, expectedRunId: String?): String? =
+        branchInto(id, savedSource(id), turn, afterTurn = true, allowed = ::canBranchAt, forAgent = true, expectedRunId = expectedRunId)
+
+    suspend fun branchSavedBefore(id: String, turn: Int, expectedRunId: String?): BranchRetry? =
+        branchBefore(id, savedSource(id), turn, forAgent = true, expectedRunId = expectedRunId)
+
+    private suspend fun savedSource(id: String): List<Exchange> = session.saved(withContext(io) { session.savedRecords(id) })
 
     /**
      * 从当前对话的第 [turn] 条用户消息「重新问」:复制这一轮之前的轮次,返回新对话编号和要预填的文字,不自动发送。
@@ -59,13 +66,20 @@ internal class ChatBranchOps(private val vm: ChatViewModel, private val session:
      * [canRetryAt] 不成立(同 [branchFrom],另加这一轮用户的话是空的)或复制失败时为 null。
      */
     suspend fun branchBefore(turn: Int): BranchRetry? {
-        val exchanges = _ui.value.exchanges
+        val ui = _ui.value
+        return branchBefore(ui.conversationId ?: return null, ui.exchanges, turn)
+    }
+
+    private suspend fun branchBefore(
+        sourceId: String, exchanges: List<Exchange>, turn: Int, forAgent: Boolean = false, expectedRunId: String? = null,
+    ): BranchRetry? {
         val raw = exchanges.getOrNull(turn)?.goal.orEmpty()
         fun attachmentPaths(text: String) = AttachmentLines.parse(QuoteMessage.words(AttachedPage.words(text))).files.map { it.first }
         val paths = attachmentPaths(raw).distinct()
         val historyPaths = exchanges.take(turn.coerceAtLeast(0)).flatMap { attachmentPaths(it.goal) }.filterNot { it in paths }.distinct()
         var copied = emptyList<RetryAttachmentResult>()
-        val targetId = branchInto(turn, afterTurn = false, allowed = ::canRetryAt, retryPaths = paths + historyPaths) { copied = it } ?: return null
+        val targetId = branchInto(sourceId, exchanges, turn, afterTurn = false, allowed = ::canRetryAt,
+            forAgent = forAgent, expectedRunId = expectedRunId, retryPaths = paths + historyPaths) { copied = it } ?: return null
         val restored = copied.take(paths.size).filter { it.status == RetryAttachmentStatus.COPIED && it.sizeBytes != null }
         val attachments = restored.map {
             PendingAttachment("workspace:$targetId:${it.path}", it.path.substringAfterLast('/'), it.sizeBytes!!,
@@ -90,19 +104,20 @@ internal class ChatBranchOps(private val vm: ChatViewModel, private val session:
      * 标题加后缀、写分支来源,再复制工作区 inbox/,然后切到新对话。返回新对话编号;不允许或复制失败为 null,不切走。
      */
     private suspend fun branchInto(
-        turn: Int, afterTurn: Boolean, allowed: (List<Exchange>, Int, Boolean) -> Boolean,
+        sourceId: String, exchanges: List<Exchange>, turn: Int, afterTurn: Boolean, allowed: (List<Exchange>, Int, Boolean) -> Boolean,
+        forAgent: Boolean = false, expectedRunId: String? = null,
         retryPaths: List<String>? = null, onRetryCopied: (List<RetryAttachmentResult>) -> Unit = {},
     ): String? {
-        _branchCopy.value = null
-        val ui = _ui.value
-        val sourceId = ui.conversationId ?: return null
-        if (!allowed(ui.exchanges, turn, branchBlocked())) return null
+        if (!forAgent) _branchCopy.value = null
+        if (!allowed(exchanges, turn, branchBlocked(sourceId))) return null
         val targetId = store.newConversation()
         val base = withContext(io) { store.title(sourceId) }?.takeIf { it.isNotBlank() }
-            ?: ChatCopy.title(ui.exchanges).ifBlank { tr(R.string.chat_new) }
+            ?: ChatCopy.title(exchanges).ifBlank { tr(R.string.chat_new) }
         val origin = BranchOrigin(sourceId, turn, afterTurn, at = clock())
+        if (branchBlocked(sourceId)) return null
         val created = withContext(io) {
-            if (afterTurn) store.branch(sourceId, targetId, turn, branchTitle(base), origin)
+            if (forAgent) store.branchForAgent(sourceId, targetId, origin, branchTitle(base), expectedRunId)
+            else if (afterTurn) store.branch(sourceId, targetId, turn, branchTitle(base), origin)
             else store.branchBefore(sourceId, targetId, turn, branchTitle(base), origin)
         }
         if (!created) return null
@@ -113,9 +128,10 @@ internal class ChatBranchOps(private val vm: ChatViewModel, private val session:
             } catch (e: CancellationException) { throw e } catch (e: Exception) { failed }
             onRetryCopied(if (results.map { it.path } == retryPaths) results else failed)
         } else {
-            _branchCopy.value = try { branchWorkspace?.copyInbox(sourceId, targetId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            val copied = try { branchWorkspace?.copyInbox(sourceId, targetId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (!forAgent) _branchCopy.value = copied
         }
-        if (_ui.value.conversationId == sourceId && !branchBlocked()) vm.chats.openConversation(targetId)
+        if (!forAgent && _ui.value.conversationId == sourceId && !branchBlocked(sourceId)) vm.chats.openConversation(targetId)
         return targetId
     }
 }

@@ -41,6 +41,8 @@ internal object SettingsSearchIndex {
         modelRoute("voice_tts", SettingsModelRoute.Voice, R.string.voice_hub_tts, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("call_mode", SettingsModelRoute.CallMode, R.string.voice_hub_call_mode, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("voice_services", SettingsModelRoute.VoiceServices, R.string.voice_hub_services, listOf(MODEL, R.string.voice_hub_group)),
+        modelRoute("voice_catalog", SettingsModelRoute.VoiceCatalog, R.string.voice_catalog_title, listOf(MODEL, R.string.voice_hub_group)),
+        modelRoute("voice_packs", SettingsModelRoute.VoicePacks, R.string.voice_packs_title, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("image_model", SettingsModelRoute.Image, R.string.role_image),
         modelRoute("video_model", SettingsModelRoute.Video, R.string.role_video),
 
@@ -65,6 +67,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("voicecall_settings", SettingsDestination.VoiceCallSettings, R.string.voicecall_settings, listOf(CAPABILITIES), SettingsRequirement.VoiceCallSettings),
         SettingsSearchEntry("wechat", Page(SettingsPage.Wechat), R.string.wechat_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("proactive", Page(SettingsPage.Proactive), R.string.proactive_title, listOf(CAPABILITIES)),
+        SettingsSearchEntry("proactive_learn", SettingsDestination.ProactiveLearn, R.string.proactive_learn_title, listOf(CAPABILITIES, R.string.proactive_title)),
         SettingsSearchEntry("personal", SettingsDestination.Personal, R.string.drawer_personal, listOf(CAPABILITIES), SettingsRequirement.PersonalStart),
 
         SettingsSearchEntry("during_work", Page(SettingsPage.DuringWork), R.string.settings_during_work, listOf(PREFERENCES)),
@@ -127,6 +130,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("workflows", Page(SettingsPage.Workflows), R.string.workflows_title, listOf(DATA, R.string.recommendations_title)),
         SettingsSearchEntry("app_access", Page(SettingsPage.AppAccess), R.string.appaccess_title, listOf(DATA)),
         SettingsSearchEntry("sms_login", Page(SettingsPage.SmsLogin), R.string.sms_login_title, listOf(DATA)),
+        pageItem(SettingsPage.Home, SettingsFocusKey.RUN_SCREENSHOTS, R.string.settings_keep_run_screens, listOf(DATA)),
 
         SettingsSearchEntry("advanced", Page(SettingsPage.Advanced), ADVANCED),
         SettingsSearchEntry("computer_access", Page(SettingsPage.ComputerAccess), R.string.mcp_title, listOf(ADVANCED, R.string.settings_extensions)),

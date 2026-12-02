@@ -48,6 +48,9 @@ import com.wangzan101.mika.i18n.UiText
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.memory.AppLearningActions
 import com.wangzan101.mika.memory.MemoryRuntime
+import com.wangzan101.mika.memory.PeriodicLearning
+import com.wangzan101.mika.memory.DreamRuntime
+import com.wangzan101.mika.core.house.CoreFiles
 import com.wangzan101.mika.record.DetailedTraces
 import com.wangzan101.mika.knowledge.FileRouteStore
 import com.wangzan101.mika.settings.ApprovalControl
@@ -218,6 +221,13 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
 
     /** 记忆、个人技能、开关与结果卡片提示。 */
     override val memory: MemoryRuntime by lazy { MemoryRuntime(this) }
+    internal val periodicLearning by lazy { PeriodicLearning(this) }
+    internal val coreFiles by lazy { CoreFiles(java.io.File(filesDir, "agent-house/core")) }
+    internal val dream by lazy { DreamRuntime(this) }
+
+    internal fun coreGuidance(): String? = runCatching {
+        coreFiles.guidance(includeMemory = memory.settings().switches.value.useMemory)
+    }.getOrNull()?.takeIf(String::isNotBlank)
 
     /** 本机的 token 用量账本:经模型配置建出的每个模型的每次调用都记在这里。 */
     val usage: UsageLedger by lazy { UsageLedger(java.io.File(filesDir, "usage-v1.json")) }
@@ -444,6 +454,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
 
     /** 自身操作的进程内 UI 请求(开 Mika 的页/文件);任务服务发,MainActivity 处理。 */
     val selfUi = com.wangzan101.mika.self.SelfUi()
+    internal val productApprovals = com.wangzan101.mika.agent.MikaProductApprovals(scope)
 
     /** 更新镜像:用户可增删改排序;检查更新和下载都按它走,官方 GitHub 始终兜底。 */
     val updateMirrors: com.wangzan101.mika.about.UpdateMirrorStore by lazy {
@@ -755,6 +766,8 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         // 用户点了「完全退出」:进程可能被无障碍服务重新拉起。胶囊照样接线(开关按退出算关着,见 CapsuleController),
         // 但运行环境准备和没结束的运行的善后先不做,免得刚退出就冒出一条通知;用户下次打开 Mika 时补上(见 [resumeAfterQuit])。
         val quit = flags.quitRequested()
+        periodicLearning.observeSettings(scope)
+        dream.observeSettings(scope)
         // 设置 › 网络代理:Mika 自己的连接从第一个请求起就按它走;SOCKS 代理的账号密码经全进程的认证器给
         com.wangzan101.mika.settings.NetProxyStore.get(this)
         com.wangzan101.mika.core.net.NetProxy.shared.installSocksAuth()

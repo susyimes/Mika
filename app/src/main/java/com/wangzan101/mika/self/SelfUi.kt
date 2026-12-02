@@ -20,6 +20,9 @@ data class SelfUiRequest(
     val show: Boolean = true,
     val note: String? = null,
     val atMs: Long = System.currentTimeMillis(),
+    val miniAppId: String? = null,
+    val settingsSection: String? = null,
+    val settingsTargetId: String? = null,
 )
 
 /**
@@ -39,9 +42,15 @@ class SelfUi {
         newTab: Boolean = false,
         show: Boolean = true,
         note: String? = null,
+        miniAppId: String? = null,
+        settingsSection: String? = null,
+        settingsTargetId: String? = null,
     ): Long {
         val id = serial.incrementAndGet()
-        _request.value = SelfUiRequest(id, screen, file, url, loginHost, newTab, show, note)
+        _request.value = SelfUiRequest(
+            id, screen, file, url, loginHost, newTab, show, note,
+            miniAppId = miniAppId, settingsSection = settingsSection, settingsTargetId = settingsTargetId,
+        )
         return id
     }
 

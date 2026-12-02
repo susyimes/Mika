@@ -84,7 +84,9 @@ class MiniAppImportActivity : ComponentActivity() {
 
         /** 打开导入页看应用内放下的包（[MiniAppTransfer.handoff] 给的钥匙）。 */
         fun openHanded(context: Context, key: String) {
-            context.startActivity(Intent(context, MiniAppImportActivity::class.java).putExtra(EXTRA_HANDOFF, key))
+            val intent = Intent(context, MiniAppImportActivity::class.java).putExtra(EXTRA_HANDOFF, key)
+            if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
         }
 
         /** 打开导入页看用户选的文件 [uri]（列表页「导入」）。 */

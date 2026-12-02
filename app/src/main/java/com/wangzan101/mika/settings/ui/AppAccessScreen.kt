@@ -57,7 +57,12 @@ internal fun classifierLanguage(locale: java.util.Locale): String = when {
 }
 
 @Composable
-fun AppAccessScreen(onBack: () -> Unit, classifyApps: Boolean = true) {
+fun AppAccessScreen(
+    onBack: () -> Unit,
+    classifyApps: Boolean = true,
+    requestedQuery: String? = null,
+    onQueryOpened: () -> Unit = {},
+) {
     val app = LocalContext.current.applicationContext as MikaApp
     val store = app.appAccess
     val state by store.state.collectAsState()
@@ -71,6 +76,12 @@ fun AppAccessScreen(onBack: () -> Unit, classifyApps: Boolean = true) {
     var recommending by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
     DisposableEffect(store) { val protection = store.protectUi(); onDispose { protection.close() } }
+    LaunchedEffect(requestedQuery) {
+        if (requestedQuery != null) {
+            search = requestedQuery
+            onQueryOpened()
+        }
+    }
 
     // 推荐只含还在允许范围内的金融应用:已经禁用的不再重复出现。
     val recommended = apps.filter { (pkg, _) ->

@@ -3,6 +3,8 @@ package com.wangzan101.mika.export
 import android.content.Context
 import android.net.Uri
 import com.wangzan101.mika.BuildConfig
+import com.wangzan101.mika.cap.sandbox.ShareExporter
+import com.wangzan101.mika.chat.SharedFile
 import com.wangzan101.mika.core.export.DirectoryExportSink
 import com.wangzan101.mika.core.export.ExportAssetReader
 import com.wangzan101.mika.core.export.ExportBlock
@@ -95,6 +97,25 @@ class ExportRuntime(private val context: Context) {
         formatId: String,
         onProgress: (ExportProgress) -> Unit,
     ): ExportPreview = processor.preview(source, source, title, selection, content, presentation, formatId, onProgress)
+
+    /** Agent export saves to Mika's Downloads collection after the user confirms that destination. */
+    internal suspend fun exportToDownloads(
+        source: ConversationExportSource,
+        title: String,
+        selection: ExportSelection,
+        content: ExportContent,
+        formatId: String,
+    ): Pair<ExportOutcome, SharedFile> {
+        val format = processor.formats().first { it.id == formatId }
+        val bundle = content.includeAttachments || content.includeScreens
+        val extension = if (bundle) "zip" else format.extension
+        val filename = "Mika-chat-${selection.conversationId.take(12)}.$extension"
+        var saved: SharedFile? = null
+        val result = processor.export(source, source, title, selection, content, ExportPresentation(), formatId, bundle) { file, _ ->
+            file.inputStream().use { saved = ShareExporter(context).exportGenerated(it, filename) }
+        }
+        return result to checkNotNull(saved)
+    }
 
     private suspend fun copyToDestination(file: File, destination: Uri, progress: (Long) -> Unit) {
         currentCoroutineContext().ensureActive()

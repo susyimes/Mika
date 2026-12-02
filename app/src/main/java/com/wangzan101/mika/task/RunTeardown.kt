@@ -2,6 +2,7 @@ package com.wangzan101.mika.task
 
 import android.util.Log
 import com.wangzan101.mika.BuildConfig
+import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.task.ConfirmationNotifier
 import com.wangzan101.mika.core.agent.AgentLoop
@@ -24,8 +25,10 @@ import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.proactive.NoticeRuns
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.learn.replay.RouteRecorder
+import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.learn.skills.SkillDrafter
+import com.wangzan101.mika.core.learn.skills.PeriodicSkillReview
 import com.wangzan101.mika.core.tool.ToolDispatcher
 import com.wangzan101.mika.core.tool.ToolIndex
 import com.wangzan101.mika.memory.MemoryRuntime
@@ -138,6 +141,8 @@ internal class RunTeardown(
         rememberTask()
         val k = kit() ?: return
         val runId = state._runId.value
+        val noticeInContext = noticeTainted() || k.agent.carriedObserved
+        var learnedEvents = emptyList<RunEvent>()
         val learning = RunLearning(
             k.switches, k.memory, memoryRuntime.skills(), k.catalog,
             extractor = k.memory?.let { MemoryExtractor(k.light ?: k.model) },
@@ -152,12 +157,28 @@ internal class RunTeardown(
         val notes = learning.learn(RunAftermath(
             conversationId, runId, k.agent.taskText ?: goal, end, k.utterances.takeIf { k.memory != null }?.all.orEmpty(), k.dispatcher.savedChanges, k.agent.usedMemoryIds,
             k.dispatcher.definitions().map { it.name }.toSet(), k.dispatcher.index,
-            events = { withContext(Dispatchers.IO) { runId?.let { k.runStore?.events(it) }.orEmpty() } },
+            events = { withContext(Dispatchers.IO) { runId?.let { k.runStore?.events(it) }.orEmpty() }.also { learnedEvents = it } },
             origin = provenance().origin,
             knowledge = k.knowledge,
             outcome = outcome ?: RunOutcome.Unknown,
-            noticeTainted = noticeTainted() || k.agent.carriedObserved,
+            noticeTainted = noticeInContext,
         ))
+        val route = snapshot()?.learningRoute
+        if (runId != null && route != null && end is TaskState.Succeeded && outcome != null &&
+            k.switches.learnSkills && provenance().origin == RunOrigin.Ui &&
+            !noticeInContext && end.unconfirmed.isEmpty() && LearnGate.done(end, outcome) &&
+            notes.skillNotes.none { it.draftId != null }
+        ) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val summary = k.runStore?.summary(runId) ?: return@runCatching
+                    val completedAt = summary.endedAtMs ?: return@runCatching
+                    if (PeriodicSkillReview.draftInput(summary, learnedEvents, k.dispatcher.index, k.catalog) != null) {
+                        (service.application as MikaApp).periodicLearning.offer(conversationId, runId, route, completedAt)
+                    }
+                }.onFailure { Log.w(TAG, "could not queue a periodic skill review", it) }
+            }
+        }
         if (runId == null || notes.memoryNotes.isEmpty() && notes.usedMemory.isEmpty() && notes.skillNotes.isEmpty()) return
         memoryRuntime.publish(notes)
         withContext(Dispatchers.IO) {

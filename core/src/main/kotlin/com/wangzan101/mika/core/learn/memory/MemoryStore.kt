@@ -22,6 +22,8 @@ interface MemoryPersistence {
 /** [code]:`sensitive`|`too_long`|`memory_full`|`not_found`|`duplicate_id`|`unavailable`(记忆文件暂时读不出)。 */
 class MemoryRejected(val code: String) : Exception(code)
 
+enum class MemoryReview { Approved, Reverted, Forgotten, NotPending, Changed, Unavailable }
+
 /**
  * 记忆的唯一写入口。所有写方法共用一把锁:并行任务的写入串行化。
  * 写入前过 [SensitiveFilter];每次变更整份落盘;撤销令牌只在内存里保留最近 [UNDO_KEEP] 个。
@@ -148,6 +150,23 @@ class MemoryStore(
         commit(cur.map { if (it.id == id) it.copy(status = MemoryStatus.active) else it })
         true
     }
+
+    /** Both the settings page and authorized tools review the same pending record. */
+    fun reviewPending(id: String, approve: Boolean, expected: MemoryItem? = null): MemoryReview = synchronized(lock) {
+        if (!reloadIfNeeded()) return MemoryReview.Unavailable
+        val item = _items.value.singleOrNull { it.id == id && it.status == MemoryStatus.pending }
+            ?: return MemoryReview.NotPending
+        if (expected != null && item != expected) return MemoryReview.Changed
+        when {
+            approve -> if (this.approve(id)) MemoryReview.Approved else MemoryReview.NotPending
+            !item.replaces.isNullOrBlank() ->
+                if (revertPending(id)) MemoryReview.Reverted else MemoryReview.NotPending
+            forget(id).isSuccess -> MemoryReview.Forgotten
+            else -> MemoryReview.NotPending
+        }
+    }
+
+    fun hasUndo(token: String): Boolean = synchronized(lock) { token in undos }
 
     /**
      * 用户拒绝一条待批准的修改:把内容恢复成 [MemoryItem.replaces] 里那份并保持生效,而不是删掉整条。

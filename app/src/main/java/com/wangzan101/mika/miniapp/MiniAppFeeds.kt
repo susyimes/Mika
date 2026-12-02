@@ -17,8 +17,11 @@ import java.util.UUID
  */
 object MiniAppFeeds {
     /** 开启 [appId] 的数据来源 [feedId]；[apps] 是通知类绑定的应用包名（别的种类照存，不用）。 */
-    @Synchronized fun enable(context: Context, appId: String, feedId: String, apps: List<String>): Result<Unit> =
-        try { switch(context).enable(appId, feedId, apps) } finally { NoticeFeedListener.sync(context) }
+    @Synchronized fun enable(
+        context: Context, appId: String, feedId: String, apps: List<String>, allowNotification: Boolean = true,
+    ): Result<Unit> = try {
+        switch(context).enable(appId, feedId, apps, allowNotification)
+    } finally { NoticeFeedListener.sync(context) }
 
     /** 关掉一条数据来源：撤掉它的计划，绑定的应用留着，下次开还在。 */
     @Synchronized fun disable(context: Context, appId: String, feedId: String) =
@@ -63,13 +66,17 @@ internal class FeedSwitch(
     private val zone: ZoneId,
     private val newId: () -> String,
 ) {
-    fun enable(appId: String, feedId: String, apps: List<String>): Result<Unit> = runCatching {
+    fun enable(appId: String, feedId: String, apps: List<String>, allowNotification: Boolean = true): Result<Unit> = runCatching {
         val entry = store.entry(appId) ?: throw NoSuchElementException("no mini app $appId")
-        val feed = store.manifest(appId).feeds.firstOrNull { it.id == feedId }
+        val feed = store.manifest(appId, entry.version).feeds.firstOrNull { it.id == feedId }
             ?: throw IllegalArgumentException("mini app $appId has no feed $feedId")
         val old = entry.feeds[feedId] ?: FeedState()
         if (feed.on.notification != null) {
-            store.update(appId) { e -> e.copy(feeds = e.feeds + (feedId to old.copy(enabled = true, apps = apps))) }
+            require(allowNotification) { "notification feed requires owner consent" }
+            store.update(appId) { e ->
+                check(e.version == entry.version) { "mini app version changed" }
+                e.copy(feeds = e.feeds + (feedId to old.copy(enabled = true, apps = apps)))
+            }
             return@runCatching
         }
         val thread = conversationFor(appId) ?: throw NoSuchElementException("no mini app $appId")
@@ -77,7 +84,10 @@ internal class FeedSwitch(
         // 先排上新的再改登记：中途失败时最多多一条计划（删除小应用时按 miniappId 也会扫掉），不会登记了却没排上
         schedule(plan)
         try {
-            store.update(appId) { e -> e.copy(feeds = e.feeds + (feedId to old.copy(enabled = true, apps = apps, triggerId = plan.id))) }
+            store.update(appId) { e ->
+                check(e.version == entry.version) { "mini app version changed" }
+                e.copy(feeds = e.feeds + (feedId to old.copy(enabled = true, apps = apps, triggerId = plan.id)))
+            }
         } catch (e: Exception) {
             runCatching { unschedule(plan.id) }
             throw e
@@ -116,7 +126,7 @@ internal class FeedSwitch(
         return entry.feeds.filterValues { it.enabled }.mapNotNull { (feedId, state) ->
             disable(appId, feedId)
             if (feedId !in declared) return@mapNotNull null
-            feedId.takeIf { enable(appId, feedId, state.apps).isFailure }
+            feedId.takeIf { enable(appId, feedId, state.apps, allowNotification = state.triggerId == null).isFailure }
         }
     }
 

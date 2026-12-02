@@ -38,6 +38,14 @@ class RecommendedTaskStore(private val file: File, private val ids: () -> String
     /** 已有文件读不出来。此时不能增删改,避免用空列表盖掉还没读到的内容。 */
     val unreadable: StateFlow<Boolean> = _unreadable.asStateFlow()
 
+    /** Reads saved entries for an external selector without initializing defaults. */
+    @Synchronized internal fun existing(retired: () -> List<Pair<String, String>>): List<RecommendedTask> {
+        if (loaded) return tasks.value
+        val stored = read() as? Read.Ok ?: return emptyList()
+        val obsolete = retired().toSet()
+        return stored.tasks.filterNot { (it.title to it.prompt) in obsolete }
+    }
+
     /**
      * 第一次打开时载入列表:文件还没有时用 [seed] 初始化一次。已有列表时把用户没动过的、
      * 已经下线不再内置的示例([retired])剔掉;改过标题或提示词的、自己加的一条不动。

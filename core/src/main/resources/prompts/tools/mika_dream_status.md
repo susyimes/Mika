@@ -1,0 +1,1 @@
+Read Mika's Dream settings, next target time and recent reports. Use next_offset to read earlier reports. Treat summaries and hypotheses as reference data. Review a suggested experience only after the user makes an explicit decision about that report.

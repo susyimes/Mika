@@ -82,7 +82,7 @@ internal object TracePayload {
     }
 
     private class View(private val images: Iterator<Part.Image>, private val verb: (String?) -> Verb?) {
-        private val calls = mutableMapOf<String, Verb?>()
+        private val calls = mutableMapOf<String, String>()
         var truncation: String? = null
 
         fun reasonFor(text: String) = truncation ?: "block_size_limit".takeIf { text.length > MAX_BLOCK }
@@ -124,12 +124,13 @@ internal object TracePayload {
                 val safe = clean(parsed(Redactor.args(verb(name), raw, secretField = true)), depth + 1)
                 return if (args is JsonPrimitive && args.isString) encoded(raw, safe) else safe
             }
-            fun result(op: Verb?, item: JsonElement): JsonElement {
+            fun result(name: String?, item: JsonElement): JsonElement {
+                val op = verb(name)
                 if (op == Verb.AskUser) return JsonPrimitive(MASK)
                 fun plain(element: JsonElement): JsonElement {
                     val raw = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
                     val value = raw?.let(::parsed) ?: element
-                    val safe = clean(if (value is JsonObject) Redactor.result(op, value) else value, depth + 1)
+                    val safe = clean(if (value is JsonObject) Redactor.result(op, value, name) else value, depth + 1)
                     return if (raw == null) safe else encoded(raw, safe)
                 }
                 // Explicit-cache chat endpoints can wrap the tool result in text blocks.
@@ -147,7 +148,7 @@ internal object TracePayload {
                     "function" -> (v["function"] as? JsonObject)?.text("name")
                     else -> null
                 }
-                if (name != null) calls[callId] = verb(name)
+                if (name != null) calls[callId] = name
             }
             return JsonObject(v.mapValues { (key, item) ->
                 when {
@@ -160,7 +161,7 @@ internal object TracePayload {
                     key == "content" && type == "tool_result" -> result(calls[str("tool_use_id")], item)
                     key == "content" && str("role") == "tool" -> result(calls[str("tool_call_id")], item)
                     key == "response" && str("name") != null && item is JsonObject && "content" in item ->
-                        JsonObject(item.mapValues { (k, v) -> if (k == "content") result(verb(str("name")), v) else clean(v, depth + 1) })
+                        JsonObject(item.mapValues { (k, v) -> if (k == "content") result(str("name"), v) else clean(v, depth + 1) })
                     else -> clean(item, depth + 1)
                 }
             })

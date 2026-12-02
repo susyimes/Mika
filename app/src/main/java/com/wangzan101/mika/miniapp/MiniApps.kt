@@ -154,9 +154,8 @@ class MiniApps private constructor(context: Context) {
             unpin = {
                 val flags = FeatureFlags.get(app)
                 val canTalk = (app as? MikaApp)?.speech?.choice?.value?.let { it != SpeechChoice.Off } ?: false
-                val slots = flags.capsuleSlots()
-                val next = CapsuleLauncher.unpin(slots, id, canTalk)
-                if (next != slots) flags.setCapsuleSlots(next)
+                val result = flags.updateCapsuleSlots { slots -> CapsuleLauncher.unpin(slots, id, canTalk) }
+                check(result != FeatureFlags.CapsuleSlotsChange.Failed) { "Cannot save capsule shortcuts" }
             },
             deleteStore = { store.delete(id) },
         )?.let { Log.w(TAG, "unpin $id from the capsule", it) }

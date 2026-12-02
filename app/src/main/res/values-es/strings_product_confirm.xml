@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recording_delete_by_mika">¿Permitir que Mika elimine del teléfono solo el audio guardado de esta llamada? Esta acción no se puede deshacer.</string>
+    <string name="calls_transcript_share_with_mika">¿Permitir que Mika envíe la parte solicitada de esta transcripción al modelo de la conversación?</string>
+    <string name="export_agent_destination">¿Guardar una exportación de «%1$s» en formato %2$s en Downloads/Mika?</string>
+    <string name="export_agent_turn">Solo el turno %1$d</string>
+    <string name="export_agent_includes_pii">La exportación puede incluir números de teléfono, direcciones de correo electrónico y rutas locales.</string>
+    <string name="voicecall_agent_start_confirm">¿Permitir que Mika inicie una llamada de voz y use el micrófono en esta conversación?</string>
+    <string name="voicecall_agent_unmute_confirm">¿Permitir que Mika vuelva a activar el micrófono en esta llamada?</string>
+    <string name="voicecall_agent_speaker_confirm">¿Permitir que Mika reproduzca esta llamada por el altavoz? Las personas cercanas podrían oírla.</string>
+    <string name="voicecall_agent_retry_confirm">¿Permitir que Mika vuelva a conectar esta llamada y use el micrófono?</string>
+</resources>
