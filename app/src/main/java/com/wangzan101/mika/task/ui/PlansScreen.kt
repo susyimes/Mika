@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -66,7 +67,15 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.wangzan101.mika.chat.ui.draft
 import com.wangzan101.mika.settings.ui.models.refresh
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+private data class PlanPageData(
+    val snapshot: TriggerSnapshot,
+    val miniAppNames: Map<String, String>,
+    val feedTitles: Map<String, String>,
+)
 
 /**
  * 已保存的定时任务:分「进行中」「已停用」两段,每条三行(做什么、什么时候与下次、上次结果),右边开关。
@@ -81,7 +90,14 @@ fun PlansScreen(
     onOpenConversation: (String) -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    var snapshot by remember { mutableStateOf(TriggerRuntime.snapshot(context)) }
+    val appContext = context.applicationContext
+    var revision by remember { mutableIntStateOf(0) }
+    val pageData by produceState<PlanPageData?>(null, appContext, revision) {
+        value = withContext(Dispatchers.IO) {
+            val snapshot = TriggerRuntime.snapshot(appContext)
+            PlanPageData(snapshot, miniAppNames(appContext, snapshot.triggers), feedPlanTitles(appContext, snapshot.triggers))
+        }
+    }
     var creating by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<TriggerDefinition?>(null) }
     var copying by remember { mutableStateOf<TriggerDefinition?>(null) }
@@ -95,35 +111,37 @@ fun PlansScreen(
     }
     // 从系统设置回来时重读:刚开了权限,提示就该消失
     var exact by remember { mutableStateOf(TriggerRuntime.canScheduleExactly(context)) }
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(context) {
         exact = TriggerRuntime.canScheduleExactly(context)
-        snapshot = TriggerRuntime.snapshot(context)
+        if (pageData != null) revision++
         onPauseOrDispose {}
     }
-    fun refresh() { snapshot = TriggerRuntime.snapshot(context) }
     // 计划的结果由任务服务在后台写回,列表不会自己知道:有计划的结果还没定下来(「执行中」「结果待确认」)时隔一会儿重读,
     // 定下来(比如小应用关着时一开始就失败、判完结局送达)就换成结果,不用退出再进
-    LaunchedEffect(Unit) {
+    LaunchedEffect(appContext) {
         val runs = PlanRunsInFlight()
         while (true) {
             delay(PLAN_POLL_MS)
-            if (runs.check(snapshot, System.currentTimeMillis())) refresh()
+            val current = pageData?.snapshot ?: continue
+            if (runs.check(current, System.currentTimeMillis())) revision++
         }
     }
     fun act(block: () -> Unit = {}): Boolean =
-        runCatching { block(); refresh(); error = null }
+        runCatching { block(); revision++; error = null }
             .onFailure { error = it.message ?: tr(R.string.op_failed) }
             .isSuccess
 
     // 运行中:开着的。已完成:单次计划(没有间隔、没有日历时间)关着且时刻已过——到点跑完后调度器会把它关掉。
     // 已停止:其余关着的,包括用户手动暂停、还没到点的单次计划(它还能再打开)。
+    val loaded = pageData?.snapshot
     val nowMs = System.currentTimeMillis()
-    val sorted = snapshot.triggers.sortedBy { it.nextAtMs }
+    val sorted = remember(loaded) { loaded?.triggers.orEmpty().sortedBy { it.nextAtMs } }
+    val windowsByPlan = remember(loaded) { loaded?.windows.orEmpty().groupBy { it.triggerId } }
     val running = sorted.filter { it.enabled }
     val completed = sorted.filter { !it.enabled && it.intervalMs == null && it.calendarTime == null && it.nextAtMs <= nowMs }
     val stopped = sorted.filter { !it.enabled && it !in completed }
-    LaunchedEffect(initialPlanId) {
-        if (initialPlanId != null) {
+    LaunchedEffect(initialPlanId, loaded) {
+        if (initialPlanId != null && loaded != null) {
             sorted.firstOrNull { it.id == initialPlanId }?.let { plan ->
                 segment = when (plan) {
                     in running -> 0
@@ -141,8 +159,8 @@ fun PlansScreen(
         else -> stopped
     }
     // 小应用数据来源的计划标「属于 <名字>」:名字按 miniappId 现查(改名后也对),查不到用 id
-    val miniAppNames = remember(snapshot) { miniAppNames(context, snapshot.triggers) }
-    val feedTitles = remember(snapshot) { feedPlanTitles(context, snapshot.triggers) }
+    val miniAppNames = pageData?.miniAppNames.orEmpty()
+    val feedTitles = pageData?.feedTitles.orEmpty()
 
     SubPage(
         tr(R.string.drawer_plans), onBack,
@@ -158,6 +176,10 @@ fun PlansScreen(
                 tone = TileTone.Warn,
             ) { MikaButton(tr(R.string.turn_on_go), { act { context.startActivity(TriggerRuntime.exactAlarmSettings(context)) } }, kind = ButtonKind.Primary, size = ButtonSize.Small) }
         }
+        if (loaded == null) {
+            EmptyNote(tr(R.string.loading))
+            return@SubPage
+        }
         SegmentedControl(
             listOf(
                 tr(R.string.plans_running_n, running.size),
@@ -172,7 +194,7 @@ fun PlansScreen(
             GroupLabel("")
             EmptyNote(
                 when {
-                    snapshot.triggers.isEmpty() -> tr(R.string.plans_empty)
+                    loaded.triggers.isEmpty() -> tr(R.string.plans_empty)
                     segment == 0 -> tr(R.string.plans_none_running)
                     segment == 2 -> tr(R.string.plans_none_completed)
                     else -> tr(R.string.plans_none_stopped)
@@ -182,11 +204,12 @@ fun PlansScreen(
             GroupLabel(trPlural(R.plurals.settings_count_tasks, shown.size))
             GroupCard {
                 shown.forEachIndexed { i, plan ->
-                    val last = snapshot.windows.filter { it.triggerId == plan.id }.maxByOrNull { it.dueAtMs }
+                    val windows = windowsByPlan[plan.id].orEmpty()
+                    val last = windows.maxByOrNull { it.dueAtMs }
                     // Completed one-shots (segment == 2) shouldn't be re-enabled via toggle: their
                     // nextAtMs is in the past, and enabling them would immediately misfire or be a
                     // no-op. The user should use "Copy as new plan" to reschedule instead.
-                    val canToggleHere = segment != 2 && plan.canToggle(snapshot.windows)
+                    val canToggleHere = segment != 2 && plan.canToggle(windows)
                     PlanRow(plan, feedTitles[plan.id] ?: plan.reminderText ?: plan.goal, last, first = i == 0, canToggle = canToggleHere,
                         miniApp = plan.miniappId?.let { miniAppNames[it] ?: it },
                         onClick = { acting = plan }, onToggle = { on -> act { TriggerRuntime.setEnabled(context, plan.id, on) } })
@@ -230,8 +253,8 @@ fun PlansScreen(
         )
     }
 
-    viewingHistory?.let { id ->
-        PlanRunHistoryDialog(snapshot, id, onDismiss = { viewingHistory = null })
+    if (loaded != null) viewingHistory?.let { id ->
+        PlanRunHistoryDialog(loaded, id, onDismiss = { viewingHistory = null })
     }
 
     creating?.let { threadId ->

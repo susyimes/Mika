@@ -39,7 +39,8 @@ class NavStack(initial: List<Route> = listOf(Route.Chat), fromDrawer: Boolean = 
         private set
 
     /** 这一串页面是从侧栏进去的:退回对话页时要回到打开的侧栏。 */
-    private var fromDrawer = fromDrawer && stack.size > 1
+    internal var fromDrawer by mutableStateOf(fromDrawer && stack.size > 1)
+        private set
 
     /** 刚从侧栏进去的页面退回到了对话页,侧栏该重新打开;打开后调 [drawerReopened]。 */
     var reopenDrawer: Boolean by mutableStateOf(false)
@@ -180,6 +181,7 @@ fun <T> NavSlide(
     modifier: Modifier = Modifier,
     states: PageStates? = null,
     pageKey: (T) -> String = { it.toString() },
+    skipSlide: (from: T, to: T) -> Boolean = { _, _ -> false },
     content: @Composable AnimatedContentScope.(T) -> Unit,
 ) {
     val reduce = MikaTheme.reduceMotion
@@ -192,7 +194,7 @@ fun <T> NavSlide(
         targetState = targetState,
         modifier = modifier,
         transitionSpec = {
-            if (reduce) {
+            if (reduce || skipSlide(initialState, targetState)) {
                 fadeIn(snap()) togetherWith fadeOut(snap())
             } else {
                 val slide = tween<IntOffset>(MikaMotion.PAGE_MS, easing = MikaMotion.Decelerate)

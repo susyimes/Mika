@@ -28,7 +28,6 @@ import com.wangzan101.mika.chat.FileLibrarySnapshot
 import com.wangzan101.mika.chat.FileSource
 import com.wangzan101.mika.chat.LibraryFile
 import com.wangzan101.mika.task.DeviceImportStore
-import kotlinx.coroutines.flow.catch
 import com.wangzan101.mika.ui.components.*
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.components.ListRow
@@ -158,10 +157,10 @@ internal fun FileLibraryScreen(
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
     LaunchedEffect(store) { store.changes.collect { revision++ } }
-    LaunchedEffect(imports) { imports.recordsFlow().catch { revision++ }.collect { revision++ } }
+    val importRevision by imports.revision.collectAsState()
     val drafts by vm.draftConversations.collectAsState()
     val currentConversation = vm.ui.collectAsState().value.conversationId
-    val loaded by produceState<LibraryLoaded?>(null, revision, drafts) {
+    val loaded by produceState<LibraryLoaded?>(null, revision, drafts, importRevision) {
         value = try { withContext(Dispatchers.IO) {
             val result = loadLibraryData(
                 snapshot = { FileLibrary(store).snapshot() },
@@ -492,7 +491,7 @@ internal fun FileLibraryScreen(
                                 LibraryDayHeader(dayLabel(members.first().at))
                             }
                             itemsIndexed(members, key = { _, item -> item.key }) { index, item ->
-                                val available by produceState<Boolean?>(null, item.handle, revision) {
+                                val available by produceState<Boolean?>(null, item.handle, revision, importRevision) {
                                     value = null
                                     value = try {
                                         LibraryFileActions.isAvailable(context, item.handle)

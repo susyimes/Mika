@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -81,7 +82,9 @@ import com.wangzan101.mika.settings.RecentsExclusion
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.SystemStatusMonitor
 import com.wangzan101.mika.task.TaskService
+import com.wangzan101.mika.ui.components.EmptyNote
 import com.wangzan101.mika.ui.components.KeyboardDismissArea
+import com.wangzan101.mika.ui.components.SubPage
 import com.wangzan101.mika.ui.components.glassSource
 import com.wangzan101.mika.ui.components.rememberGlassBackdrop
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -520,6 +523,8 @@ internal fun openInSystemBrowser(context: Context, url: String) {
 /** 依次试 [candidates],第一个 [start] 成功的就停;都不行返回 false。系统设置页各家不一定都有,靠这个退回通用页。 */
 internal fun <T> firstThatStarts(candidates: List<T>, start: (T) -> Boolean): Boolean = candidates.any(start)
 
+private val drawerMotionRoutes = setOf(Route.Plans, Route.Files, Route.Browser)
+
 private data class SharedDraftRequest(
     val draft: SharedDraft,
     val serial: Long,
@@ -829,9 +834,18 @@ private fun MikaRoot(
     if (callBar && liveCall != null) VoiceCallBar(liveCall) { nav.bringToTop(Route.VoiceCall) }
     Box(Modifier.weight(1f).fillMaxWidth().then(if (callBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
     AdaptiveWindow(navigation = sidebarPage) {
+        val permanent = LocalAdaptiveLayout.current.hasNavigation
+        val animateDrawerToPage = !permanent && nav.fromDrawer && nav.current in drawerMotionRoutes
+        val restoreDrawer = !permanent && nav.reopenDrawer
         val page: @Composable (() -> Unit) -> Unit = { openDrawer ->
     // 全局换页套滑动推入过渡;页内一律用 route 不用 nav.current:过渡动画期间旧页还在渲染,读实时状态会瞬间变脸
-    NavSlide(nav.stack, depth = { it.size }, states = screenStates, pageKey = { it.last().name }) { stack ->
+    NavSlide(
+        nav.stack, depth = { it.size }, states = screenStates, pageKey = { it.last().name },
+        skipSlide = { from, to ->
+            (animateDrawerToPage && (from.last() == Route.Chat || from.last() == Route.Personal)) ||
+                (restoreDrawer && to.last() == Route.Chat && from.last() in drawerMotionRoutes)
+        },
+    ) { stack ->
     val route = stack.last()
     when (route) {
         Route.PhoneSetup -> PhoneSetupScreen(status, setupRepair, onFix, onboarding = onboarding == OnboardingStep.Phone) {
@@ -1028,7 +1042,17 @@ private fun MikaRoot(
         ) }
         Route.UpdateMirrors -> com.wangzan101.mika.ui.components.PlainListTheme { UpdateMirrorsScreen(app.updateMirrors, onBack = back) }
         Route.License -> com.wangzan101.mika.ui.components.PlainListTheme { LicensesScreen(onBack = back) }
-        Route.Browser -> com.wangzan101.mika.ui.components.PlainListTheme { BrowserScreen(remember { UserBrowser.of(context) }, onBack = { browserReturn = false; back() }, returnOnClose = browserReturn) }
+        Route.Browser -> com.wangzan101.mika.ui.components.PlainListTheme {
+            val browser by produceState(UserBrowser.existing(), context.applicationContext) {
+                if (value == null) value = withContext(Dispatchers.IO) { UserBrowser.of(context) }
+            }
+            val browserBack = { browserReturn = false; back() }
+            val ready = browser
+            if (ready != null) BrowserScreen(ready, onBack = browserBack, returnOnClose = browserReturn)
+            else SubPage(stringResource(R.string.drawer_browser), onBack = browserBack) {
+                EmptyNote(stringResource(R.string.loading))
+            }
+        }
         Route.Files -> com.wangzan101.mika.ui.components.PlainListTheme { FileLibraryScreen(app.chat, filesConversation, filesFromDrawer, onBack = back, onAdded = { id ->
             app.chat.openConversation(id)
             val opened = app.chat.ui.value.conversationId == id
@@ -1138,12 +1162,14 @@ private fun MikaRoot(
     }
     }
         }
-        val permanent = LocalAdaptiveLayout.current.hasNavigation
         val chatActive = nav.current == Route.Chat || nav.current == Route.Personal
         // 侧栏开关与页面动画在同一个宿主内，换页时不能同时挂载两份页面保存状态。
         run {
             fun openFromSidebar(route: Route) {
-                if (permanent && nav.current != Route.Chat && nav.current != Route.Personal) nav.reset()
+                if (nav.current != Route.Chat && nav.current != Route.Personal) {
+                    if (!permanent) return
+                    nav.reset()
+                }
                 nav.pushFromDrawer(route)
             }
             ChatWithDrawer(
@@ -1193,8 +1219,9 @@ private fun MikaRoot(
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = chatActive,
+                animateDrawerToPage = animateDrawerToPage,
                 workbenchEnabled = nav.current == Route.Chat,
-                useChatTheme = chatActive || (permanent && sidebarPage),
+                useChatTheme = chatActive || animateDrawerToPage || (permanent && sidebarPage),
                 workbench = { close ->
                     TodayWorkbench(
                         ui = rememberTodayWorkbench(app),

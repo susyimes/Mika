@@ -121,6 +121,7 @@ fun ChatWithDrawer(
     frames: StateFlow<Bitmap?>? = null,
     operationRun: (String) -> com.wangzan101.mika.task.TaskRun? = { null },
     chatActive: Boolean = true,
+    animateDrawerToPage: Boolean = false,
     onRegularChat: () -> Unit = {},
     /** 外部跳回对话页时变化:若之前因返回键留在展开的侧栏,当场收起侧栏。 */
     resetKey: Int = 0,
@@ -152,8 +153,9 @@ fun ChatWithDrawer(
     val workbenchVisible by remember(workbenchEnabled) { derivedStateOf { workbenchEnabled && workbenchDrawer.visible } }
     val backProgress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(reopen, permanent, chatActive) {
-        if (permanent || !chatActive) drawer.snapTo(DrawerValue.Closed)
+    LaunchedEffect(reopen, permanent, chatActive, animateDrawerToPage, reduceMotion) {
+        if (!permanent && !chatActive && animateDrawerToPage && !reduceMotion) drawer.close()
+        else if (permanent || !chatActive) drawer.snapTo(DrawerValue.Closed)
         if (reopen) {
             preferConversations = true
             if (!permanent && chatActive) drawer.snapTo(DrawerValue.Open)
@@ -488,9 +490,10 @@ fun ChatWithDrawer(
                             vm.openMainConversation()
                         }
                     },
-                    onOpenTasks = onOpenTasks?.let { open -> { leave(open) } },
-                    onOpenLibrary = onOpenLibrary?.let { open -> { leave(open) } },
-                    onOpenBrowser = onOpenBrowser?.let { open -> { leave(open) } },
+                    // 这些页面替换抽屉上方的卡片，再由卡片随抽屉一起归位。
+                    onOpenTasks = onOpenTasks,
+                    onOpenLibrary = onOpenLibrary,
+                    onOpenBrowser = onOpenBrowser,
                     miniApps = savedMiniApps,
                     onOpenMiniApp = onOpenMiniApp?.let { open -> { id -> leave { open(id) } } },
                     onCreateApp = onCreateApp?.let { create ->

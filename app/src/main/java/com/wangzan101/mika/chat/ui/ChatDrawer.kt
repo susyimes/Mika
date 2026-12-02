@@ -215,11 +215,13 @@ fun ChatDrawer(
                             onCreateApp?.let { open ->
                                 HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), thickness = 0.5.dp, color = c.hair)
                                 DrawerHubEntry(MikaIcons.Apps, R.string.drawer_hub_create_app, "drawer-create-app", onClick = open)
-                                Text(
-                                    stringResource(R.string.drawer_hub_create_app_help),
-                                    Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = if (openMiniApp == null) 16.dp else 4.dp),
-                                    style = MikaType.Caption, color = c.ink2,
-                                )
+                                if (openMiniApp == null) {
+                                    Text(
+                                        stringResource(R.string.drawer_hub_create_app_help),
+                                        Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 16.dp),
+                                        style = MikaType.Caption, color = c.ink2,
+                                    )
+                                }
                             }
                         }
                     }
@@ -227,9 +229,9 @@ fun ChatDrawer(
                 if (openMiniApp != null) {
                     items(miniApps, key = { "miniapp-${it.id}" }) { app ->
                         NavEntry(
-                            MikaIcons.Apps, app.title,
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("drawer-miniapp-${app.id}"),
-                            emoji = app.emoji,
+                            icon = null,
+                            text = app.title,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("drawer-miniapp-${app.id}"),
                             onClick = { openMiniApp(app.id) },
                         )
                     }
@@ -243,7 +245,10 @@ fun ChatDrawer(
                     item("h-side-chats") {
                         Column {
                             if (showDestinations || openMiniApp != null) {
-                                HorizontalDivider(Modifier.padding(horizontal = 24.dp), thickness = 0.5.dp, color = c.hair)
+                                HorizontalDivider(
+                                    Modifier.padding(start = 24.dp, end = 24.dp, top = if (openMiniApp != null) 8.dp else 0.dp),
+                                    thickness = 0.5.dp, color = c.hair,
+                                )
                             }
                             SectionLabel(stringResource(R.string.chat_side_conversations), Modifier.testTag("drawer-side-chats"))
                         }
