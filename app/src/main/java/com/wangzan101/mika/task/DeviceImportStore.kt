@@ -7,6 +7,8 @@ import java.util.WeakHashMap
 import kotlinx.serialization.json.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
 /** Persisted import history. Workspace paths are sandbox paths, not host paths. */
@@ -18,6 +20,9 @@ data class DeviceImportRecord(
 )
 
 class DeviceImportStore(private val prefs: SharedPreferences) {
+    /** React to successful writes without reading and decoding the records. */
+    val revision: StateFlow<Long> = changes.asStateFlow()
+
     /** Records are history; a copy may have since been removed. */
     fun allRecords(): List<DeviceImportRecord> = synchronized(lock) { read() }
 

@@ -4,7 +4,6 @@ package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.ui.components.DirectionalIcon
-import com.wangzan101.mika.ui.components.EmojiIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -210,12 +210,17 @@ internal fun DeleteStatusBar(batch: DeleteBatch) {
 
 @Composable
 internal fun NavEntry(
-    icon: ImageVector, text: String, modifier: Modifier = Modifier.fillMaxWidth(),
-    dot: Boolean = false, current: Boolean? = null, emoji: String? = null, onClick: () -> Unit,
+    icon: ImageVector?, text: String, modifier: Modifier = Modifier.fillMaxWidth(),
+    dot: Boolean = false, current: Boolean? = null, onClick: () -> Unit,
 ) {
     val c = MikaTheme.colors
+    val labelStyle = when {
+        current == true -> MikaType.BodyStrong
+        icon == null -> MikaType.Caption
+        else -> MikaType.Body
+    }
     Row(
-        modifier.heightIn(min = 48.dp).clip(NavShape)
+        modifier.heightIn(min = if (icon == null) 36.dp else 48.dp).clip(NavShape)
             .background(if (current == true) c.fill else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
             .then(if (current != null) Modifier.semantics { selected = current } else Modifier)
@@ -223,11 +228,11 @@ internal fun NavEntry(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (emoji != null) EmojiIcon(emoji, Modifier.size(MikaSize.Icon))
+        if (icon == null) Spacer(Modifier.width(MikaSize.Icon))
         else Icon(icon, null, Modifier.size(MikaSize.Icon), tint = c.ink)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text, style = if (current == true) MikaType.BodyStrong else MikaType.Body,
+                text, style = labelStyle,
                 color = c.ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             )
             if (dot) UpdateDot()

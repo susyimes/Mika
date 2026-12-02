@@ -25,8 +25,9 @@ import com.wangzan101.mika.takeover.Takeover
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,9 +85,8 @@ class ProjectDrawerUiTest {
         vm: ChatViewModel,
         drawerOpen: Boolean,
         showDestinations: Boolean = false,
-        savedApps: List<MiniAppSummary> = emptyList(),
+        miniApps: Flow<List<MiniAppSummary>> = emptyFlow(),
     ) {
-        val miniApps = flowOf(savedApps)
         compose.setContent {
             val open: (() -> Unit)? = if (showDestinations) ({}) else null
             ChatWithDrawer(
@@ -109,9 +109,13 @@ class ProjectDrawerUiTest {
         store.append("side", Turn("现有旁聊", "好", "succeeded"))
         store.setTitle("side", "现有旁聊")
         val vm = vm()
-        show(vm, drawerOpen = true, showDestinations = true, savedApps = listOf(
-            MiniAppSummary("counter", "计数器", null, emoji = "🧮"),
-        ))
+        val miniApps = MutableStateFlow(emptyList<MiniAppSummary>())
+        show(vm, drawerOpen = true, showDestinations = true, miniApps = miniApps)
+        val helpText = appString(R.string.drawer_hub_create_app_help)
+        val createHelp = compose.onNodeWithText(helpText)
+        createHelp.assertIsDisplayed()
+
+        miniApps.value = listOf(MiniAppSummary("counter", "计数器", null, emoji = "🧮"))
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("drawer-miniapp-counter")).fetchSemanticsNodes().isNotEmpty() }
 
         val expectedOrder = listOf(
@@ -127,10 +131,23 @@ class ProjectDrawerUiTest {
         compose.onNodeWithTag("drawer-ideas").assertDoesNotExist()
         compose.onNodeWithTag("drawer-miniapps").assertDoesNotExist()
         compose.onNodeWithText(appString(R.string.drawer_recent)).assertDoesNotExist()
-        val createHelp = compose.onNodeWithText(appString(R.string.drawer_hub_create_app_help))
+        createHelp.assertDoesNotExist()
+        compose.onNodeWithText("🧮").assertDoesNotExist()
+        val createTitle = compose.onNodeWithText(appString(R.string.drawer_hub_create_app), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val appTitle = compose.onNodeWithText("计数器", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(createTitle.left, appTitle.left, 0.5f)
+        assertTrue(appTitle.height < createTitle.height)
+        val createRow = compose.onNodeWithTag("drawer-create-app").fetchSemanticsNode().boundsInRoot
+        val appRow = compose.onNodeWithTag("drawer-miniapp-counter").fetchSemanticsNode().boundsInRoot
+        val sideChats = compose.onNodeWithTag("drawer-side-chats").fetchSemanticsNode().boundsInRoot
+        assertTrue(appRow.height < createRow.height)
+        assertTrue(sideChats.top > appRow.bottom)
+
+        miniApps.value = emptyList()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(helpText)).fetchSemanticsNodes().isNotEmpty() }
         createHelp.assertIsDisplayed()
-        val miniApp = compose.onNode(hasTestTag("drawer-miniapp-counter") and hasText("🧮") and hasText("计数器"))
-        assertTrue(createHelp.fetchSemanticsNode().boundsInRoot.bottom <= miniApp.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithTag("drawer-miniapp-counter").assertDoesNotExist()
         compose.onNode(hasTestTag("conversation-row") and hasText("现有旁聊")).assertExists()
         compose.onNodeWithTag("drawer-main-chat").performClick()
         compose.waitUntil(5_000) { vm.ui.value.conversationId == ConversationStore.MAIN_ID }

@@ -178,7 +178,7 @@ class SideChatDeviceTest {
                         val miniAppId = requireNotNull(script.savedMiniAppId.get())
                         val drawerApp = "drawer-miniapp-$miniAppId"
                         compose.waitUntil(TIMEOUT) {
-                            compose.onNode(hasTestTag(drawerApp) and hasText(script.miniAppEmoji)).isDisplayed()
+                            compose.onNode(hasTestTag(drawerApp) and hasText(script.miniAppTitle)).isDisplayed()
                         }
                         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                         compose.onNodeWithTag("desk-thinking").assertIsDisplayed()
@@ -225,8 +225,7 @@ class SideChatDeviceTest {
 
                         openDrawer()
                         compose.waitUntil(TIMEOUT) {
-                            compose.onNode(hasTestTag(drawerApp) and hasText(script.changedMiniAppTitle) and
-                                hasText(script.changedMiniAppEmoji)).isDisplayed()
+                            compose.onNode(hasTestTag(drawerApp) and hasText(script.changedMiniAppTitle)).isDisplayed()
                         }
                         compose.onNodeWithTag("drawer-library").performClick()
                         compose.onNodeWithTag("file-library-miniapps").performClick()

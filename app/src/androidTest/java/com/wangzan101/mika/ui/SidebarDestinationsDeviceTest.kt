@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -66,7 +67,8 @@ class SidebarDestinationsDeviceTest {
     }
 
     private fun assertBrowserDisplayed() {
-        compose.onNode(hasTestTag("browser-search") or hasTestTag("browser-page")).assertIsDisplayed()
+        val page = compose.onNode(hasTestTag("browser-search") or hasTestTag("browser-page"))
+        compose.waitUntil(10_000) { page.isDisplayed() }
     }
 
     @Test fun sidebarKeepsMainChatAndSettingsKeepsManualTools() {
@@ -74,10 +76,18 @@ class SidebarDestinationsDeviceTest {
             compose.onNodeWithTag("chat-menu").performClick()
         }
         compose.onNodeWithTag("drawer-main-chat").assertIsDisplayed()
-        compose.onNodeWithTag("drawer-browser").assertIsDisplayed().performClick()
-        assertBrowserDisplayed()
-        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        compose.onNodeWithTag("drawer-browser").assertIsDisplayed()
+        listOf(
+            "drawer-tasks" to hasTestTag("plans-segment-running"),
+            "drawer-library" to hasTestTag("file-library-search"),
+            "drawer-browser" to (hasTestTag("browser-search") or hasTestTag("browser-page")),
+        ).forEach { (entryTag, pageTag) ->
+            val entry = compose.onNodeWithTag(entryTag)
+            entry.assertIsDisplayed().performClick()
+            compose.waitUntil(10_000) { compose.onNode(pageTag).isDisplayed() }
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(10_000) { entry.isDisplayed() }
+            compose.onNode(pageTag).assertDoesNotExist()
+        }
         listOf("drawer-teach", "drawer-calls").forEach { tag ->
             compose.onNodeWithTag(tag).assertDoesNotExist()
         }
